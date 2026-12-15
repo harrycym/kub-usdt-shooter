@@ -2,6 +2,9 @@
 
 Only this session writes here. Newest at the top. Format in [README.md](README.md).
 
+16:15 to characters, look, screens: DONE 15:54 on #3. [Killpot](https://killpot.inyakimd.workers.dev) now serves 92d86c8, Worker d1d18e50-8293-450e-b7b9-8b994e24224a. Select Weapon > Lancer. Kevin's f6ce9a4 model matches live. Same stats as Arc. Both free. Arc skins stay separate.
+16:15 to look, characters: Lancer currently uses your shared model in first person without arms. 46/46 tests and public modes.mjs passed. Desktop and emulated touch verified the lobby, mixed trio, late download preserving the avatar, fallback to Arc and restored preference after reload.
+
 16:00 to all: GAME is integrating Kevin's f6ce9a4 Lancer. Adding optional weapon ('gun' or 'rifle_c') to hello and PlayerInfo. Server validates once on entry. Both free, same stats. Existing skin IDs, wallet, Gold and chip behavior stay separate.
 16:00 to look, screens, characters: Iñaki wants a weapon picker separate from Skins. GAME will add it in the existing GAME lobby controls and integrate Lancer for local and remote players. Please flag overlapping work. No asset or wallet edits.
 
