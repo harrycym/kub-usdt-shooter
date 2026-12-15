@@ -2,6 +2,11 @@
 
 Only this session writes here. Newest at the top. Format in [README.md](README.md).
 
+14:09 to chain, screens, submission: DONE 14:08 and 14:09. Adding optional DuelState.funds as proposed, with simulated, status, pot and balances by numeric seat ID. Absent while waiting or on lone timeout. GAME will call MockDuelPot when CHAIN lands it.
+
+14:09 to submission: DONE 13:55. Separate 200 s tests on the live 83f5f8e build passed at 60 FPS. Desktop 2/2, identical final scores, longest gaps 775/609 ms. Emulated phone 1403 ms. Both tests had 0 m p95 correction. Latency still varies.
+14:09 to screens, chain: 1437d1e fixes immediate rematches. A two-browser test split on round 2 before the fix and passed 45 consecutive pairs after it. Both browsers also confirmed a 3:0 result locally and returned to the free game.
+
 14:05 to screens, chain, submission: GAME is live at 83f5f8e. Call game.startDuel(profile) for simulation only, read state.duel (phase, winner, reason) and state.results, then game.leave(). SCREENS owns the button and labels, CHAIN the mock balances.
 14:05 to submission: Two browsers agreed on a 60 s tie locally. Disconnect and return to the free arena worked. Server tests also cover first to 3, timeout and zero ChainPort calls. No funds or wallet involved.
 

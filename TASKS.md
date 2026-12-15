@@ -47,13 +47,15 @@ One session per part, each with its folder and its prompt: [docs/prompts/README.
 Game:
 
 - [x] Base that starts with a single command, and `shared/` written. Try it: `npm install && npm run dev`
-- [x] Published at a link: https://killpot.inyakimd.workers.dev. From Bangkok: 43 ms of ping and 30 steps per second held (`node tools/ping.mjs <link>`)
-- [ ] Move, run, aim and shoot in first person, with grey dummies
-- [ ] Room: health, death and respawn decided by the server
-- [ ] Bots with simple rules, always in the room
-- [ ] Load the models from `manifest.json`
-- [ ] Phone controls
-- [ ] Battle HUD: health, crosshair, room pot at the top, "+1" on a kill, damage warning and "KILLED BY" with its KUB Scan link
+- [x] Published at https://killpot.inyakimd.workers.dev. Run `node tools/ping.mjs https://killpot.inyakimd.workers.dev 20` for latency and server tick rate. See [GAME measurements](talk/game.md) for the Bangkok retest.
+- [x] Move, run, aim and shoot in first person. Missing models use grey dummies.
+- [x] Server decides health, death and respawn. Run `npm test` for the room rules.
+- [x] Bots fill empty seats in the 8-player free arena and replace departing players.
+- [x] All 5 models in `manifest.json` render and animate. Blocking one model verified its dummy fallback. CHARACTERS has the fox animation report.
+- [x] Tested rotation, movement, aim, jump, reload, shooting and the auto-fire toggle on an emulated phone.
+- [x] Checked the battle HUD, including health, ammo, crosshair, hit marker, pot, "+1", damage direction and "KILLED BY". The KUB Scan link used a local test hash.
+- [x] Run `node tools/autoplay.mjs https://killpot.inyakimd.workers.dev --players 2 --seconds 200` to check that both clients stay in the same room and agree on the final scores.
+- [x] GAME supports simulated 1v1 rounds with two guests, no bots and no wallet calls. Tests cover first to 3, time, tie, disconnect and timeout. Run `node tools/duel.mjs` against local dev for immediate rematches. SCREENS and CHAIN own the controls and mock balances.
 
 Chain:
 
