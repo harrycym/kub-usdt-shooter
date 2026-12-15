@@ -92,3 +92,18 @@ test('both contracts still share one grouped read when sales are disabled', { ti
   assert.deepEqual(both, [player, [1]])
   assert.deepEqual(batches, [[arena, skins]])
 })
+
+test('mainnet can read tickets without accessing a signer or sending match results', async () => {
+  assert.equal(NETWORK, 'mainnet')
+  assert.ok(ADDRESSES[NETWORK].arena && ADDRESSES[NETWORK].skins)
+  const env = {
+    KUB_NETWORK: NETWORK,
+    get SERVER_PRIVATE_KEY() { throw new Error('Mainnet signing is disabled') },
+    CHAIN: { idFromName: () => 'queue-96', get: () => queue },
+  } as unknown as Env
+  const queue = new ChainQueue({} as DurableObjectState, env)
+  const port = createChain(env)
+  assert.equal(await port.recordKill({ matchId: ticket, killIndex: 1, killer: player, victim: null }), null)
+  assert.equal(await port.closeMatch(ticket, player), null)
+  assert.equal(await queue.add({ kind: 'close', matchId: ticket, winner: player }), false)
+})

@@ -10,9 +10,11 @@ const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2,
 export function Hud() {
   const alive = useGame((s) => s.alive)
   const phase = useGame((s) => s.phase)
+  const tilt = useGame(s => s.map === 'tilt')
   return (
     <div className="hud" data-testid="hud">
       <Top />
+      {tilt && phase === 'play' && <TiltStatus />}
       <Feed />
       {alive && phase === 'play' && <><Crosshair /><Body /></>}
       <Hurt />
@@ -20,6 +22,21 @@ export function Hud() {
       <KilledBy />
     </div>
   )
+}
+
+function TiltStatus() {
+  const lit = useGame(s => s.bumpers)
+  const seconds = useGame(s => s.multiball)
+  const kick = useGame(s => s.kick)
+  const points = useGame(s => s.pinPoints)
+  const star = useGame(s => s.onStar && s.alive)
+  return <div className="tilt-status" data-testid="tilt-status" data-bonus={seconds > 0}>
+    {star ? <>★ Jump for boost</> : seconds ? <>Multiball {seconds}s ×3</> : <>
+      {kick ? 'Ball launched' : 'Bumpers'}
+      <span aria-label={lit + ' of 3'}>{[1, 2, 3].map(i => <i key={i} data-lit={i <= lit} />)}</span>
+    </>}
+    <strong key={points}>{points} PTS</strong>
+  </div>
 }
 
 function Top() {
@@ -64,11 +81,12 @@ function Feed() {
 }
 
 function Crosshair() {
+  const precise = useGame(s => s.crouched && s.players.find(p => p.id === s.me)?.weapon !== 'pulse')
   const on = useGame((s) => s.onTarget)
   const hit = useGame((s) => s.hit)
   const previous = useRef(hit?.id)
   return (
-    <div className={`cross${on ? ' on' : ''}`}>
+    <div className={`cross${on ? ' on' : ''}${precise ? ' precise' : ''}`}>
       <i /><i /><i /><i />
       {hit && hit.id !== previous.current && <b key={hit.id} className={hit.killed ? 'finish' : hit.head ? 'head' : ''} />}
     </div>
@@ -80,6 +98,7 @@ function Body() {
   const character = useGame(s => s.players.find(p => p.id === s.me)?.character ?? 'human')
   const maxHealth = profileFor(character).health
   const ammo = useGame((s) => s.ammo)
+  const knife = useGame(s => s.players.find(p => p.id === s.me)?.weapon === 'pulse')
   const reloading = useGame((s) => s.reloading)
   return (
     <>
@@ -89,8 +108,8 @@ function Body() {
           <i style={{ width: `${Math.min(100, health * 100 / maxHealth)}%` }} />
         </span>
       </div>
-      <div className={`ammo${ammo <= 6 ? ' low' : ''}`} data-testid="ammo">
-        {reloading ? <small>{TEXT.reloading}</small> : <b aria-label={TEXT.ammo}>{ammo}</b>}
+      <div className={`ammo${!knife && ammo <= 6 ? ' low' : ''}`} data-testid="ammo">
+        {knife ? <small>{ammo ? TEXT.slot.ready : TEXT.slot.charging}</small> : reloading ? <small>{TEXT.reloading}</small> : <b aria-label={TEXT.ammo}>{ammo}</b>}
       </div>
     </>
   )

@@ -2,7 +2,7 @@ import * as T from 'three'
 import { detailPass } from './details'
 import { panel } from './finish'
 
-function stencils(scene: T.Scene) {
+function stencils(scene: T.Object3D) {
   for (const side of [-1, 1]) {
     const { ctx, material } = panel(768, 384)
     const letter = side === -1 ? 'A' : 'B'
@@ -31,7 +31,7 @@ function stencils(scene: T.Scene) {
 }
 
 // Two jointed loaders opposite the windows. All moving parts are outside play.
-function loaders(scene: T.Scene) {
+function loaders(scene: T.Object3D) {
   const parts = new T.InstancedMesh(
     new T.CylinderGeometry(0.5, 0.5, 1, 10),
     new T.MeshStandardMaterial({ color: 0x6a797b, metalness: 0.42, roughness: 0.37 }),
@@ -82,7 +82,7 @@ function loaders(scene: T.Scene) {
   return update
 }
 
-export function atmosphere(scene: T.Scene, camera: T.Camera, glow: T.Texture, noise: T.Texture) {
+export function atmosphere(scene: T.Object3D, camera: T.Camera, glow: T.Texture, noise: T.Texture) {
   stencils(scene)
   const details = detailPass(scene, noise, glow)
   const arms = loaders(scene)

@@ -3,7 +3,7 @@
 // Process: compare actual steps, including reload boundaries and base movement.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { CHARACTERS, KEY, PLAYER, STEP, STEP_RATE, newPlayerState, profileFor, stepPlayer } from '../src/index.ts'
+import { CHARACTERS, KEY, PLAYER, STEP, STEP_RATE, direction, shotDirection, newPlayerState, profileFor, stepPlayer } from '../src/index.ts'
 
 const still = { right: 0, forward: 0, yaw: 0, pitch: 0 }
 const fire = { ...still, keys: KEY.fire }
@@ -50,3 +50,38 @@ for (const [id, capacity, rate, seconds, mobility] of [
     }
   })
 }
+
+test('slot 3 adds 15 percent only to a forward sprint for every character', () => {
+  for (const character of CHARACTERS) {
+    for (const keys of [0, KEY.run, KEY.run | KEY.crouch]) {
+      const speeds = (['gun', 'rifle_c', 'pulse'] as const).map(id => {
+        const p = Object.assign(newPlayerState(character, id), { x: -12, z: -8 })
+        for (let t = 0; t < 30; t++) stepPlayer(p, { ...still, keys, forward: 100, yaw: -Math.PI / 2 }, STEP)
+        return p.vx
+      })
+      assert.equal(speeds[0], speeds[1])
+      assert(Math.abs(speeds[2] / speeds[0] - (keys === KEY.run ? 1.15 : 1)) < 1e-6)
+    }
+  }
+})
+
+test('crouching centers follow-up shots without changing view or magazine size', () => {
+  for (const id of ['gun', 'rifle_c'] as const) {
+    const p = newPlayerState('human', id)
+    p.yaw = 0.65
+    p.pitch = 0.34
+    const center = direction(p.yaw, p.pitch)
+    const first = --p.ammo
+    assert.deepEqual(shotDirection(p), center)
+    for (p.ammo--; p.ammo >= 0; p.ammo--) {
+      p.crouched = false
+      const standing = shotDirection(p)
+      assert.notDeepEqual(standing, center)
+      assert.deepEqual(standing, shotDirection({ ...p }))
+      assert(Math.abs(Math.hypot(...standing) - 1) < 1e-8)
+      p.crouched = true
+      assert.deepEqual(shotDirection(p), center)
+    }
+    assert.equal(first, id === 'gun' ? 29 : 15)
+  }
+})

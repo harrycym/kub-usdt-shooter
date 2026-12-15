@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { WEAPONS, type WeaponId } from '@killpot/shared'
 import { TEXT } from '../ui/text.ts'
 import { useMode } from './modes.ts'
+import { MatchLoadout } from './loadout.tsx'
 import { setState, useGame } from './store.ts'
 import './modes.css'
 
@@ -41,7 +42,7 @@ function Invitation({ url, reset }: { url: string; reset: () => void }) {
 
 /** A mode change only sets up the next match. START still owns the player profile and the initial click. */
 export function ModePicker() {
-  const { mode, selectMode, invite, invalid, newTrio } = useMode()
+  const { map, selectMap, mode, selectMode, invite, invalid, newTrio } = useMode()
   const status = useGame(s => s.status)
   const stakes = useGame(s => s.stakes)
   const busy = status === 'connecting' || status === 'lost'
@@ -51,17 +52,25 @@ export function ModePicker() {
     <div className="mode-tabs" role="group" aria-label="Game mode">
       {options.map(([id, title, label]) =>
         <button key={id} data-testid={'mode-' + id}
-          aria-label={title + ', ' + (id === 'duel' && stakes ? `${stakes.amount} USDT duel` : label)} aria-pressed={mode === id}
+          aria-label={title + ', ' + (id === 'duel' && stakes ? `${stakes.amount} USDT duel, ${TEXT.duel.stakedDemo(stakes.network, stakes.chain)}` : label)} aria-pressed={mode === id}
           disabled={busy} onClick={() => selectMode(id)}>{title}</button>
       )}
     </div>
-    <div aria-live="polite">
+    <div className="map-select" role="group" aria-label="Map">
+      {(['foundry', 'tilt'] as const).map(id =>
+        <button key={id} disabled={busy} data-testid={'map-' + id} aria-pressed={map === id}
+          onClick={() => selectMap(id)} title={id === 'tilt' ? 'Pinball, multiball and warp gates' : 'Original indoor arena'}>
+          <span>{id === 'tilt' ? 'Tilt' : 'Foundry'}</span>
+          <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8 3 3 7-7" fill="none" stroke="currentColor" strokeWidth="2.4" /></svg>
+        </button>)}
+    </div>
+    <div aria-live="polite" className="mode-copy">
       {mode === 'arena' && <>
-        <h2>{TEXT.free}</h2>
-        <p>8 players. Bots fill open seats. {TEXT.pitch}</p>
+        <h2>{map === 'tilt' ? 'Tilt' : TEXT.free}</h2>
+        <p>{map === 'tilt' ? 'Jump from stars. Run into the ball to score. Light 3 bumpers for multiball.' : <>8 players. Bots fill open seats. {TEXT.pitch}</>}</p>
       </>}
       {mode === 'duel' && <>
-        <h2>Duel <span>{stakes ? `${stakes.amount} USDT` : 'Simulated'}</span></h2>
+        <h2>Duel <span>{stakes ? TEXT.duel.network(stakes.chain, stakes.network) : 'Simulated'}</span></h2>
         <p>{TEXT.duel.rules}.<br />{stakes ? TEXT.duel.stakedTerms(stakes.amount) : TEXT.duel.terms}</p>
       </>}
       {mode === 'trio' && <>
@@ -70,13 +79,15 @@ export function ModePicker() {
       </>}
     </div>
     {invite && <Invitation key={invite} url={invite} reset={newTrio} />}
-    <small>{mode === 'duel' ? (stakes ? TEXT.duel.stakedDemo(stakes.network, stakes.chain) : TEXT.duel.demo) : mode === 'trio' ? TEXT.trio.rules : TEXT.guest + ' ' + TEXT.noValue}</small>
+    {mode === 'duel' && stakes && <small>{TEXT.duel.stakedDemo(stakes.network, stakes.chain)}</small>}
+    {mode === 'trio' && <small>{TEXT.trio.rules}</small>}
   </div>
 }
 
 const loadouts = ['gun', 'rifle_c'] as const
 const comparison = [
-  ['Damage', 'damage', ''], ['Headshot', 'headDamage', ''], ['Shots per second', 'shotsPerSecond', ''],
+  ['Legs', 'legDamage', ''], ['Torso', 'damage', ''], ['Headshot', 'headDamage', ''],
+  ['Shots per second', 'shotsPerSecond', ''],
   ['Magazine', 'magazine', ''], ['Reload', 'reload', ' s'], ['Speed while firing', 'firingSpeedPct', '%'],
 ] as const
 
@@ -152,7 +163,7 @@ export function LobbyModes() {
     changes.observe(root, { childList: true, subtree: true })
     return () => changes.disconnect()
   }, [playing])
-  if (playing) return null
+  if (playing) return <MatchLoadout />
   return <>
     {column && createPortal(<ModePicker />, column)}
     {loadout && createPortal(<WeaponPicker />, loadout)}

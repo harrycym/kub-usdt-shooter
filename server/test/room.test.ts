@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  CHARACTERS, KEY, MATCH, SEATS, SEND_RATE, STEP, STEP_RATE, TICK_RATE, profileFor,
+  CHARACTERS, FLAG, KEY, MATCH, SEATS, SEND_RATE, STEP, STEP_RATE, TICK_RATE, profileFor,
   type ChainPort, type CharacterId, type DuelState, type RoomMessage, type WeaponId,
 } from '@killpot/shared'
 import { Predictor } from '../../client/src/game/predict.ts'
@@ -158,7 +158,7 @@ test('guests replace bots and their departure is visible to the remaining player
 })
 
 test('the server decides damage for both loadouts and restores the correct magazine on respawn', () => {
-  for (const [weapon, capacity, body, head] of [['gun', 30, 20, 40], ['rifle_c', 16, 36, 60]] as const) {
+  for (const [weapon, capacity, body, head] of [['gun', 30, 20, 44], ['rifle_c', 16, 36, 66]] as const) {
     for (const critical of [false, true]) {
       const room = new Room({ name: 'duel-5', chain: guests })
       const { id, messages } = connect(room, 'One', undefined, 'human', weapon)
@@ -275,6 +275,31 @@ test('a trio warms up until three guests arrive, reserves seats and never calls 
   for (let i = 0; i < MATCH.breakSeconds * TICK_RATE; i++) room.tick()
   assert.equal(room.phase, 'play')
   assert(room.players.every(p => p.alive && !p.bot && p.kills === 0))
+})
+
+test('the new Arena pot follows the guest balance and the replenished bots before the first kill', () => {
+  const room = new Room({ name: 'room-1', chain: guests })
+  room.step = MATCH.seconds * TICK_RATE - 1
+  const { id, messages } = connect(room, 'Orbit')
+  const guest = room.players.find(p => p.id === id)!
+  const bot = room.players.find(p => p.bot)!
+  guest.chips -= 3
+  bot.chips += 3
+  assert.equal(room.pot, SEATS * MATCH.chips)
+  room.tick()
+  assert.equal(room.phase, 'break')
+  for (let i = 0; i < MATCH.breakSeconds * TICK_RATE; i++) room.tick()
+  const frame = messages.at(-1)
+  assert(frame?.t === 's' && frame.ev)
+  const start = frame.ev.find(e => e.e === 'start')
+  assert(start)
+  assert.equal(guest.chips, MATCH.chips - 3)
+  assert.equal(bot.chips, MATCH.chips)
+  assert.equal(room.pot, SEATS * MATCH.chips - 3)
+  assert.equal(start.pot, room.pot)
+  const seats = frame.ev.filter(e => e.e === 'player')
+  assert.equal(seats.length, SEATS)
+  assert.equal(seats.reduce((sum, e) => sum + e.player.chips, 0), start.pot)
 })
 
 test('a connected but idle trio guest cannot stop the scoreboard on the final tick', () => {
@@ -396,3 +421,32 @@ for (const goal of [0, 1, 3]) {
     assert.deepEqual(result(a.messages), outcome)
   })
 }
+
+test('crouch survives input masking, prediction correction and remote snapshots, then resets on spawn', () => {
+  const room = new Room({ name: 'trio-stance', chain: { ...guests, newTicket: unexpected } })
+  const a = connect(room, 'A')
+  const b = connect(room, 'B')
+  const [p] = room.players
+  const client = new Predictor()
+  client.place(p.state.x, p.state.y, p.state.z)
+  for (const down of [true, false, true]) {
+    const read = () => ({ keys: down ? KEY.crouch : 0, right: 0, forward: 0, yaw: 0, pitch: 0 })
+    for (let i = 0; i < 3; i++) client.advance(STEP, read, false, () => {})
+    room.message(a.id, JSON.stringify({ t: 'i', ...client.take(), v: room.step }))
+    room.tick()
+    assert.equal(p.state.crouched, down)
+    const local = a.messages.at(-1)
+    const remote = b.messages.at(-1)
+    assert(local?.t === 's' && remote?.t === 's')
+    const pose = remote.p.find(row => row[0] === p.id)
+    assert(pose)
+    assert.equal(!!(pose[6] & FLAG.crouched), down)
+    client.state.crouched = !down
+    client.correct(local.a, local.y, false, !!(pose[6] & FLAG.crouched))
+    assert.equal(client.state.crouched, down)
+  }
+  p.alive = false
+  p.respawnAt = room.step + 1
+  room.tick()
+  assert(p.alive && !p.state.crouched)
+})

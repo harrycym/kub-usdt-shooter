@@ -90,7 +90,7 @@ export function effects(scene: T.Scene, glow: T.Texture, origin: () => T.Vector3
     mesh.setMatrixAt(mesh.count++, t.matrix)
   }
 
-  const fx: Look['fx'] = {
+  const fx: Pick<Look['fx'], 'shot' | 'impact' | 'dissolve'> = {
     shot(from, to, own) {
       const s = lines[shot++ % lines.length]
       s.a.copy(own ? origin() : from)

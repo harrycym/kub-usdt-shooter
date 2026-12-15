@@ -6,11 +6,12 @@ import { setState, useGame, type GameState } from '../game/store.ts'
 import { useWallet } from '../wallet/index.tsx'
 import { DuelResult, Staking, Waiting } from './Duel.tsx'
 import { EndScreen } from './EndScreen.tsx'
-import { Lobby, savedPilot, trioInvite, type Pilot } from './Lobby.tsx'
+import { Lobby, savedPilot, type Pilot } from './Lobby.tsx'
 import { Hud } from './Hud.tsx'
 import { LiveStandings } from './Standings.tsx'
 import { LeaveButton, Pause } from './Pause.tsx'
 import { TouchControls } from './TouchControls.tsx'
+import { DesktopControls } from './DesktopControls.tsx'
 import { TEXT } from './text.ts'
 import './ui.css'
 
@@ -33,7 +34,8 @@ export function App({ game }: { game: Game | null }) {
   const [duelMode, setDuelMode] = useState(false)
   const { skins, address } = useWallet()
   const [pilot, setPilot] = useState(savedPilot)
-  const skin = !trioInvite && skins.includes(pilot.skin) ? pilot.skin : 0
+  const mode = useGame(s => s.mode)
+  const skin = mode !== 'trio' && skins.includes(pilot.skin) ? pilot.skin : 0
   const entered = useGame(s => s.players.find(p => p.id === s.me)?.address)
   useEffect(() => {
     if (game && !duel && entered && entered.toLowerCase() === address?.toLowerCase()) game.setProfile({ skin })
@@ -83,11 +85,7 @@ function TouchMenu({ game }: { game: Game }) {
 }
 
 export function Keys() {
-  return (
-    <dl className="keys">
-      {TEXT.keys.map(([key, what]) => <div key={key}><dt>{key}</dt><dd>{what}</dd></div>)}
-    </dl>
-  )
+  return <DesktopControls />
 }
 
 function Rotate({ game }: { game: Game }) {
@@ -101,7 +99,7 @@ function Rotate({ game }: { game: Game }) {
   return portrait ? (
     <div className="rotate">
       <i />{TEXT.rotate}
-      {duel && <small>{TEXT.duel.exit}</small>}
+      {duel && <small>{duel.stake ? TEXT.duel.exitStaked : TEXT.duel.exit}</small>}
       <LeaveButton game={game} label={TEXT.lobby} />
     </div>
   ) : null

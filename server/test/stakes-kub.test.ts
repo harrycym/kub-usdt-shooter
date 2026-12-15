@@ -11,7 +11,7 @@ import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts'
 import type { Address, Hex } from '@killpot/shared'
 import { duelPotAbi, playBoxAbi, playVaultAbi } from '@killpot/shared/playbox'
 import { createKubStakes, KubStakeError, kubStakeErrorText, testClient } from '../src/chain/stakes-kub.ts'
-import { stakeErrorText, type StakePort } from '../src/chain/stakes.ts'
+import { stakeErrorText, type KubStakePort } from '../src/chain/stakes.ts'
 import { kubChain } from '../src/chain/network.ts'
 
 const root = new URL('../../', import.meta.url).pathname
@@ -73,11 +73,11 @@ const duel = async (id: Hex) => {
 let n = 0
 const duelId = () => `0x${(++n).toString(16).padStart(4, '0')}${'ab'.repeat(30)}` as Hex
 
-function port(over: Partial<Parameters<typeof createKubStakes>[0]> = {}): StakePort {
+function port(over: Partial<Parameters<typeof createKubStakes>[0]> = {}): KubStakePort {
   return createKubStakes({ network: 'testnet', client, vault, pot, usdt, key: keys.server, amount: '1.00', pollingMs: 50, ...over })
 }
 
-async function stakeBoth(s: StakePort, id: Hex, seats: [Address, Hex][]) {
+async function stakeBoth(s: KubStakePort, id: Hex, seats: [Address, Hex][]) {
   for (const [box, key] of seats) {
     const prepared = await s.prepare(id, box)
     const tx = await s.submit(id, box, await sign(key, prepared), prepared)

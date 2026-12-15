@@ -19,6 +19,9 @@ const READ_AGAIN = 12_000
 
 export async function enterMatch(player: Address, ticket: Hex, report: Report): Promise<Hash> {
   if (!arena) throw new PlayerError(NOT_READY)
+  report({ state: 'loading', text: 'Checking your Arena ticket.' })
+  const current = await readContract(config, { address: arena, abi: arenaAbi, functionName: 'playerOfTicket', args: [ticket] })
+  if (BigInt(current) !== 0n) throw new PlayerError('This ticket is already registered. No new entry is needed.')
   report({ state: 'signing', text: 'Confirm the entry in your wallet. It only costs the network fee.' })
   const hash = await writeContract(config, {
     ...(await legacy(player)), address: arena, abi: arenaAbi, functionName: 'enter', args: [ticket],

@@ -1,6 +1,6 @@
 // What the screens can know about the game. The game writes it, React reads it and nothing else is shared.
 import { useSyncExternalStore } from 'react'
-import { GUN, PLAYER, weaponId, type DuelState, type Hash, type Hex, type KubStakeInfo, type PlayerInfo, type Result, type WeaponId } from '@killpot/shared'
+import { mapId, type MapId, GUN, PLAYER, weaponId, type DuelState, type Hash, type Hex, type KubStakeInfo, type PlayerInfo, type Result, type WeaponId } from '@killpot/shared'
 
 export interface FeedItem {
   /** matchId and index, so it never repeats. */
@@ -19,6 +19,12 @@ export type GameMode = 'arena' | 'duel' | 'trio'
 
 export interface GameState {
   /** The selection survives a trip to the arena and back to the lobby. */
+  map: MapId
+  bumpers: number
+  multiball: number
+  kick: boolean
+  onStar: boolean
+  pinPoints: number
   mode: GameMode
   weapon: WeaponId
   lancer: 'loading' | 'ready' | 'missing'
@@ -55,7 +61,8 @@ export interface GameState {
   locked: boolean
   touch: boolean
   onTarget: boolean
-  autoFire: boolean
+  crouched: boolean
+  thirdPerson: boolean
   muted: boolean
   sensitivity: number
   fps: number
@@ -69,13 +76,15 @@ export interface GameState {
 const requested = new URLSearchParams(location.search).get('room') ?? ''
 const trioRoom = /^trio-/i.test(requested) ? requested.toLowerCase() : ''
 const initial: GameState = {
+  pinPoints: 0, bumpers: 0, multiball: 0, kick: false, onStar: false,
+  map: mapId(new URLSearchParams(location.search).get('map')),
   mode: trioRoom ? 'trio' : 'arena', trioRoom,
   weapon: weaponId(localStorage.getItem('killpot.weapon')), lancer: 'loading',
   status: 'loading', phase: 'play', duel: null, left: 0, room: '', me: -1, players: [], pot: 0,
   health: PLAYER.health, ammo: GUN.magazine, reloading: false, alive: false, respawn: 0,
   feed: [], records: [], killedBy: null, hit: null, plusOne: null, hurt: [], results: null, ticket: null,
   locked: false, touch: matchMedia('(pointer: coarse)').matches, onTarget: false,
-  autoFire: localStorage.getItem('killpot.autoFire') !== 'off',
+  crouched: false, thirdPerson: localStorage.getItem('killpot.thirdPerson') === 'on',
   muted: localStorage.getItem('killpot.muted') === 'on',
   sensitivity: Number(localStorage.getItem('killpot.sensitivity')) || 1,
   fps: 0, ping: 0,

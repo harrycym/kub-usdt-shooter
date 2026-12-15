@@ -1,10 +1,11 @@
 import * as T from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { BOXES } from '@killpot/shared'
 import { panel } from './finish'
 
 // Tight foot shadows supplement the wider penumbra from the bake. The signed
 // distance is in metres, so a small crate and a long wall get the same falloff.
-function contacts(scene: T.Scene) {
+function contacts(scene: T.Object3D) {
   const mesh = new T.InstancedMesh(
     new T.PlaneGeometry(),
     new T.ShaderMaterial({
@@ -42,7 +43,69 @@ function contacts(scene: T.Scene) {
   scene.add(mesh)
 }
 
-function wayfinding(scene: T.Scene) {
+// A single opaque draw call. Both the top plane and the sides use the exact
+// bounds of the shared solids, so this also works with the original arena.
+function crateSteps(scene: T.Object3D) {
+  const { ctx, material } = panel(512, 640)
+  material.transparent = false
+  material.depthWrite = true
+  material.fog = true
+  const rect = (color: string, x: number, y: number, w: number, h: number) => {
+    ctx.fillStyle = color
+    ctx.fillRect(x, y, w, h)
+  }
+  // Atlas: tread, riser, then the darker side plates.
+  rect('#243339', 0, 0, 512, 640)
+  rect('#758886', 3, 3, 506, 175)
+  rect('#39494c', 13, 8, 486, 152)
+  for (let y = 16; y < 153; y += 16) {
+    rect('#1c292c', 20, y, 472, 8)
+    rect('#697b79', 20, y + 8, 472, 2)
+  }
+  for (const x of [39, 461]) rect('#becbc0', x, 8, 12, 152)
+  rect('#101e24', 0, 186, 512, 256)
+  rect('#45595a', 6, 192, 500, 238)
+  rect('#253436', 46, 213, 420, 208)
+  for (let y = 229; y < 407; y += 21) {
+    rect('#121e22', 68, y, 376, 11)
+    rect('#586867', 68, y + 11, 376, 2)
+  }
+  rect('#edac43', 0, 159, 512, 41)
+  rect('#ffdb85', 0, 180, 512, 4)
+  for (const x of [0, 416]) {
+    for (let j = 0; j < 3; j++) {
+      for (let i = 0; i < 40; i++) rect('#202828', x + 28 * j + 16 - i * 0.4, 159 + i, 14, 1)
+    }
+  }
+  rect('#526769', 3, 448, 506, 188)
+  rect('#253637', 14, 458, 484, 166)
+  rect('#24918c', 18, 462, 476, 21)
+  for (const x of [24, 474]) {
+    for (const y of [212, 254, 286, 508, 595]) {
+      rect('#10242a', x - 3, y - 3, 16, 16)
+      rect('#90a49e', x, y, 10, 10)
+    }
+  }
+  const parts = BOXES.filter((b) => b.name.startsWith('crate_step_')).map(({ min, max }) => {
+    const [w, h, d] = max.map((v, i) => v - min[i])
+    const g = new T.BoxGeometry(w, h, d)
+    const uv = g.getAttribute('uv')
+    const normal = g.getAttribute('normal')
+    for (let i = 0; i < uv.count; i++) {
+      const top = normal.getY(i) > 0
+      const front = normal.getZ(i) > 0
+      const start = top ? 2 : front ? 183 : 446
+      const span = top ? 179 : front ? h * 252 : 190
+      uv.setY(i, 1 - (start + (1 - uv.getY(i)) * span) / 640)
+    }
+    return g.translate(min[0] + w / 2, min[1] + h / 2, min[2] + d / 2)
+  })
+  const steps = new T.Mesh(mergeGeometries(parts), material)
+  steps.name = 'CrateSteps'
+  scene.add(steps)
+}
+
+function wayfinding(scene: T.Object3D) {
   // Worn, two-pass floor paint. The central path and both side routes point inward.
   const { ctx, material } = panel(768, 256)
   ctx.strokeStyle = '#b1c7bc'
@@ -80,7 +143,7 @@ function wayfinding(scene: T.Scene) {
   scene.add(arrows)
 }
 
-function pressureGlass(scene: T.Scene, tile: T.Texture) {
+function pressureGlass(scene: T.Object3D, tile: T.Texture) {
   const windows = new T.InstancedMesh(
     new T.PlaneGeometry(17.96, 4.95),
     new T.ShaderMaterial({
@@ -124,8 +187,9 @@ function pressureGlass(scene: T.Scene, tile: T.Texture) {
   scene.add(windows)
 }
 
-export function detailPass(scene: T.Scene, tile: T.Texture, glow: T.Texture) {
+export function detailPass(scene: T.Object3D, tile: T.Texture, glow: T.Texture) {
   contacts(scene)
+  crateSteps(scene)
   wayfinding(scene)
   pressureGlass(scene, tile)
   const halo = new T.Mesh(

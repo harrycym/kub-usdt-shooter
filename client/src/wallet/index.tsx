@@ -155,11 +155,14 @@ export function EnterMatch({ ticket, onEntered }: { ticket: Hex | null; onEntere
     await toKub(report)
     const hash = await enterMatch(address, ticket!, report)
     onEntered(hash)
-    return { text: 'You are in. Your kills now count on KUB.', hash }
+    return { text: 'Arena entry confirmed on ' + kub.name + '.', hash }
   })
   return (
     <Box name="enter" view={view}>
-      {view.state !== 'done' && <button className="wallet-button" disabled={!ticket || isBusy} onClick={enter}>Enter with wallet</button>}
+      {view.state !== 'done' && <>
+        <span className="wallet-text">{kub.name} · Entry costs a {kub.nativeCurrency.symbol} network fee. Match results stay in the game.</span>
+        <button className="wallet-button" disabled={!ticket || isBusy} onClick={enter}>Enter with wallet</button>
+      </>}
     </Box>
   )
 }

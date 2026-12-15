@@ -1,10 +1,11 @@
 // A bot plays with the same commands as a person: it decides which keys to press and where to aim.
 // It only knows what it can see or hear, takes time to react and misses like a human.
-import { KEY, PLAYER, WEAPONS, blocked, clearLine, type Command } from '@killpot/shared'
+import { FOUNDRY, type ArenaMap, KEY, PLAYER, WEAPONS, blocked, clearLine, eyeHeight, type Command } from '@killpot/shared'
 import { clearWalk, findPath, getNav, nearest, type Point } from './nav.ts'
 import type { Player } from './room.ts'
 
 const CHEST = 1.1
+const chest = (crouched: boolean) => crouched ? 0.72 : CHEST
 const SIGHT = 34
 const FIELD_OF_VIEW = 1.35
 const MEMORY = 5
@@ -49,7 +50,10 @@ export class Bot {
   private wobbleY = 0
   private shaky = 1
 
-  constructor(random: () => number) {
+  private readonly map: ArenaMap
+
+  constructor(random: () => number, map = FOUNDRY) {
+    this.map = map
     this.skill = random()
   }
 
@@ -104,7 +108,7 @@ export class Bot {
       const dz = t.z - me.z
       const flat = Math.hypot(dx, dz)
       wantYaw = Math.atan2(-dx, -dz)
-      wantPitch = Math.atan2(t.y + CHEST - (me.y + PLAYER.eyes), flat)
+      wantPitch = Math.atan2(t.y + chest(t.crouched) - (me.y + PLAYER.eyes), flat)
       // The error moves slowly around the rival and shrinks while the bot keeps them in sight.
       const settle = Math.exp(-dt * 0.9)
       this.shaky = 1 + (this.shaky - 1) * settle
@@ -151,7 +155,7 @@ export class Bot {
       const close = flat > 13 ? 0.8 : flat < 5 ? -0.7 : 0.15
       mx = (dx / flat) * close - (dz / flat) * this.strafe * 0.85
       mz = (dz / flat) * close + (dx / flat) * this.strafe * 0.85
-      if (blocked(me.x + mx * 0.5, me.y + 0.36, me.z + mz * 0.5)) {
+      if (blocked(me.x + mx * 0.5, me.y + 0.36, me.z + mz * 0.5, this.map)) {
         this.strafe = -this.strafe || 1
         mx = -(dz / flat) * this.strafe
         mz = (dx / flat) * this.strafe
@@ -202,8 +206,8 @@ export class Bot {
       // Two bots on the same person is a fight, four is an execution.
       for (const q of w.players) if (q !== this.me && q.bot?.target === p && q.alive) score += p.bot ? 3 : 7
       if (score >= least) continue
-      if (!clearLine(me.x, eye, me.z, p.state.x, p.state.y + CHEST, p.state.z)
-        && !clearLine(me.x, eye, me.z, p.state.x, p.state.y + PLAYER.eyes, p.state.z)) continue
+      if (!clearLine(me.x, eye, me.z, p.state.x, p.state.y + chest(p.state.crouched), p.state.z, this.map)
+        && !clearLine(me.x, eye, me.z, p.state.x, p.state.y + eyeHeight(p.state.crouched), p.state.z, this.map)) continue
       best = p
       least = score
     }
@@ -245,7 +249,7 @@ export class Bot {
     }
     if (this.seen && w.time - this.seenAt < MEMORY) {
       const { x, y, z } = this.seen
-      const n = nearest(getNav(), x, y, z)
+      const n = nearest(getNav(this.map), x, y, z)
       if (n !== this.goal && w.time - this.pathAt > 0.6) this.go(n, w.time)
       if (Math.hypot(x - me.x, z - me.z) < 1.5) this.seen = null
     } else if (this.path.length === 0) this.wander(w)
@@ -254,7 +258,7 @@ export class Bot {
 
   private go(goal: number, time: number): void {
     const { x, y, z } = this.me.state
-    const nav = getNav()
+    const nav = getNav(this.map)
     this.goal = goal
     this.pathAt = time
     this.path = findPath(nav, nearest(nav, x, y, z), goal)
@@ -262,7 +266,7 @@ export class Bot {
 
   /** Looks for people where they usually are: around the pot and near whoever is alive, not in empty corners. */
   private wander(w: BotWorld): void {
-    const nav = getNav()
+    const nav = getNav(this.map)
     const people = [...w.players].filter((p) => p !== this.me && p.alive)
     let goal = -1
     if (people.length && w.random() < 0.55) {
@@ -279,7 +283,7 @@ export class Bot {
 
   /** The nearest place where the rival cannot see the bot. */
   private findCover(w: BotWorld): number {
-    const nav = getNav()
+    const nav = getNav(this.map)
     const me = this.me.state
     const foe = this.target!.state
     let best = -1
@@ -291,7 +295,7 @@ export class Bot {
       if (n < 0) continue
       const p = nav.points[n]
       const d = Math.hypot(p.x - me.x, p.z - me.z) + Math.abs(p.y - me.y) * 2
-      if (d >= least || clearLine(foe.x, foe.y + PLAYER.eyes, foe.z, p.x, p.y + CHEST, p.z)) continue
+      if (d >= least || clearLine(foe.x, foe.y + eyeHeight(foe.crouched), foe.z, p.x, p.y + CHEST, p.z, this.map)) continue
       best = n
       least = d
     }
@@ -300,7 +304,7 @@ export class Bot {
 
   /** Advances along the path, cutting corners when the straight line is walkable. */
   private follow(): void {
-    const { points } = getNav()
+    const { points } = getNav(this.map)
     const me = this.me.state
     while (this.path.length) {
       const p = points[this.path[0]]
@@ -311,7 +315,7 @@ export class Bot {
     this.steer = points[this.path[0]]
     for (const ahead of [7, 4, 2]) {
       const n = this.path[ahead]
-      if (n === undefined || !clearWalk(me, points[n])) continue
+      if (n === undefined || !clearWalk(me, points[n], this.map)) continue
       this.path.splice(0, ahead)
       this.steer = points[n]
       break

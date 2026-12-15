@@ -1,37 +1,42 @@
 // Where bots can walk: a grid over the boxes, with every link tested by walking it with the real movement code.
-import { PLAYER, SOLIDS, blocked, moveBody, type Body } from '@killpot/shared'
+import { PLAYER, FOUNDRY, type ArenaMap, blocked, moveBody, type Body } from '@killpot/shared'
 
 const CELL = 0.5
-const X0 = -17.75
-const Z0 = -8.75
-const NX = 72
-const NZ = 36
+function grid(map: ArenaMap) {
+  return { X0: -map.halfX + CELL / 2, Z0: -map.halfZ + CELL / 2, NX: 2 * map.halfX / CELL, NZ: 2 * map.halfZ / CELL }
+}
 const MAX_FALL_STEPS = 50
 
 export interface Point { x: number; y: number; z: number }
 interface Link { to: number; cost: number }
-export interface Nav { points: Point[]; links: Link[][]; byCell: number[][] }
+export interface Nav { grid: ReturnType<typeof grid>; points: Point[]; links: Link[][]; byCell: number[][] }
 
-const supported = (x: number, y: number, z: number) => blocked(x, y - 0.05, z)
+const supported = (x: number, y: number, z: number, map: ArenaMap) => blocked(x, y - 0.05, z, map)
 
-let built: Nav | null = null
+const built = new WeakMap<ArenaMap, Nav>()
 
 /** Built the first time a room needs it and shared by all the rooms of the machine. */
-export function getNav(): Nav {
-  return (built ??= build())
+export function getNav(map = FOUNDRY): Nav {
+  const cached = built.get(map)
+  if (cached) return cached
+  const nav = build(map)
+  built.set(map, nav)
+  return nav
 }
 
-function build(): Nav {
+function build(map: ArenaMap): Nav {
+  const dims = grid(map)
+  const { NX, NZ, X0, Z0 } = dims
   const points: Point[] = []
   const byCell: number[][] = []
-  const tops = [...new Set(SOLIDS.map((b) => b.max[1]))].filter((y) => y < 5)
+  const tops = [...new Set(map.solids.map((b) => b.max[1]))].filter((y) => y < 5)
   for (let i = 0; i < NX; i++) {
     for (let j = 0; j < NZ; j++) {
       const x = X0 + i * CELL
       const z = Z0 + j * CELL
       const here: number[] = []
       for (const y of tops) {
-        if (blocked(x, y, z) || !supported(x, y, z)) continue
+        if (blocked(x, y, z, map) || !supported(x, y, z, map)) continue
         here.push(points.length)
         points.push({ x, y, z })
       }
@@ -41,7 +46,12 @@ function build(): Nav {
 
   const links: Link[][] = points.map(() => [])
   const index = new Map(points.map((p, i) => [p, i]))
+  const nearby = { ...map, solids: [] as ArenaMap['solids'] }
   for (const [from, p] of points.entries()) {
+    // A one-cell walk can only touch boxes within one cell plus the body radius.
+    const margin = CELL + PLAYER.radius + 0.01
+    nearby.solids = map.solids.filter(b => b.min[0] <= p.x + margin && b.max[0] >= p.x - margin &&
+      b.min[2] <= p.z + margin && b.max[2] >= p.z - margin)
     for (let di = -1; di <= 1; di++) {
       for (let dj = -1; dj <= 1; dj++) {
         if (!di && !dj) continue
@@ -50,7 +60,7 @@ function build(): Nav {
         if (i < 0 || j < 0 || i >= NX || j >= NZ) continue
         const targets = byCell[i * NZ + j]
         if (!targets.length) continue
-        const end = walk(p, di, dj)
+        const end = walk(p, di, dj, nearby)
         if (!end) continue
         for (const to of targets) {
           const q = points[to]
@@ -63,16 +73,16 @@ function build(): Nav {
   }
 
   // Some tops can be stood on but not reached, like the lid of a container. Bots only use what connects.
-  const start = nearest({ points, links, byCell }, 0, 0, -7)
+  const start = nearest({ grid: dims, points, links, byCell }, 0, 0, -7)
   const reached = new Set([start])
   for (const n of reached) for (const l of links[n]) reached.add(l.to)
   for (const cell of byCell) cell.splice(0, cell.length, ...cell.filter((n) => reached.has(n)))
   for (const [n, list] of links.entries()) links[n] = reached.has(n) ? list : []
-  return { points, links, byCell }
+  return { grid: dims, points, links, byCell }
 }
 
 /** Walks one cell over and returns where it ends, or null if something is in the way. */
-function walk(p: Point, di: number, dj: number): Point | null {
+function walk(p: Point, di: number, dj: number, map: ArenaMap): Point | null {
   const b: Body = { ...p, vx: 0, vy: 0, vz: 0, ground: true }
   const tx = p.x + di * CELL
   const tz = p.z + dj * CELL
@@ -82,19 +92,20 @@ function walk(p: Point, di: number, dj: number): Point | null {
     b.vx = (di * CELL) / (dt * steps)
     b.vz = (dj * CELL) / (dt * steps)
     b.vy -= PLAYER.gravity * dt
-    moveBody(b, dt)
+    moveBody(b, dt, map)
   }
   if (Math.hypot(b.x - tx, b.z - tz) > 0.05) return null
   b.vx = b.vz = 0
   for (let i = 0; i < MAX_FALL_STEPS && !b.ground; i++) {
     b.vy -= PLAYER.gravity / 60
-    moveBody(b, 1 / 60)
+    moveBody(b, 1 / 60, map)
   }
   return b.ground ? b : null
 }
 
 /** The closest usable point, or -1. */
 export function nearest(nav: Nav, x: number, y: number, z: number): number {
+  const { X0, Z0, NX, NZ } = nav.grid
   const i0 = Math.round((x - X0) / CELL)
   const j0 = Math.round((z - Z0) / CELL)
   for (let ring = 0; ring < 6; ring++) {
@@ -172,14 +183,14 @@ function pop(heap: [number, number][]): number {
 }
 
 /** Can someone walk straight from one place to the other, without falling or bumping into anything? */
-export function clearWalk(a: Point, b: Point): boolean {
+export function clearWalk(a: Point, b: Point, map = FOUNDRY): boolean {
   if (Math.abs(a.y - b.y) > 0.1) return false
   const l = Math.hypot(b.x - a.x, b.z - a.z)
   const n = Math.ceil(l / 0.25)
   for (let i = 1; i <= n; i++) {
     const x = a.x + ((b.x - a.x) * i) / n
     const z = a.z + ((b.z - a.z) * i) / n
-    if (blocked(x, a.y + 0.02, z) || !supported(x, a.y, z)) return false
+    if (blocked(x, a.y + 0.02, z, map) || !supported(x, a.y, z, map)) return false
   }
   return true
 }

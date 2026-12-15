@@ -18,6 +18,7 @@ export interface Remote {
   walked: number
   alive: boolean
   protected: boolean
+  crouched: boolean
 }
 
 const turn = (a: number, b: number, k: number) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k
@@ -36,13 +37,13 @@ export class Remotes {
   add(info: PlayerInfo): void {
     const r = this.all.get(info.id)
     if (r) {
-      const changed = r.info.character !== info.character || r.info.skin !== info.skin || r.info.weapon !== info.weapon
+      if (r.info.character !== info.character) this.drop(r)
+      else if (r.info.skin !== info.skin || r.info.weapon !== info.weapon) r.avatar?.refreshWeapon(info)
       r.info = info
-      if (changed) this.drop(r)
       return
     }
     this.all.set(info.id, {
-      info, avatar: null, past: [], x: 0, y: 0, z: 0, yaw: 0, pitch: 0, speed: 0, walked: 0, alive: false, protected: false,
+      info, avatar: null, past: [], x: 0, y: 0, z: 0, yaw: 0, pitch: 0, speed: 0, walked: 0, alive: false, protected: false, crouched: false,
     })
   }
 
@@ -99,7 +100,8 @@ export class Remotes {
       while (i > 0 && past[i].k > view) i--
       const a = past[i]
       const b = past[i + 1] ?? a
-      const k = b === a ? 0 : Math.max(0, Math.min(1, (view - a.k) / (b.k - a.k)))
+      const warp = Math.abs(b.pose[1] - a.pose[1]) > 25
+      const k = b === a || warp ? 0 : Math.max(0, Math.min(1, (view - a.k) / (b.k - a.k)))
       const [x0, z0] = [r.x, r.z]
       r.x = a.pose[1] + (b.pose[1] - a.pose[1]) * k
       r.y = a.pose[2] + (b.pose[2] - a.pose[2]) * k
@@ -108,19 +110,20 @@ export class Remotes {
       r.pitch = a.pose[5] + (b.pose[5] - a.pose[5]) * k
       const flags = a.pose[6]
       const alive = (flags & FLAG.alive) !== 0
+      r.crouched = !!(flags & FLAG.crouched)
       r.protected = (flags & FLAG.protected) !== 0
       if (alive && !r.avatar) {
         r.avatar = new Avatar(r.info)
         this.scene.add(r.avatar.root)
         r.speed = 0
       } else if (!alive && r.avatar) this.drop(r)
-      else if (alive && b !== a) {
+      else if (alive && b !== a && !warp) {
         const s = (Math.hypot(b.pose[1] - a.pose[1], b.pose[3] - a.pose[3]) * TICK_RATE) / (b.k - a.k)
         r.speed += (s - r.speed) * Math.min(1, dt * 15)
       }
       r.alive = alive
       if (!r.avatar) continue
-      r.avatar.update(dt, r.x, r.y, r.z, r.yaw, r.pitch, r.speed)
+      r.avatar.update(dt, r.x, r.y, r.z, r.yaw, r.pitch, r.speed, r.crouched)
       // Blinks while nobody can hurt them.
       r.avatar.root.visible = !r.protected || Math.floor(view / 3) % 2 === 0
       if (flags & FLAG.ground) r.walked += Math.min(1, Math.hypot(r.x - x0, r.z - z0))
@@ -136,7 +139,7 @@ export class Remotes {
     let best: { remote: Remote; distance: number } | null = null
     for (const remote of this.all.values()) {
       if (!remote.alive) continue
-      const h = rayPlayer(ox, oy, oz, dx, dy, dz, remote.x, remote.y, remote.z)
+      const h = rayPlayer(ox, oy, oz, dx, dy, dz, remote.x, remote.y, remote.z, remote.crouched)
       if (h && h.distance < (best?.distance ?? reach)) best = { remote, distance: h.distance }
     }
     return best

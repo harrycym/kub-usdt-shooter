@@ -124,3 +124,37 @@
   #ui .lobby:has(.mode-picker[data-mode="trio"]) .weapon-picker > button { font-size: 10px; letter-spacing: 0; }
   #ui .lobby:has(.mode-picker[data-mode="trio"]) .weapon-picker :is(i, small) { display: none; }
 }
+
+.map-select { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 5px 0 9px; }
+#ui .map-select button {
+  min-width: 0; min-height: clamp(64px, 10vh, 104px); padding: 7px 9px;
+  position: relative; display: flex; justify-content: flex-start; align-items: flex-end;
+  background: linear-gradient(0deg, #030a12f5, #050b1680 38%, #080e1a05), var(--preview) center/cover, #203446;
+  border: 1px solid #506069; border-radius: 2px; color: white; text-shadow: 0 2px 3px #000;
+  letter-spacing: .035em; font-weight: 900; font-size: clamp(13px, 1.15vw, 17px); text-transform: uppercase;
+}
+#ui .map-select button:first-child { --preview: url('/maps/foundry.webp'); }
+#ui .map-select button:last-child { --preview: url('/maps/tilt.webp'); }
+#ui .map-select button[aria-pressed="true"] {
+  border-color: var(--amber); box-shadow: inset 0 0 0 1px var(--amber); color: #ffca63;
+}
+#ui .map-select button:enabled:hover { border-color: #ffca63; }
+.map-select button svg { position: absolute; top: 0; right: 0; padding: 1px 2px; background: var(--amber); color: #13151f; }
+.map-select button[aria-pressed="false"] svg { display: none; }
+@media (orientation: portrait), (max-height: 660px), (max-width: 780px) {
+  #ui .map-select button { min-height: 50px; padding: 4px 6px; font-size: 12px; }
+  .map-select { gap: 4px; margin: 5px 0; }
+  #ui .mode-copy h2 { display: none; }
+}
+@media (orientation: landscape) and (max-height: 375px), (max-width: 640px) {
+  #ui .map-select button { min-height: 44px; padding: 4px; font-size: 11px; }
+  #ui .mode-picker[data-mode="trio"] .mode-copy { display: none; }
+}
+@media (orientation: portrait) and (max-height: 720px) {
+  .mode-tabs { margin: 4px 0 0; }
+  .map-select { margin: 4px 0; }
+  #ui .mode-picker > .kicker { display: none; }
+  #ui .modes .launch.primary { min-height: 46px; margin-top: 5px; }
+  #ui .mode-picker .invite-actions { margin-top: 3px; }
+  #ui .mode-copy p { font-size: 12px; }
+}

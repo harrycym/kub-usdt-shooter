@@ -1,5 +1,5 @@
 // Real 1v1 stakes on KUB, taken from each player's deposit box and held by KillpotDuelPot.
-// The room only sees StakePort (stakes.ts); this is the KUB kind of it.
+// The room only sees KubStakePort (stakes.ts); this is the KUB kind of it.
 //
 // How a stake goes in, with no wallet prompt for the player:
 // - The player put USDT in their box (PlayVault.deposit) and opened a session for a key kept in their browser.
@@ -20,7 +20,7 @@ import { CHAIN_ID, EXPLORER, type Address, type Hash, type Hex, type KubStakeInf
 import { CALL_TYPES, PLAYBOX_DOMAIN, duelPotAbi, playBoxAbi } from '@killpot/shared/playbox'
 import type { Env } from '../env.ts'
 import { kubChain, kubClient } from './network.ts'
-import type { StakePort, StakeResult } from './stakes.ts'
+import type { KubStakePort, StakeResult } from './stakes.ts'
 
 const DECIMALS = 6
 const SIGN_SECONDS = 300
@@ -116,7 +116,7 @@ interface Prepared {
   message: { target: Address; value: string; usdtApprove: string; data: Hex; nonce: string; deadline: string }
 }
 
-export function createKubStakes(o: KubStakesOptions): StakePort {
+export function createKubStakes(o: KubStakesOptions): KubStakePort {
   const chainId = o.chainId ?? CHAIN_ID[o.network]
   const client = o.client ?? kubClient(o.network, o.rpcUrl)
   const account: PrivateKeyAccount = privateKeyToAccount(o.key)
@@ -281,7 +281,7 @@ export function createKubStakes(o: KubStakesOptions): StakePort {
 }
 
 /** From the Worker's settings. null (with a log line) when something is missing or wrong. */
-export function createKubStakesFromEnv(env: Env): StakePort | null {
+export function createKubStakesFromEnv(env: Env): KubStakePort | null {
   const network = env.KUB_STAKES_NETWORK === 'mainnet' ? 'mainnet' : env.KUB_STAKES_NETWORK === 'testnet' ? 'testnet' : null
   try {
     if (!network) throw new Error(`KUB_STAKES_NETWORK must be testnet or mainnet, not ${env.KUB_STAKES_NETWORK}`)

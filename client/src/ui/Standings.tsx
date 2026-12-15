@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Result } from '@killpot/shared'
+import { matches } from '../game/bindings.ts'
 import { useGame } from '../game/store.ts'
 import { TEXT } from './text.ts'
 import './results.css'
@@ -47,14 +48,16 @@ function LiveTable() {
 // Mounted only during play with a captured mouse or a closed touch menu.
 export function LiveStandings({ touch = false }: { touch?: boolean }) {
   const [held, setHeld] = useState(false)
-  const hide = () => setHeld(false)
+  const pointer = useRef<{ id: number; start: number } | null>(null)
+  const hide = () => { pointer.current = null; setHeld(false) }
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
-      if (e.code !== 'Tab' || e.ctrlKey || e.altKey || e.metaKey) return
+      if (!matches('scores', e.code) || e.ctrlKey || e.altKey || e.metaKey || e.isComposing) return
+      if (e.target instanceof HTMLElement && (e.target.isContentEditable || e.target.matches('input, textarea, select'))) return
       e.preventDefault()
       if (!e.repeat) setHeld(true)
     }
-    const up = (e: KeyboardEvent) => { if (e.code === 'Tab') hide() }
+    const up = (e: KeyboardEvent) => { if (matches('scores', e.code)) hide() }
     if (!touch) {
       addEventListener('keydown', down)
       addEventListener('keyup', up)
@@ -72,14 +75,25 @@ export function LiveStandings({ touch = false }: { touch?: boolean }) {
   return <>
     {touch && <button className="touch-scores" data-testid="scores" aria-label={TEXT.holdScores}
       aria-expanded={held} onPointerDown={e => {
+        if (pointer.current) return
+        if (held) { hide(); return }
         e.currentTarget.setPointerCapture(e.pointerId)
+        pointer.current = { id: e.pointerId, start: e.timeStamp }
         setHeld(true)
-      }} onPointerUp={hide} onPointerCancel={hide} onLostPointerCapture={hide}
+      }} onPointerUp={e => {
+        if (pointer.current?.id !== e.pointerId) return
+        // A tap pins the board. Holding gives a quick peek until release.
+        if (e.timeStamp - pointer.current.start >= 280) hide()
+        pointer.current = null
+      }} onPointerCancel={hide}
+      onLostPointerCapture={e => { if (pointer.current?.id === e.pointerId) hide() }}
+      onClick={e => { if (e.detail === 0) setHeld(value => !value) }}
       onContextMenu={e => e.preventDefault()}>
       <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
         <path d="M2 10h5v11H2zm7-7h6v18H9zm8 11h5v7h-5z" />
       </svg>
     </button>}
+    {touch && held && <div className="dismiss-scores" onPointerDown={hide} />}
     {held && <LiveTable />}
   </>
 }

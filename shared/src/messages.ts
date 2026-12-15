@@ -1,6 +1,8 @@
 // Everything that travels between the client and the room, as JSON over one WebSocket.
 import type { Address, Hash, Hex, NetworkName } from './chain.ts'
 import type { CharacterId, WeaponId } from './settings.ts'
+import type { MapId } from './arena.ts'
+import type { HitZone } from './physics.ts'
 
 // ---- Client to room ----
 
@@ -25,15 +27,22 @@ export type ClientMessage =
       c: [number, number, number, number, number][]
     }
   | { t: 'profile'; name?: string; character?: CharacterId; skin?: number }
+  | { t: 'equip'; weapon: WeaponId }
   /** The player signed `enter` with their ticket, so the server should look up their wallet. */
   | { t: 'entered' }
   | { t: 'ping'; c: number }
   /** Staked duels only: the player's Solana wallet address (base58), or their KUB box address (0x) for KUB stakes.
-   *  The room answers with `stake-tx`. */
-  | { t: 'stake'; wallet: string }
+   *  Solana also needs a recent blockhash. The room answers with `stake-tx`. */
+  | { t: 'stake'; wallet: string; blockhash?: string }
   /** Staked duels only: the `stake-tx` after signing. Solana: the transaction signed by the wallet (base64).
    *  KUB: the session key's signature of the prepared call (0x hex). */
   | { t: 'staked'; tx: string }
+  /** Whether the signed stake landed on Solana. */
+  | { t: 'stake-sent'; ok: boolean; reason?: string }
+  /** While the stake is `paying`: the duel account as read now (base64, null if gone) and a recent blockhash. */
+  | { t: 'stake-close'; duel: string | null; blockhash: string }
+  /** The `stake-payout` transaction landed (its signature). */
+  | { t: 'stake-paid'; tx: string }
 
 // ---- Room to client ----
 
@@ -56,7 +65,7 @@ export interface PlayerInfo {
 
 /** id, x, y, z, yaw, pitch, flags. */
 export type Pose = [number, number, number, number, number, number, number]
-export const FLAG = { alive: 1, running: 2, protected: 4, reloading: 8, ground: 16 } as const
+export const FLAG = { alive: 1, running: 2, protected: 4, reloading: 8, ground: 16, crouched: 32 } as const
 
 /** The player's own state at full precision, to correct the prediction. */
 export type OwnState = [
@@ -108,6 +117,10 @@ export interface DuelStake {
   /** Per player, for display: "0.10". */
   amount: string
   token: 'USDT'
+  /** The public Solana RPC the browsers use. */
+  rpc?: string
+  /** The duel's account in the escrow program (base58), for the browsers to read. */
+  account?: string
   /** The duel's id in the escrow program (and on the KUB ledger), or in the KUB duel pot. */
   duelId: Hex
   seats: StakeSeat[]
@@ -137,8 +150,12 @@ export type RoomEvent =
   | { e: 'stake-tx'; tx: string }
   /** Only for one player: why their stake did not go through. They can press Stake again. */
   | { e: 'stake-error'; reason: string }
+  /** The payout or refund, signed by the server (base64). Every browser sends it; the same signature lands once. */
+  | { e: 'stake-payout'; tx: string }
   /** hit is the id of who it hit, or -1. nx, ny, nz is the surface. */
   | { e: 'shot'; by: number; from: [number, number, number]; to: [number, number, number]; hit: number; n?: [number, number, number] }
+  /** Broadcast once after the room awards damage. A shot alone does not confirm damage. */
+  | { e: 'impact'; by: number; target: number; at: [number, number, number]; zone: HitZone }
   /** Only for who shot. */
   | { e: 'hit'; target: number; damage: number; head: boolean; killed: boolean }
   /** Only for who was hit. from is where the shot came from. */
@@ -150,12 +167,24 @@ export type RoomEvent =
   | { e: 'player'; player: PlayerInfo }
   /** A kill is on chain. */
   | { e: 'tx'; matchId: Hex; index: number; hash: Hash }
-  | { e: 'start'; matchId: Hex; seconds: number }
+  | { e: 'start'; matchId: Hex; seconds: number; pot: number }
   | { e: 'end'; matchId: Hex; results: Result[]; seconds: number }
+
+export interface TiltFrame {
+  /** Round-only pinball points, by seat. Unrelated to chips and match placement. */
+  scores: Record<number, number>
+  balls: [number, number][]
+  lights: number
+  remaining: number
+  flips: number
+  chime: number
+  tag: number
+}
 
 export type RoomMessage =
   | {
       t: 'welcome'
+      map: MapId
       duel?: DuelState
       id: number
       room: string
@@ -172,6 +201,6 @@ export type RoomMessage =
       /** Seconds left of the phase. */
       left: number
     }
-  | { t: 's'; k: number; a: number; y: OwnState; p: Pose[]; l: number; ev?: RoomEvent[] }
+  | { t: 's'; tilt?: TiltFrame; k: number; a: number; y: OwnState; p: Pose[]; l: number; ev?: RoomEvent[] }
   | { t: 'pong'; c: number }
   | { t: 'full' }

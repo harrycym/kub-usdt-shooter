@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { CHARACTERS, CHARACTER_PROFILE, PROFILES, SKINS, type CharacterId, type ProfileId } from '@killpot/shared'
 import type { Game } from '../game/game.ts'
+import { useMode } from '../game/modes.ts'
 import { useGame } from '../game/store.ts'
 import { ConnectWallet, DuelBalance } from '../wallet/index.tsx'
 import { Keys } from './App.tsx'
@@ -8,11 +9,8 @@ import { DuelEntry } from './Duel.tsx'
 import { SkinDetails, SkinList } from './Market.tsx'
 import { Preview } from './Preview.tsx'
 import { TEXT } from './text.ts'
+import { useLobbyMusic } from './lobbyMusic.ts'
 import './lobby.css'
-
-const room = new URLSearchParams(location.search).get('room') ?? ''
-export const trioInvite = /^trio-/i.test(room)
-const invalidInvite = trioInvite && !/^trio-[a-z0-9]{6,32}$/i.test(room)
 
 export type Pilot = { name: string; character: CharacterId; skin: number }
 
@@ -47,7 +45,7 @@ export function WalletPanel({ close }: { close: () => void }) {
       onClick={e => { if (e.target === e.currentTarget) close() }}>
       <section>
         <h2 id="wallet-title">{TEXT.wallet}</h2>
-        <p>{stakes?.chain === 'kub' ? TEXT.walletHelpStaked : TEXT.walletHelp}</p>
+        <p>{stakes?.chain === 'kub' ? TEXT.walletHelpStaked : stakes ? TEXT.walletHelpSolana : TEXT.walletHelp}</p>
         <ConnectWallet />
         {stakes?.chain === 'kub' && stakes.kub && <>
           <h3>{TEXT.duel.box.title}</h3>
@@ -101,6 +99,8 @@ function ProfileComparison({ character, edit }: Pick<LobbyProps, 'edit'> & Pick<
 }
 
 export function Lobby({ game, dropped, play, pilot, edit, connected }: LobbyProps) {
+  const { mode, invalid: invalidInvite, selectMode } = useMode()
+  const trio = mode === 'trio'
   const status = useGame(s => s.status)
   const touch = useGame(s => s.touch)
   const stakes = useGame(s => s.stakes)
@@ -113,6 +113,7 @@ export function Lobby({ game, dropped, play, pilot, edit, connected }: LobbyProp
     { full: TEXT.trio.full, lost: TEXT.lost, away: TEXT.away, error: TEXT.error }[status as string]
   const { name, character, skin } = pilot
   const market = product !== null
+  useLobbyMusic(!market && !wallet && status !== 'connecting' && status !== 'lost')
   const close = () => setProduct(null)
   const equip = (id: number) => {
     edit({ skin: id })
@@ -123,7 +124,9 @@ export function Lobby({ game, dropped, play, pilot, edit, connected }: LobbyProp
     <main className="lobby">
       <header className="mast">
         <Brand />
-        {trioInvite ? <a className="public-lobby" href="/">{TEXT.trio.publicLobby}</a> : <>
+        {trio ? <button className="public-lobby" disabled={busy} onClick={() => selectMode('arena')}>
+          {TEXT.trio.publicLobby}
+        </button> : <>
           <nav>
             <button aria-pressed={!market} onClick={close}>{TEXT.menuLobby}</button>
             <button aria-pressed={market} data-testid="market" onClick={() => setProduct(skin)}>{TEXT.shop.tab}</button>
@@ -157,7 +160,7 @@ export function Lobby({ game, dropped, play, pilot, edit, connected }: LobbyProp
             </div>
             <ProfileComparison character={character} edit={edit} />
           </div>
-          {trioInvite ? <div className="gear">
+          {trio ? <div className="gear">
             {photos[0] && <img src={photos[0]} alt="" />}
             <b>{TEXT.defaultSkin}</b>
           </div> : <button className="gear" data-testid="loadout" onClick={() => setProduct(skin)}>
@@ -171,17 +174,17 @@ export function Lobby({ game, dropped, play, pilot, edit, connected }: LobbyProp
         </section>
         {market ? <SkinDetails skin={product} equipped={skin} equip={equip} wallet={() => setWallet(true)} close={close} /> :
         <section className="modes">
-          <div className="kicker"><i className="bars" />{trioInvite ? TEXT.trio.guests : TEXT.free}<span>{TEXT.duration}</span></div>
-          <h2>{trioInvite ? TEXT.trio.title : TEXT.arenaName}</h2>
+          <div className="kicker"><i className="bars" />{trio ? TEXT.trio.guests : TEXT.free}<span>{TEXT.duration}</span></div>
+          <h2>{trio ? TEXT.trio.title : TEXT.arenaName}</h2>
           {invalidInvite ? <p className="note" role="alert">{TEXT.trio.invalid}</p> :
-            <p>{trioInvite ? TEXT.trio.pitch : TEXT.pitch}</p>}
-          <button className="launch primary" disabled={busy || invalidInvite} data-testid="start" onClick={() => play(false)}>
+            <p>{trio ? TEXT.trio.pitch : TEXT.pitch}</p>}
+          <button className="launch primary" disabled={busy || invalidInvite} data-testid="start" onClick={() => play(mode === 'duel')}>
             {!game ? TEXT.loading : busy ? TEXT.connecting : TEXT.start}<i aria-hidden="true" />
           </button>
-          <small className="guest"><span>{trioInvite ? TEXT.trio.rules : TEXT.guest}</span> <span>{TEXT.noValue}</span></small>
-          {!trioInvite && <>
+          {trio && <small className="guest"><span>{TEXT.trio.rules}</span> <span>{TEXT.noValue}</span></small>}
+          {!trio && <>
             <DuelEntry disabled={busy} onPlay={() => play(true)} />
-            <small>{stakes ? TEXT.duel.stakedDemo(stakes.network, stakes.chain) : TEXT.duel.demo}</small>
+            {stakes && <small>{TEXT.duel.stakedDemo(stakes.network, stakes.chain)}</small>}
             {stakes?.chain === 'kub' && <button className="duel-balance-open" data-testid="duel-balance-open" onClick={() => setWallet(true)}>{TEXT.duel.box.title}</button>}
           </>}
           {note && <p className="note" role="status">{note}</p>}

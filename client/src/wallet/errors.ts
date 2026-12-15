@@ -23,7 +23,7 @@ const KNOWN: [RegExp, string][] = [
 export function explain(error: unknown): string {
   if (error instanceof PlayerError) return error.message
   const text = textOf(error)
-  return KNOWN.find(([pattern]) => pattern.test(text))?.[1] ?? 'That did not work. Nothing else will be charged. Try again.'
+  return KNOWN.find(([pattern]) => pattern.test(text))?.[1] ?? 'Could not confirm the request. Check your wallet before retrying.'
 }
 
 function textOf(error: unknown): string {

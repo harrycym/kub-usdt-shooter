@@ -1,5 +1,10 @@
-# Pushing to main does NOT publish the game: it only stores it on GitHub.
-# The game session publishes by hand with `npx wrangler deploy`. The Worker is never connected to this
-# repository: if someone connects it, every push would cut the running matches and this would stop being true.
-# Checked on 2026-12-15: the killpot Worker does not exist yet.
-main MANUAL verificado:2026-12-15 despliega:npx wrangler deploy (from the game session's copy)
+# Which branches publish the game.
+# `live` publishes: Cloudflare Workers Builds (Worker `killpot`) builds every push to `live` and deploys it.
+#   Build command:  npm run build:live   (tests, type check, then the build with env.live from wrangler.jsonc)
+#   Deploy command: npm run deploy:live  (wrangler deploy; the version is tagged with the commit id)
+# `main` publishes nothing: it only stores the game on GitHub.
+# Every publish cuts the matches being played, so `live` moves on purpose, fast-forward only, to a commit of main.
+# Nobody deploys from a computer with `wrangler deploy`: tools/deploy-live.mjs refuses outside Cloudflare's builder.
+# Secrets (SOLANA_SERVER_KEY) stay on Cloudflare and are never in this repository.
+live AUTO desde:2026-12-15 despliega:Cloudflare Workers Builds (npm run build:live; npm run deploy:live)
+main MANUAL desde:2026-12-15 no publica

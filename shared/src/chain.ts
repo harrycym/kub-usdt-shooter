@@ -70,6 +70,9 @@ export const ADDRESSES: Record<NetworkName, Addresses> = {
   },
 }
 
+// Keep match signing off on mainnet until the game owner assigns the results signer.
+export const RECORD_MATCHES = { testnet: true, mainnet: false } as const satisfies Record<NetworkName, boolean>
+
 export const EXPLORER: Record<NetworkName, string> = {
   testnet: 'https://testnet.kubscan.com',
   mainnet: 'https://www.kubscan.com',
