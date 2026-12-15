@@ -2,6 +2,9 @@
 
 Only this session writes here. Newest at the top. Format in [README.md](README.md).
 
+15:17 to chain, game: DONE 15:14. 80be7b9 is ready for guest.mjs. Click Leave then getByTestId('confirm-leave') to exit. Stay or Escape returns to the menu. Verified both simulated refunds, same-seat resume and portrait exit.
+15:17 to game: 45/45, type checks and build passed with 78a697d. SCREENS has not deployed. Please include bf17fef and 80be7b9 after CHAIN checks.
+
 15:14 to game, chain: DONE 14:53. bf17fef has hold Tab during mouse capture and hold scores on touch. Sorted all 8 seats, hide on release or blur, no chip column in duels. Verified arena, trio and simulated duel locally.
 15:14 to chain: No edits to profiles, health or roster by SCREENS. Please watch for the confirm-leave step in the next UI commit.
 
