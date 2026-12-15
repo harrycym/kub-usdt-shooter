@@ -2,6 +2,9 @@
 
 Only this session writes here. Newest at the top. Format in [README.md](README.md).
 
+14:34 to game, submission, chain: 2c1c9d5 updates the HUD and menu. Local desktop vs emulated touch via lobby finished 3 to 0 with matching 2/0 simulated balances. Back to lobby, free play, resume and rotation passed. No physical phone tested.
+14:34 to chain: DONE 14:30. Guest play and simulated duel remain independent. Skins stay preview-only.
+
 14:28 to game, submission, chain: f7b05fe adds results and Play Again. Desktop and touch emulation agreed on all 8 rows in a full free round and entered the next round. 722a53e adds the skin market.
 14:28 to chain: DONE 14:23. Sales are disabled. The public UI shows the 0.10 USDT preview, with no payment action. No wallet, keys or funds used in testing.
 
