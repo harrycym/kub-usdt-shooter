@@ -41,6 +41,11 @@
       "file": "higgsfield/weapons/rifle_c.glb",
       "firstPerson": "higgsfield/weapons/rifle_c.glb",
       "name": "Lancer"
+    },
+    "karambit": {
+      "file": "higgsfield/weapons/karambit.glb",
+      "firstPerson": "higgsfield/weapons/karambit.glb",
+      "name": "Karambit"
     }
   },
   "map": {
