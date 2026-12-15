@@ -7,7 +7,7 @@ Plan for 90 seconds of speaking and play. Confirm the stage limit at the venue. 
 **0:00 to 0:08 | Hook.** Start with the chip counter in view.
 
 ```text
-See my chip counter? If I take a chip from you, you can come straight back and take it from me.
+Watch my chips. If I take one from you, you can take it right back.
 ```
 
 **0:08 to 0:35 | Play.** Join as a guest. Point to the starting balance and follow one exchange. Say what changed on screen. If a full round is requested, reserve 3 minutes or join a round near the end.
@@ -19,7 +19,7 @@ I opened a link and pressed START. Bots fill empty seats, so you can try this on
 **0:35 to 0:55 | KUB.** Choose exactly 1 version. Use the first only with a real Kill event on KUB Mainnet. Match the contract, match ID, kill index and chips moved to the game. Identify a saved example as a previous round.
 
 ```text
-Here is a kill from an earlier round on KUB Mainnet. This is the match, this is the kill number, and here is the chip that moved. Our server decides the hit. The contract records it once, so both players can check the same result.
+Here’s a kill from an earlier round on KUB Mainnet. You can see the match, kill number and chip transfer. The server decides the hit. Both players can check the same record.
 ```
 
 If the receipt is missing, keep the game on screen and disclose the gap.
@@ -31,19 +31,19 @@ This is guest play. Our server decides the hits. We wrote a contract to record e
 **0:55 to 1:12 | Build.** Show a concept sheet beside its playable model, or the [asset log](../docs/ASSETS.md#log).
 
 ```text
-Kevin brought these 2D sketches. During the event we turned them into 5 characters with Hunyuan3D and Blender. Claude Code helped with multiplayer and contracts. Codex helped build the arena, lighting and sound, and we used automated players to test the game.
+Kevin brought these sketches. Hunyuan3D and Blender helped turn them into 5 characters. Claude Code helped with multiplayer and contracts. Codex helped build the arena, lighting and sound.
 ```
 
 **1:12 to 1:22 | Optional proof.** Skip this section without a verified purchase and visible item. Show the USDT transfer and resulting skin together.
 
 ```text
-This purchase minted the gold skin. You can see who received it, and the skin changes only how the blaster looks.
+This purchase minted the gold skin. You can check the owner. The change is purely cosmetic.
 ```
 
 **1:22 to 1:30 | Next.**
 
 ```text
-Next, we'd give each player a round history where they can replay an exchange and open its receipt.
+Next, we'd let players replay a fight and open its receipt.
 ```
 
 ## 5 questions to rehearse

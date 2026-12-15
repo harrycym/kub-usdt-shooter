@@ -32,7 +32,7 @@ session that owns that folder. Only that one comments "Started" and closes it.
 | `[look]` | `client/src/look/`, `assets-src/blender/` | Iñaki |
 | `[screens]` | `client/src/ui/` | Iñaki, not started |
 | `[characters]` | `assets-src/`, `client/public/models/` | Kevin |
-| `[submission]` | `submission/` | Open |
+| `[submission]` | `submission/` | Iñaki for text and evidence, Kevin for media |
 
 If the title names no part, the game session answers and says who takes it, except for #2 as agreed above. In the middle of a task,
 finish it before you take an issue.
@@ -170,7 +170,7 @@ module.exports = {
 
 Up to 1,500 points: KUB on-chain design & utility **350**, gameplay & fun **250**, AI-assisted
 build & technical execution **250**, UX & live demo **150**. Bonus (only once those are in place):
-USDT in-game utility **+250** (this game already has it), Solana feature **+250**.
+USDT in-game utility **+250** (purchase proof pending), Solana feature **+250**.
 
 **Entries close 15 Dec, 17:40 Bangkok.** The submission needs: a playable link that opens on a
 phone, a **public** source repo (this one), a demo video under 3 minutes, a KUB Developer Center

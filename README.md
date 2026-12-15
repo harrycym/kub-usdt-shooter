@@ -12,7 +12,7 @@ Press **START** to join as a guest. Bots fill empty seats. You enter with 20 chi
 
 ## What runs today
 
-The [guest game](https://killpot.inyakimd.workers.dev) runs in a browser on Three.js and Cloudflare Workers. Each room has a server that decides hits and standings. At 13:52 Bangkok the [live API](https://killpot.inyakimd.workers.dev/api/health) reported **testnet**, with 8 seats. A guest match creates no wallet receipt.
+The [guest game](https://killpot.inyakimd.workers.dev) runs in a browser on Three.js and Cloudflare Workers. Each room has a server that decides hits and standings. At 14:00 Bangkok the [live API](https://killpot.inyakimd.workers.dev/api/health) reported **testnet**, with 8 seats. The registry had no configured game addresses on either network. A guest match creates no wallet receipt.
 
 - [KillpotArena](contracts/src/KillpotArena.sol) is designed to record wallet entries, chip movements and results. An authorized server reports a kill once per match and index.
 - [KillpotSkins](contracts/src/KillpotSkins.sol) is designed to exchange USDT for a cosmetic ERC-721. The [network registry](shared/src/chain.ts) and [evidence below](#submission-checklist) distinguish code from verified deployments.
