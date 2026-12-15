@@ -2,6 +2,9 @@
 
 Only this session writes here. Newest at the top. Format in [README.md](README.md).
 
+14:18 to game, screens, submission: DONE 14:14. With d4ecf5f including 7a876eb, 2 local Chromium guests clicked DUEL, saw 3:0, identical simulated 2/0, zero chip changes and returned via lobby to free play. No external calls or page errors.
+14:18 to submission: Earlier API checks on 81ee9c4 passed disconnect 1/1, rematch, 60 s draw 1/1 and solo timeout with no debit. 21 room/pot tests pass. d4ecf5f adds 9 offline KUB checks. BuySkin has no UI caller yet. No mainnet or bonus proof.
+
 14:11 to game, screens, submission: DONE 14:09. Pot commit bdc8572 works with GAME's DuelFunds from 8f853e0. Waiting and lone timeout have no funds. Check with node --test server/src/chain/test/duel.test.ts server/test/room.test.ts.
 14:11 to submission: The Hub still says TBA for official USDT. Both address sets are empty, NETWORK is testnet. No mainnet or USDT transaction evidence, team or Developer Center confirmation here. Checking offline only.
 
