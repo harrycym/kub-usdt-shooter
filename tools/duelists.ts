@@ -37,6 +37,8 @@ function duelist(name: string, character: (typeof characters)[number]): Promise<
     let clock = 0
     let room = ''
     let result = ''
+    // How steady the room's snapshots are for this player: viewers must never slow them down.
+    const snaps = { count: 0, first: 0, last: 0, gap: 0 }
     const world = () => ({ time: tick / TICK_RATE, players: [me!, ...others.values()], random: Math.random })
     const frame = setInterval(() => {
       if (!me) return
@@ -85,6 +87,11 @@ function duelist(name: string, character: (typeof characters)[number]): Promise<
         for (const p of msg.players) if (p.id !== msg.id) others.set(p.id, body(p.id))
         console.log(`${name} is in ${room}`)
       } else if (msg.t === 's' && me) {
+        const now = performance.now()
+        if (snaps.last) snaps.gap = Math.max(snaps.gap, now - snaps.last)
+        snaps.first ||= now
+        snaps.last = now
+        snaps.count++
         tick = Math.abs(msg.k - tick) > 10 ? msg.k : tick + (msg.k - tick) * 0.06
         for (const e of msg.ev ?? []) happened(e)
         for (const pose of msg.p) {
@@ -96,7 +103,12 @@ function duelist(name: string, character: (typeof characters)[number]): Promise<
         if (me.alive) self.correct(msg.a, msg.y, false)
       } else if (msg.t === 'full') fail(new Error(`${name}: every duel is full`))
     }
-    ws.onclose = () => { clearInterval(frame); done(result || `${room}: closed`) }
+    ws.onclose = () => {
+      clearInterval(frame)
+      const rate = snaps.count / Math.max(0.001, (snaps.last - snaps.first) / 1000)
+      console.log(`${name}: ${snaps.count} snapshots, ${rate.toFixed(1)} per second, longest gap ${Math.round(snaps.gap)} ms`)
+      done(result || `${room}: closed`)
+    }
     ws.onerror = () => { clearInterval(frame); fail(new Error(`${name}: could not connect to ${url.host}`)) }
   })
 }

@@ -80,13 +80,14 @@
 .scan, .phone-link { display: flex; align-items: center; gap: calc(var(--u) * .8); text-align: left; }
 .scan span, .phone-link span { display: grid; gap: .2em; }
 .scan b, .phone-link b { font-size: calc(var(--u) * 1.05); color: var(--amber); }
+.phone-link b { max-width: calc(var(--u) * 13); overflow-wrap: anywhere; font-size: calc(var(--u) * .9); }
 #ui :is(.scan, .phone-link) small { font-size: calc(var(--u) * .85); color: #d5e3ee; }
 .watch .qr { width: calc(var(--u) * 7); height: calc(var(--u) * 7); }
 .phone-link { position: absolute; right: var(--r); bottom: var(--b); padding: calc(var(--u) * .5); background: #05090dcc; }
 .watch .phone-link .qr { width: calc(var(--u) * 5.5); height: calc(var(--u) * 5.5); }
 
 /* Camera buttons, bottom left. They fade on a still screen. */
-.shots { position: absolute; left: var(--l); bottom: var(--b); right: calc(var(--r) + var(--u) * 16); display: flex; flex-wrap: wrap; align-items: center; gap: 6px; transition: opacity .3s; }
+.shots { position: absolute; left: var(--l); bottom: var(--b); right: calc(var(--r) + var(--u) * 21); display: flex; flex-wrap: wrap; align-items: center; gap: 6px; transition: opacity .3s; }
 #ui .shots button { min-height: 40px; padding: 0 14px; background: #0b121ad9; font-size: 13px; }
 #ui .shots button[aria-pressed=true] { background: var(--c, var(--amber)); border-color: var(--c, var(--amber)); color: #0b0f12; }
 .shots .gap { width: 10px; }
@@ -96,6 +97,7 @@
 /* Phones: everything smaller and the phone code off, the phone is already the phone. */
 @media (max-width: 760px), (max-height: 460px) {
   .watch { --u: clamp(8px, min(2.4vw, 2.6vh), 14px); }
+  .board .viewers { display: none; }
   .phone-link { display: none; }
   .shots { right: var(--r); }
   #ui .shots button { min-height: 36px; padding: 0 10px; font-size: 12px; }
