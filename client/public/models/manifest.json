@@ -11,7 +11,7 @@
       "handBone": "hand_r"
     },
     "fox": {
-      "file": "claude-blender/fox.glb",
+      "file": "higgsfield/fox.glb",
       "name": "Fox",
       "handBone": "hand_r"
     },

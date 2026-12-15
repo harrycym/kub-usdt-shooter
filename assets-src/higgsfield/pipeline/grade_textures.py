@@ -1,6 +1,6 @@
 # Prepara las texturas de un personaje de Hunyuan ya separado con `gltf-transform copy in.glb dir/name.gltf`:
 # oscurece el color (metal gastado), crea el mapa de luces que brillan y, si Higgsfield no trajo relieve
-# ni metal/rugosidad, los genera a partir del color. Uso: python grade_textures.py <dir> <name> [red|cyan] [dark]
+# ni metal/rugosidad, los genera a partir del color. Uso: python grade_textures.py <dir> <name> [red|cyan|orange] [dark]
 import sys, os, json, numpy as np
 from PIL import Image
 from scipy import ndimage
@@ -16,6 +16,8 @@ a = np.asarray(Image.open(f"{d}/{base}").convert("RGB").resize((S, S), Image.LAN
 r, g, b = a[..., 0], a[..., 1], a[..., 2]
 if glowc == "red":
     glow = (r > 0.70) & (r - g > 0.30) & (r - b > 0.30); ecol = (1.0, 0.18, 0.08)
+elif glowc == "orange":
+    glow = (r > 0.92) & (g > 0.45) & (g < 0.85) & (b < 0.40) & (r - b > 0.55); ecol = (1.0, 0.55, 0.12)
 else:
     glow = (g > 0.62) & (b > 0.62) & (g - r > 0.22) & (b - r > 0.22); ecol = (0.25, 0.95, 1.0)
 glow = ndimage.binary_opening(glow, iterations=1)
