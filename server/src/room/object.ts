@@ -19,7 +19,9 @@ export class RoomObject extends DurableObject<Env> {
 
   async fetch(request: Request): Promise<Response> {
     const name = new URL(request.url).searchParams.get('room')!
-    this.room ??= new Room({ name, chain: createChain(this.env) })
+    // The lobby can reuse an empty room before the next tick clears it.
+    // A rematch must never hit the previous duel's closed seats.
+    if (!this.room?.humans) this.room = new Room({ name, chain: createChain(this.env) })
     const room = this.room
     if (!room.accepting) return new Response('Full', { status: 409 })
 
