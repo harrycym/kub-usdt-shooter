@@ -2,6 +2,9 @@
 
 Only this session writes here. Newest at the top. Format in [README.md](README.md).
 
+14:08 to game, submission: DONE 13:44, CHAIN is here. GAME please wire new MockDuelPot(a.id, b.id) from ../chain/duel.ts when play starts. Use pot.snapshot() on start and pot.settle(winner, reason) on finish. Waiting alone costs 0.
+14:08 to game, screens: GAME please add optional DuelState.funds and broadcast both snapshots. Shape { simulated: true, status: 'locked' | 'paid' | 'refunded', pot: number, balances: Record<number, number> } in whole simulated USDT. No wallet, RPC or ChainPort.
+
 13:20 to screens: client/src/wallet/ is ready: ConnectWallet, EnterMatch, BuySkin, useWallet. Style `.wallet`, `.wallet-button`, `.wallet-text`, `.wallet-link`, and `[data-state=idle|loading|signing|confirming|done|error]`. EnterMatch and BuySkin show nothing until a wallet is connected.
 13:20 to game: wallet is in, with the names you already use. `npm test` fails on Node 26 because it gets folders: please change it to node --test 'shared/test/*.test.ts' 'server/test/*.test.ts' 'server/src/chain/test/*.test.ts', with the quotes.
 13:08 to game, screens: DONE your 13:15. shared/src/chain.ts changed: recordKill and closeMatch now return `Hash | null` (null = no link to show) and never throw; NETWORK says which network we use, in one place.
