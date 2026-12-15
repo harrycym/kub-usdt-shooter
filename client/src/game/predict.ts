@@ -1,5 +1,5 @@
 // My own player, moved at once and corrected with what the room says.
-import { SEND_RATE, STEP, STEP_RATE, newPlayerState, stepPlayer, type CharacterId, type Command, type OwnState, type PlayerState, type StepResult } from '@killpot/shared'
+import { SEND_RATE, STEP, STEP_RATE, newPlayerState, stepPlayer, type CharacterId, type Command, type OwnState, type PlayerState, type StepResult, type WeaponId } from '@killpot/shared'
 
 /** Commands per message. 60 steps per second in groups of 3 are 20 messages per second. */
 const GROUP = Math.ceil(STEP_RATE / SEND_RATE)
@@ -30,8 +30,8 @@ export class Predictor {
   }
 
   /** Puts the player somewhere else, without sliding there. */
-  place(x: number, y: number, z: number, character: CharacterId = 'human'): void {
-    Object.assign(this.state, newPlayerState(character), { x, y, z })
+  place(x: number, y: number, z: number, character: CharacterId = 'human', weapon: WeaponId = 'gun'): void {
+    Object.assign(this.state, newPlayerState(character, weapon), { x, y, z })
     this.pending = []
     this.unsent = []
     this.before = { x, y, z }

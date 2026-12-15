@@ -1,6 +1,6 @@
 // The rules of a room: who is in, who dies and who gets the chip. Nothing here knows about Cloudflare, so it also runs on Node.
 import {
-  CHARACTERS, COLORS, FLAG, GUN, MATCH, MAX_PITCH, NET, NETWORK, PLAYER, SEATS, SKINS, SPAWNS, STEP, STEP_RATE, TICK_RATE,
+  CHARACTERS, COLORS, FLAG, MATCH, MAX_PITCH, NET, NETWORK, PLAYER, SEATS, SKINS, SPAWNS, STEP, STEP_RATE, TICK_RATE, WEAPONS,
   direction, newPlayerState, profileFor, rayPlayer, raycast, stepPlayer, weaponId, type WeaponId,
   type Address, type ChainPort, type CharacterId, type ClientMessage, type Command, type Hex, type OwnState, type PlayerInfo,
   type DuelState, type PlayerState, type Pose, type Result, type RoomEvent, type RoomMessage,
@@ -186,7 +186,10 @@ export class Room {
   private addBot(): void {
     const used = new Set(this.players.map((p) => p.name))
     const free = BOT_NAMES.filter((n) => !used.has(n))
-    const p = this.create(this.nextId++, free[Math.floor(this.random() * free.length)])
+    // Mix the two free choices even when a guest is the only person in Arena.
+    const bots = this.players.filter(p => p.bot)
+    const weapon = bots.filter(p => p.weapon === 'gun').length > bots.length / 2 ? 'rifle_c' : 'gun'
+    const p = this.create(this.nextId++, free[Math.floor(this.random() * free.length)], undefined, weapon)
     p.bot = new Bot(this.random)
     this.enter(p)
   }
@@ -198,7 +201,7 @@ export class Room {
     return {
       id, name, bot: null, color, character, weapon, skin: 0, address: null,
       chips: MATCH.chips, startChips: MATCH.chips, kills: 0, deaths: 0,
-      state: newPlayerState(character), health: profileFor(character).health, alive: false, respawnAt: 0, protectedUntil: 0, spawnStep: 0, past: [],
+      state: newPlayerState(character, weapon), health: profileFor(character).health, alive: false, respawnAt: 0, protectedUntil: 0, spawnStep: 0, past: [],
       link: null, ticket: null, asking: false, queue: [], budget: MAX_BUDGET, ack: 0, queued: 0,
       lastHeard: this.time, lastActive: this.time, events: [],
     }
@@ -357,8 +360,9 @@ export class Room {
     const { x, y, z, yaw, pitch } = p.state
     const oy = y + PLAYER.eyes
     const [dx, dy, dz] = direction(yaw, pitch)
-    const wall = raycast(x, oy, z, dx, dy, dz, GUN.range)
-    let reach = wall?.distance ?? GUN.range
+    const { range } = WEAPONS[p.weapon]
+    const wall = raycast(x, oy, z, dx, dy, dz, range)
+    let reach = wall?.distance ?? range
     let victim: Player | null = null
     let head = false
     for (const q of this.players) {
@@ -391,7 +395,8 @@ export class Room {
   }
 
   private damage(by: Player, victim: Player, head: boolean): void {
-    const damage = head ? GUN.headDamage : GUN.damage
+    const weapon = WEAPONS[by.weapon]
+    const damage = head ? weapon.headDamage : weapon.damage
     victim.health = Math.max(0, victim.health - damage)
     const killed = victim.health === 0
     by.events.push({ e: 'hit', target: victim.id, damage, head, killed })
@@ -436,7 +441,7 @@ export class Room {
       const score = near + this.random() * 4
       if (score > most) { most = score; best = s }
     }
-    Object.assign(p.state, newPlayerState(p.character), { x: best.x, y: best.y, z: best.z, yaw: best.yaw })
+    Object.assign(p.state, newPlayerState(p.character, p.weapon), { x: best.x, y: best.y, z: best.z, yaw: best.yaw })
     p.health = profileFor(p.character).health
     p.alive = true
     p.protectedUntil = this.time + MATCH.protection

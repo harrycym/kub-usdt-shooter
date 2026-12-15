@@ -24,14 +24,23 @@ export const PLAYER = {
   health: 100,
 } as const
 
-export const GUN = {
-  damage: 20,
-  headDamage: 40,
-  shotsPerSecond: 8,
-  magazine: 30,
-  reload: 1.5,
-  range: 60,
+/** Free loadouts. A skin can change a model, never its gameplay. */
+export const WEAPONS = {
+  gun: {
+    name: 'Arc', damage: 20, headDamage: 40, shotsPerSecond: 8,
+    magazine: 30, reload: 1.5, range: 60, firingSpeedPct: 100,
+  },
+  rifle_c: {
+    name: 'Lancer', damage: 36, headDamage: 60, shotsPerSecond: 4,
+    magazine: 16, reload: 2, range: 60, firingSpeedPct: 85,
+  },
 } as const
+export type WeaponId = keyof typeof WEAPONS
+export function weaponId(value: unknown): WeaponId {
+  return value === 'rifle_c' ? 'rifle_c' : 'gun'
+}
+/** Default for the standalone LOOK preview and clients without a selection. */
+export const GUN = WEAPONS.gun
 
 export const MATCH = {
   seconds: 180,
@@ -52,12 +61,6 @@ export const NET = {
 
 export const CHARACTERS = ['human', 'robot', 'fox', 'alien', 'valkyrie'] as const
 export type CharacterId = (typeof CHARACTERS)[number]
-
-/** The free model selection is independent of the cosmetic skin registry. */
-export type WeaponId = 'gun' | 'rifle_c'
-export function weaponId(value: unknown): WeaponId {
-  return value === 'rifle_c' ? 'rifle_c' : 'gun'
-}
 
 function stats(health: number, speedPct: number) {
   return { health, speedPct, walk: PLAYER.walk * speedPct / 100, run: PLAYER.run * speedPct / 100 }

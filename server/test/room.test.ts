@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
   CHARACTERS, KEY, MATCH, SEATS, SEND_RATE, STEP, STEP_RATE, TICK_RATE, profileFor,
-  type ChainPort, type CharacterId, type DuelState, type RoomMessage,
+  type ChainPort, type CharacterId, type DuelState, type RoomMessage, type WeaponId,
 } from '@killpot/shared'
 import { Predictor } from '../../client/src/game/predict.ts'
 import { Room } from '../src/room/room.ts'
@@ -15,10 +15,10 @@ const guests: ChainPort = {
   newTicket: () => '0x12', playerOfTicket: unexpected, recordKill: unexpected, closeMatch: unexpected, skinsOf: unexpected,
 }
 
-function connect(room: Room, name: string, session?: string, character?: CharacterId) {
+function connect(room: Room, name: string, session?: string, character?: CharacterId, weapon?: WeaponId) {
   const messages: RoomMessage[] = []
   const id = room.join({ send: (text) => messages.push(JSON.parse(text)), close: () => room.leave(id) })
-  room.message(id, JSON.stringify({ t: 'hello', name, session, character }))
+  room.message(id, JSON.stringify({ t: 'hello', name, session, character, weapon }))
   return { id, messages }
 }
 
@@ -86,6 +86,35 @@ test('the room locks each free profile, matches client prediction and restores i
   }
 })
 
+test('client prediction replays firing, movement and reloads with the server loadout', () => {
+  for (const weapon of ['gun', 'rifle_c'] as const) {
+    const room = new Room({ name: 'trio-prediction', chain: guests })
+    const { id, messages } = connect(room, 'Test', undefined, 'fox', weapon)
+    const client = new Predictor()
+    const server = room.players[0].state
+    Object.assign(server, { x: -12, y: 0, z: -8 })
+    client.place(-12, 0, -8, 'fox', weapon)
+    const read = () => ({ keys: KEY.fire, right: 0, forward: 100, yaw: -Math.PI / 2, pitch: 0 })
+    let reloaded = false
+    const advance = () => client.advance(STEP, read, false, step => { reloaded ||= step.reloadStarted })
+    for (let batch = 0; batch < 140; batch++) {
+      for (let i = batch === 0 ? 0 : 1; i < 3; i++) advance()
+      room.message(id, JSON.stringify({ t: 'i', ...client.take(), v: room.step }))
+      room.tick()
+      if (batch % 2) room.tick()
+      const snapshot = messages.at(-1)
+      assert(snapshot?.t === 's')
+      assert.deepEqual(client.state, server)
+      // The next input has been predicted locally but has not reached the room yet.
+      advance()
+      const ahead = { ...client.state }
+      client.correct(snapshot.a, snapshot.y, false)
+      assert.deepEqual(client.state, ahead)
+    }
+    assert(reloaded)
+  }
+})
+
 test('prediction batches inputs, measures ping in-band and drops old buttons at spawn', () => {
   const room = new Room({ name: 'room-1', chain: guests })
   const { id, messages } = connect(room, 'A')
@@ -115,6 +144,8 @@ test('guests replace bots and their departure is visible to the remaining player
   assert.equal(room.players.length, SEATS)
   assert.equal(room.humans, 2)
   assert.equal(room.players.filter((p) => p.bot).length, SEATS - 2)
+  assert.deepEqual(new Set(room.players.filter(p => p.bot).map(p => p.weapon)), new Set(['gun', 'rifle_c']))
+  assert(room.players.every(p => p.state.weapon === p.weapon))
   assert.deepEqual(new Set(room.players.map((p) => p.character)), new Set(CHARACTERS))
   room.leave(b.id)
   room.tick()
@@ -124,6 +155,33 @@ test('guests replace bots and their departure is visible to the remaining player
   assert(state?.t === 's' && state.ev?.some((e) => e.e === 'leave' && e.id === b.id))
   room.leave(a.id)
   assert.equal(room.humans, 0)
+})
+
+test('the server decides damage for both loadouts and restores the correct magazine on respawn', () => {
+  for (const [weapon, capacity, body, head] of [['gun', 30, 20, 40], ['rifle_c', 16, 36, 60]] as const) {
+    for (const critical of [false, true]) {
+      const room = new Room({ name: 'duel-5', chain: guests })
+      const { id, messages } = connect(room, 'One', undefined, 'human', weapon)
+      connect(room, 'Two', undefined, 'human')
+      const [a, b] = room.players
+      Object.assign(a.state, { x: -12, y: 0, z: -8 })
+      Object.assign(b.state, { x: -7, y: 0, z: -8 })
+      b.protectedUntil = 0
+      const c = [KEY.fire, 0, 0, -Math.PI / 2, critical ? 0 : -0.12]
+      room.message(id, JSON.stringify({ t: 'i', s: 1, v: room.step + 1, c: [c], damage: 999, weapon: 'gold' }))
+      room.tick()
+      const expected = critical ? head : body
+      assert.equal(b.health, 100 - expected)
+      const ack = messages.at(-1)
+      assert(ack?.t === 's' && ack.ev?.some(e => e.e === 'hit' && e.damage === expected && e.head === critical))
+      assert.equal(ack.y[8], capacity - 1)
+      a.alive = false
+      a.respawnAt = room.step + 1
+      room.tick()
+      assert.equal(a.state.ammo, capacity)
+      assert.equal(a.state.weapon, weapon)
+    }
+  }
 })
 
 test('server decides damage, scores, protection and timed respawn from grouped inputs', () => {

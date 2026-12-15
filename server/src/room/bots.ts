@@ -1,6 +1,6 @@
 // A bot plays with the same commands as a person: it decides which keys to press and where to aim.
 // It only knows what it can see or hear, takes time to react and misses like a human.
-import { GUN, KEY, PLAYER, blocked, clearLine, type Command } from '@killpot/shared'
+import { KEY, PLAYER, WEAPONS, blocked, clearLine, type Command } from '@killpot/shared'
 import { clearWalk, findPath, getNav, nearest, type Point } from './nav.ts'
 import type { Player } from './room.ts'
 
@@ -90,6 +90,7 @@ export class Bot {
       this.thinkAt = w.time + 0.1 + w.random() * 0.05
     }
     const me = this.me.state
+    const weapon = WEAPONS[me.weapon]
     let keys = 0
 
     // Where to look: at the rival, at where they were last seen, or at where the bot is going.
@@ -129,11 +130,11 @@ export class Bot {
     if (fighting && w.time > this.readyAt && me.reload === 0 && off < 0.16) {
       if (this.burst > 0) {
         keys |= KEY.fire
-        this.burst -= dt * GUN.shotsPerSecond
+        this.burst -= dt * weapon.shotsPerSecond
         if (this.burst <= 0) this.restUntil = w.time + 0.2 + w.random() * (0.55 - 0.3 * this.skill)
       } else if (w.time > this.restUntil) this.burst = 3 + w.random() * 5
     }
-    if (!fighting && me.reload === 0 && me.ammo < GUN.magazine * 0.5 && w.time - this.seenAt > 1.2) keys |= KEY.reload
+    if (!fighting && me.reload === 0 && me.ammo < weapon.magazine * 0.5 && w.time - this.seenAt > 1.2) keys |= KEY.reload
 
     // Where to go.
     let mx = 0

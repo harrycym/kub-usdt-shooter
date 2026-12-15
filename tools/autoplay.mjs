@@ -76,7 +76,7 @@ async function play(n) {
   // Inside the page it presses keys and turns the view: never anything a person could not do.
   await page.evaluate(() => {
     const { game, getState } = window.killpot
-    const r = window.report = { frames: 0, fired: 0, meters: 0, kills: 0, deaths: 0, slips: [], ammo: 30 }
+    const r = window.report = { frames: 0, fired: 0, meters: 0, kills: 0, deaths: 0, slips: [], ammo: getState().ammo }
     let last = performance.now(), from = null, side = 1, turnAt = 0, stuck = 0
     const step = (now) => {
       requestAnimationFrame(step)

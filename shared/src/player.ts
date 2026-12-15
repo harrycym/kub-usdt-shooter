@@ -1,6 +1,6 @@
 // One step of a player: movement and gun. The server runs it to decide, and the client to not wait for the server.
 import { moveBody, type Body } from './physics.ts'
-import { GUN, PLAYER, profileFor, type CharacterId } from './settings.ts'
+import { PLAYER, WEAPONS, profileFor, type CharacterId, type WeaponId } from './settings.ts'
 
 export const KEY = { jump: 1, run: 2, fire: 4, reload: 8 } as const
 
@@ -16,6 +16,7 @@ export interface Command {
 
 export interface PlayerState extends Body {
   character: CharacterId
+  weapon: WeaponId
   yaw: number
   pitch: number
   running: boolean
@@ -26,10 +27,10 @@ export interface PlayerState extends Body {
   reload: number
 }
 
-export const newPlayerState = (character: CharacterId = 'human'): PlayerState => ({
-  character,
+export const newPlayerState = (character: CharacterId = 'human', weapon: WeaponId = 'gun'): PlayerState => ({
+  character, weapon,
   x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, ground: true, yaw: 0, pitch: 0, running: false,
-  cooldown: 0, ammo: GUN.magazine, reload: 0,
+  cooldown: 0, ammo: WEAPONS[weapon].magazine, reload: 0,
 })
 
 const JUMP_SPEED = Math.sqrt(2 * PLAYER.gravity * PLAYER.jump)
@@ -43,13 +44,31 @@ export function stepPlayer(p: PlayerState, c: Command, dt: number): StepResult {
   p.yaw = c.yaw
   p.pitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, c.pitch))
 
+  const weapon = WEAPONS[p.weapon]
+  // Carry fractional steps only while firing. Arc's 7.5-step interval alternates 8 and 7.
+  const remaining = p.cooldown > 0 ? p.cooldown - dt : 0
+  p.cooldown = remaining > 1e-6 ? remaining : 0
+  if (p.reload > 0) {
+    p.reload -= dt
+    if (p.reload < 1e-6) p.reload = 0
+    if (p.reload === 0) p.ammo = weapon.magazine
+  } else if (p.ammo === 0 || (c.keys & KEY.reload && p.ammo < weapon.magazine)) {
+    p.reload = weapon.reload
+    out.reloadStarted = true
+  } else if (c.keys & KEY.fire && p.cooldown === 0) {
+    p.ammo--
+    p.cooldown = 1 / weapon.shotsPerSecond + remaining
+    out.fired = true
+  }
+
   let right = c.right / 100
   let forward = c.forward / 100
   const size = Math.hypot(right, forward)
   if (size > 1) { right /= size; forward /= size }
   p.running = (c.keys & KEY.run) !== 0 && forward > 0.3
   const profile = profileFor(p.character)
-  const speed = p.running ? profile.run : profile.walk
+  const mobility = p.cooldown > 0 ? weapon.firingSpeedPct / 100 : 1
+  const speed = (p.running ? profile.run : profile.walk) * mobility
   const sin = Math.sin(p.yaw)
   const cos = Math.cos(p.yaw)
   const wx = (right * cos - forward * sin) * speed
@@ -67,18 +86,6 @@ export function stepPlayer(p: PlayerState, c: Command, dt: number): StepResult {
   p.vy -= PLAYER.gravity * dt
   moveBody(p, dt)
 
-  p.cooldown = Math.max(0, p.cooldown - dt)
-  if (p.reload > 0) {
-    p.reload = Math.max(0, p.reload - dt)
-    if (p.reload === 0) p.ammo = GUN.magazine
-  } else if (p.ammo === 0 || (c.keys & KEY.reload && p.ammo < GUN.magazine)) {
-    p.reload = GUN.reload
-    out.reloadStarted = true
-  } else if (c.keys & KEY.fire && p.cooldown < 1e-6) {
-    p.ammo--
-    p.cooldown = 1 / GUN.shotsPerSecond
-    out.fired = true
-  }
   return out
 }
 

@@ -1,6 +1,6 @@
-import { useLayoutEffect, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import type { WeaponId } from '@killpot/shared'
+import { WEAPONS, type WeaponId } from '@killpot/shared'
 import { TEXT } from '../ui/text.ts'
 import { useMode } from './modes.ts'
 import { setState, useGame } from './store.ts'
@@ -72,23 +72,60 @@ export function ModePicker() {
   </div>
 }
 
+const loadouts = ['gun', 'rifle_c'] as const
+const comparison = [
+  ['Damage', 'damage', ''], ['Headshot', 'headDamage', ''], ['Shots per second', 'shotsPerSecond', ''],
+  ['Magazine', 'magazine', ''], ['Reload', 'reload', ' s'], ['Speed while firing', 'firingSpeedPct', '%'],
+] as const
+
 function WeaponPicker() {
+  const dialog = useRef<HTMLDialogElement>(null)
   const selected = useGame(s => s.weapon)
   const availability = useGame(s => s.lancer)
   const busy = useGame(s => s.status === 'connecting' || s.status === 'lost')
+  const current = WEAPONS[selected]
+  const disabled = (id: WeaponId) => busy || (id === 'rifle_c' && availability !== 'ready')
   const choose = (weapon: WeaponId) => {
     setState({ weapon })
     localStorage.setItem('killpot.weapon', weapon)
+    dialog.current?.close()
   }
   return <div className="weapon-picker" role="group" aria-label="Weapon">
-    <div className="kicker">Weapon<span>{availability === 'missing' ? 'Lancer unavailable' : availability === 'loading' ? 'Loading Lancer' : 'Same stats'}</span></div>
-    {([['gun', 'Arc'], ['rifle_c', 'Lancer']] as const).map(([id, name]) =>
-      <button key={id} data-testid={'weapon-' + id} aria-pressed={selected === id}
-        title={id === 'gun' ? 'Arc supports skins' : 'Lancer uses its own finish. Same stats as Arc.'}
-        disabled={busy || (id === 'rifle_c' && availability !== 'ready')}
-        onClick={() => choose(id)}>
-        <i aria-hidden="true" />{name}
-      </button>)}
+    <div className="kicker">Weapon<span aria-live="polite">{availability === 'missing' ? 'Lancer unavailable'
+      : availability === 'loading' ? 'Loading Lancer' : `${current.magazine} rounds · ${current.reload}s reload`}</span></div>
+    {loadouts.map(id => {
+      const w = WEAPONS[id]
+      return <button key={id} data-testid={'weapon-' + id} aria-pressed={selected === id}
+        disabled={disabled(id)} onClick={() => choose(id)}>
+        <span><i aria-hidden="true" />{w.name}</span>
+        <small>{w.damage} DMG · {w.shotsPerSecond}/s</small>
+      </button>
+    })}
+    <button className="compare" data-testid="weapon-stats" aria-label="Compare weapons" aria-haspopup="dialog"
+      onClick={() => dialog.current?.showModal()}>
+      <svg aria-hidden="true" viewBox="0 0 24 16" stroke="currentColor" strokeWidth="3">
+        <path d="M2 3h13M2 8h20M2 13h9" />
+      </svg>
+      Stats
+    </button>
+    <dialog className="weapon-stats" ref={dialog} aria-labelledby="weapon-stats-title">
+      <header>
+        <h2 id="weapon-stats-title">Weapon stats</h2>
+        <button aria-label="Close comparison" onClick={() => dialog.current?.close()}>×</button>
+      </header>
+      <table>
+        <thead><tr><th scope="col">Loadout</th>{loadouts.map(id =>
+          <th key={id} scope="col" data-selected={selected === id}>{WEAPONS[id].name}</th>)}</tr></thead>
+        <tbody>{comparison.map(([title, key, unit]) =>
+          <tr key={key}><th scope="row">{title}</th>{loadouts.map(id =>
+            <td key={id} data-selected={selected === id}>{WEAPONS[id][key]}{unit}</td>)}</tr>)}</tbody>
+        <tfoot><tr><th scope="row">Free choices</th>{loadouts.map(id =>
+          <td key={id}><button disabled={disabled(id)} aria-pressed={selected === id}
+            aria-label={'Equip ' + WEAPONS[id].name} onClick={() => choose(id)}>
+            {disabled(id) ? 'Unavailable' : selected === id ? 'Equipped' : 'Equip'}
+          </button></td>)}</tr></tfoot>
+      </table>
+    </dialog>
   </div>
 }
 

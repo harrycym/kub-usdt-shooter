@@ -61,6 +61,15 @@ try {
   await host.getByTestId('robot').click()
   await shot(host, 'arena')
   assert.equal(await host.getByTestId('weapon-gun').getAttribute('aria-pressed'), 'true')
+  await host.getByTestId('weapon-stats').click()
+  const rows = await host.getByRole('dialog').locator('tbody tr').evaluateAll(trs =>
+    trs.map(tr => [...tr.cells].map(c => c.textContent)))
+  assert.deepEqual(rows, [
+    ['Damage', '20', '36'], ['Headshot', '40', '60'], ['Shots per second', '8', '4'],
+    ['Magazine', '30', '16'], ['Reload', '1.5 s', '2 s'], ['Speed while firing', '100%', '85%'],
+  ])
+  await shot(host, 'stats')
+  await host.keyboard.press('Escape')
   await host.getByTestId('weapon-rifle_c').click()
   await host.getByTestId('market').click()
   await host.getByTestId('skin-1').click()
@@ -89,7 +98,13 @@ try {
   assert.equal(await host.getByTestId('name').inputValue(), 'Amber')
   assert.equal(await host.getByTestId('robot').getAttribute('aria-pressed'), 'true')
   const phone = await guest(link, 'Birch', true)
-  await phone.getByTestId('weapon-rifle_c').tap()
+  // Keep the spawn count observable even if Arena spawns a bot under the crosshair.
+  await phone.evaluate(() => window.killpot.game.set('autoFire', false))
+  await phone.getByTestId('weapon-stats').tap()
+  await shot(phone, 'stats-phone')
+  await phone.getByRole('button', { name: 'Equip Lancer' }).tap()
+  assert(await phone.getByRole('dialog').isHidden())
+  assert.equal(await phone.getByTestId('weapon-rifle_c').getAttribute('aria-pressed'), 'true')
   const download = Promise.withResolvers()
   const third = await guest(link, 'Cedar', false, download.promise)
   assert.equal(connections.length, 0, 'selecting or copying occupied a seat')
@@ -99,6 +114,10 @@ try {
     assert.equal((await state(p)).mode, 'trio')
     await p.getByTestId('start')[p === phone ? 'tap' : 'click']()
     await host.waitForFunction(n => window.killpot.getState().players.length === n, i + 1, { timeout: 15000 })
+    await p.waitForFunction(() => window.killpot.getState().alive)
+    const maxAmmo = p === third ? 30 : 16
+    assert.equal(await p.evaluate(() => window.killpot.game.self.state.weapon), p === third ? 'gun' : 'rifle_c')
+    await p.waitForFunction(n => window.killpot.getState().ammo === n, maxAmmo, { timeout: 3000 })
   }
   for (const p of pages) {
     await p.waitForFunction(() => window.killpot.getState().left < 180 && window.killpot.getState().players.length === 3)
@@ -142,6 +161,7 @@ try {
   const arena = await state(phone)
   assert.match(arena.room, /^room-\d+$/)
   assert.equal(arena.seats, 8)
+  assert.equal(await phone.evaluate(() => window.killpot.getState().ammo), 30)
   assert(await phone.evaluate(() => !window.killpot.game.camera.getObjectByName('LancerView')?.visible))
   await leave(phone)
   await host.getByTestId('mode-duel').click()
