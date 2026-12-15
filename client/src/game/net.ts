@@ -9,11 +9,12 @@ export class Net {
   private nextPing = 0
 
   /** onClose gets true when it was the room that let us go, and false when the connection dropped. */
-  open(room: string, hello: ClientMessage, onMessage: (m: RoomMessage) => void, onClose: (byRoom: boolean) => void): void {
+  open(room: string, hello: ClientMessage, onMessage: (m: RoomMessage) => void, onClose: (byRoom: boolean) => void, duel = false): void {
     this.close()
     const url = new URL('/ws', location.href)
     url.protocol = url.protocol.replace('http', 'ws')
-    if (room) url.searchParams.set('room', room)
+    if (duel) url.searchParams.set('mode', 'duel')
+    else if (room) url.searchParams.set('room', room)
     const ws = new WebSocket(url)
     this.ws = ws
     ws.onopen = () => {

@@ -82,16 +82,27 @@ export class Game {
 
   /** Call it from a click: that is when the browser gives the mouse and the sound. */
   start(profile: Profile = {}): void {
+    this.begin(profile, false)
+  }
+
+  /** A one-round simulation with another guest. No wallet is offered or resumed. */
+  startDuel(profile: Profile = {}): void {
+    this.begin(profile, true)
+  }
+
+  private begin(profile: Profile, duel: boolean): void {
+    clearTimeout(this.retry)
     this.profile = { ...this.profile, ...profile }
     this.look.audio.unlock()
     this.input.lock()
     this.tries = 0
-    this.connect('connecting')
+    this.connect('connecting', duel)
   }
 
   leave(): void {
     clearTimeout(this.retry)
     this.net.close()
+    this.input.release()
     this.input.unlock()
     this.empty()
     setState({ status: 'idle' })
@@ -110,6 +121,7 @@ export class Game {
 
   /** The player signed `enter` with their wallet. */
   entered(): void {
+    if (getState().duel) return
     if (this.offered) {
       this.session = this.offered
       sessionStorage.setItem('killpot.session', this.offered)
@@ -125,14 +137,15 @@ export class Game {
 
   // ---- The connection ----
 
-  private connect(status: 'connecting' | 'lost'): void {
-    setState({ status })
+  private connect(status: 'connecting' | 'lost', duel = false): void {
+    setState({ status, duel: duel ? { phase: 'waiting', winner: null, reason: null } : null })
     const { name, character } = this.profile
     this.net.open(
       new URLSearchParams(location.search).get('room') ?? '',
-      { t: 'hello', name, character, session: this.session ?? undefined },
+      { t: 'hello', name, character, session: duel ? undefined : this.session ?? undefined },
       (m) => this.receive(m),
-      (byRoom) => this.dropped(byRoom),
+      (byRoom) => this.dropped(byRoom || duel),
+      duel,
     )
   }
 
@@ -156,7 +169,9 @@ export class Game {
     this.me = null
     this.alive = false
     this.look.weapon.setVisible(false)
-    setState({ alive: false, players: [], me: -1, onTarget: false, killedBy: null, results: null, ticket: null })
+    this.offered = null
+    this.diedAt = 0
+    setState({ alive: false, players: [], me: -1, onTarget: false, killedBy: null, results: null, ticket: null, duel: null })
   }
 
   private receive(m: RoomMessage): void {
@@ -165,15 +180,15 @@ export class Game {
       this.remotes.clear()
       this.self.restart()
       this.tick = m.tick
-      this.offered = m.session
+      this.offered = m.duel ? null : m.session
       for (const p of m.players) if (p.id !== m.id) this.remotes.add(p)
       this.me = m.players.find((p) => p.id === m.id)!
       this.look.setPot(m.pot)
       setState({
         status: 'playing', me: m.id, room: m.room, players: m.players, pot: m.pot, phase: m.phase, left: Math.ceil(m.left),
-        ticket: m.ticket, feed: [], records: [], killedBy: null, results: null, alive: false,
+        ticket: m.duel ? null : m.ticket, duel: m.duel ?? null, feed: [], records: [], killedBy: null, results: null, alive: false,
       })
-      if (this.profile.skin) this.net.send({ t: 'profile', skin: this.profile.skin })
+      if (this.profile.skin && !m.duel) this.net.send({ t: 'profile', skin: this.profile.skin })
     } else if (m.t === 's' && this.me) {
       const off = m.k - this.tick
       this.tick = Math.abs(off) > 10 ? m.k : this.tick + off * 0.06
@@ -232,11 +247,19 @@ export class Game {
       const key = `${e.matchId}/${e.index}`
       const write = (f: FeedItem) => (f.key === key ? { ...f, hash: e.hash } : f)
       setState({ feed: s.feed.map(write), records: s.records.map(write), killedBy: s.killedBy && write(s.killedBy) })
+    } else if (e.e === 'duel') {
+      setState({ duel: e.duel })
     } else if (e.e === 'start') {
       setState({ phase: 'play', results: null, records: [], feed: [], killedBy: null })
       this.input.lock()
     } else if (e.e === 'end') {
       this.input.unlock()
+      if (s.duel) {
+        // Keep the one-round result visible until the user leaves it.
+        this.net.close()
+        this.input.release()
+        this.look.weapon.setVisible(false)
+      }
       setState({ phase: 'break', results: e.results, killedBy: null, onTarget: false })
     }
   }
@@ -296,7 +319,7 @@ export class Game {
 
   frame(dt: number): void {
     const s = getState()
-    if (this.me) {
+    if (this.me && s.duel?.phase !== 'finished') {
       this.tick += dt * TICK_RATE
       const view = this.tick - NET.blendSeconds * TICK_RATE
       this.self.advance(dt, () => this.input.command(), this.frozen, (r) => this.stepped(r))

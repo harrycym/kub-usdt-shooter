@@ -13,10 +13,11 @@ const MAX_TRIES = 5
 async function play(request: Request, env: Env): Promise<Response> {
   if (request.headers.get('Upgrade') !== 'websocket') return new Response('Expected a WebSocket', { status: 426 })
   const url = new URL(request.url)
-  const wanted = url.searchParams.get('room')
+  const duel = url.searchParams.get('mode') === 'duel'
+  const wanted = !duel && url.searchParams.get('room')
   const full: string[] = []
   for (let i = 0; i < MAX_TRIES; i++) {
-    const name = i === 0 && wanted && /^room-\d{1,3}$/.test(wanted) ? wanted : await lobbyOf(env).assign(full)
+    const name = i === 0 && wanted && /^room-\d{1,3}$/.test(wanted) ? wanted : await lobbyOf(env).assign(full, duel)
     url.searchParams.set('room', name)
     const answer = await roomOf(env, name).fetch(new Request(url, request))
     if (answer.status !== 409) return answer

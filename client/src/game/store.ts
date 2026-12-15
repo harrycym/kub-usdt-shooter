@@ -1,6 +1,6 @@
 // What the screens can know about the game. The game writes it, React reads it and nothing else is shared.
 import { useSyncExternalStore } from 'react'
-import { GUN, PLAYER, type Hash, type Hex, type PlayerInfo, type Result } from '@killpot/shared'
+import { GUN, PLAYER, type DuelState, type Hash, type Hex, type PlayerInfo, type Result } from '@killpot/shared'
 
 export interface FeedItem {
   /** matchId and index, so it never repeats. */
@@ -19,6 +19,7 @@ export interface GameState {
   /** idle: start screen. lost: the connection dropped and it is coming back. away: the room freed the seat. */
   status: 'loading' | 'idle' | 'connecting' | 'playing' | 'lost' | 'away' | 'error'
   phase: 'play' | 'break'
+  duel: DuelState | null
   /** Whole seconds left of the match or of the break. */
   left: number
   room: string
@@ -55,7 +56,7 @@ export interface GameState {
 }
 
 const initial: GameState = {
-  status: 'loading', phase: 'play', left: 0, room: '', me: -1, players: [], pot: 0,
+  status: 'loading', phase: 'play', duel: null, left: 0, room: '', me: -1, players: [], pot: 0,
   health: PLAYER.health, ammo: GUN.magazine, reloading: false, alive: false, respawn: 0,
   feed: [], records: [], killedBy: null, hit: null, plusOne: null, hurt: [], results: null, ticket: null,
   locked: false, touch: matchMedia('(pointer: coarse)').matches, onTarget: false,

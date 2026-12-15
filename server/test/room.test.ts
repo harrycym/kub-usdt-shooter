@@ -3,7 +3,10 @@
 // Process: send only client messages, then check the published state and room outcomes.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { CHARACTERS, KEY, MATCH, PLAYER, SEATS, SEND_RATE, STEP, STEP_RATE, TICK_RATE, type ChainPort, type RoomMessage } from '@killpot/shared'
+import {
+  CHARACTERS, KEY, MATCH, PLAYER, SEATS, SEND_RATE, STEP, STEP_RATE, TICK_RATE,
+  type ChainPort, type DuelState, type RoomMessage,
+} from '@killpot/shared'
 import { Predictor } from '../../client/src/game/predict.ts'
 import { Room } from '../src/room/room.ts'
 
@@ -93,3 +96,83 @@ test('server decides damage, scores, protection and timed respawn from grouped i
   assert.equal(b.alive, true)
   assert.equal(b.health, PLAYER.health)
 })
+
+function duel() {
+  const room = new Room({ name: 'duel-1', chain: { ...guests, newTicket: unexpected } })
+  const a = connect(room, 'A')
+  room.tick()
+  assert.equal(room.players.length, 1)
+  assert.equal(room.players[0].alive, false)
+  const welcome = a.messages[0]
+  assert(welcome.t === 'welcome' && welcome.duel?.phase === 'waiting')
+  return { room, a }
+}
+
+function result(messages: RoomMessage[]) {
+  const events = messages.flatMap((m) => m.t === 's' ? m.ev ?? [] : [])
+  const ends = events.filter((e) => e.e === 'end')
+  const states = events.filter((e) => e.e === 'duel').map((e) => e.duel).filter((s) => s.phase === 'finished')
+  assert.equal(ends.length, 1)
+  assert.equal(states.length, 1)
+  return { state: states[0], end: ends[0] }
+}
+
+test('a lone duel seat times out without a winner or a chain call', () => {
+  const { room, a } = duel()
+  room.message(a.id, JSON.stringify({ t: 'entered' }))
+  for (let i = 0; i < 30 * TICK_RATE; i++) room.tick()
+  assert.deepEqual(result(a.messages).state, { phase: 'finished', winner: null, reason: 'timeout' })
+  assert.equal(room.accepting, false)
+})
+
+test('leaving a live duel cancels the round without a replacement bot', () => {
+  const { room, a } = duel()
+  const b = connect(room, 'B')
+  room.tick()
+  room.leave(b.id)
+  room.leave(b.id)
+  room.tick()
+  assert.deepEqual(result(a.messages).state, { phase: 'finished', winner: null, reason: 'disconnect' })
+  assert.equal(room.players.length, 1)
+  assert.equal(room.accepting, false)
+})
+
+for (const goal of [0, 1, 3]) {
+  test(`both duel clients see the same single result with ${goal} kills`, () => {
+    const { room, a } = duel()
+    const b = connect(room, 'B')
+    const started = room.step
+    assert.notEqual(a.id, b.id)
+    assert.equal(room.accepting, false)
+    assert(room.players.every((p) => !p.bot))
+    const extra = connect(room, 'C')
+    assert.deepEqual(extra.messages, [{ t: 'full' }])
+    room.message(a.id, JSON.stringify({ t: 'entered' }))
+    room.message(b.id, JSON.stringify({ t: 'profile', skin: 1 }))
+    room.message(b.id, JSON.stringify({ t: 'end', winner: b.id }))
+    const [left, right] = room.players
+    for (let i = 0; i < 60 * TICK_RATE && room.phase === 'play'; i++) {
+      const attack = left.kills < goal && right.alive && room.time >= right.protectedUntil
+      if (attack) {
+        Object.assign(left.state, { x: -12, y: 0, z: -8 })
+        Object.assign(right.state, { x: -7, y: 0, z: -8 })
+      }
+      for (const id of [a.id, b.id]) {
+        const command = [attack && id === a.id ? KEY.fire : 0, 0, 0, -Math.PI / 2, 0]
+        room.message(id, JSON.stringify({ t: 'i', s: 2 * i + 1, v: room.step, c: [command, command] }))
+      }
+      room.tick()
+    }
+    const outcome = result(a.messages)
+    assert.deepEqual(outcome, result(b.messages))
+    const expected: DuelState = { phase: 'finished', winner: goal ? a.id : null, reason: goal === 3 ? 'score' : 'time' }
+    assert.deepEqual(outcome.state, expected)
+    assert.equal(outcome.end.results[0].kills, goal)
+    assert(outcome.end.results.every((p) => p.change === 0))
+    if (goal < 3) assert.equal(room.step - started, 60 * TICK_RATE)
+    else assert(room.step - started < 60 * TICK_RATE)
+    room.leave(b.id)
+    room.tick()
+    assert.deepEqual(result(a.messages), outcome)
+  })
+}

@@ -1,6 +1,6 @@
 // The Cloudflare side of a room: sockets and clock. The rules are in room.ts.
 import { DurableObject } from 'cloudflare:workers'
-import { SEATS, TICK_RATE } from '@killpot/shared'
+import { TICK_RATE } from '@killpot/shared'
 import { createChain } from '../chain/index.ts'
 import type { Env } from '../env.ts'
 import { lobbyOf } from '../places.ts'
@@ -21,7 +21,7 @@ export class RoomObject extends DurableObject<Env> {
     const name = new URL(request.url).searchParams.get('room')!
     this.room ??= new Room({ name, chain: createChain(this.env) })
     const room = this.room
-    if (room.humans >= SEATS) return new Response('Full', { status: 409 })
+    if (!room.accepting) return new Response('Full', { status: 409 })
 
     const [client, server] = Object.values(new WebSocketPair())
     server.accept()
@@ -70,6 +70,9 @@ export class RoomObject extends DurableObject<Env> {
 
   private report(name: string): void {
     this.reported = Date.now()
-    this.ctx.waitUntil(lobbyOf(this.env).report(name, this.room?.humans ?? 0).catch(() => {}))
+    const room = this.room
+    // A finished duel cannot refill the seat of someone who left.
+    const taken = room && room.humans && !room.accepting ? room.capacity : room?.humans ?? 0
+    this.ctx.waitUntil(lobbyOf(this.env).report(name, taken).catch(() => {}))
   }
 }

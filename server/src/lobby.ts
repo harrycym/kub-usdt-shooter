@@ -14,20 +14,23 @@ export class LobbyObject extends DurableObject<Env> {
   private rooms = new Map<string, Entry>()
 
   /** The name of the room to enter. `full` are the ones that already said no. */
-  assign(full: string[]): string {
+  assign(full: string[], duel = false): string {
     const now = Date.now()
+    const prefix = duel ? 'duel-' : 'room-'
+    const capacity = duel ? 2 : SEATS
     let best = ''
     let most = -1
     for (const [name, room] of this.rooms) {
       if (now - room.at > SILENT_MS) { this.rooms.delete(name); continue }
+      if (!name.startsWith(prefix)) continue
       room.arriving = room.arriving.filter((t) => now - t < ARRIVING_MS)
       const taken = room.humans + room.arriving.length
-      if (taken < SEATS && taken > most && !full.includes(name)) { best = name; most = taken }
+      if (taken < capacity && taken > most && !full.includes(name)) { best = name; most = taken }
     }
     if (!best) {
       let n = 1
-      while (this.rooms.has(`room-${n}`) || full.includes(`room-${n}`)) n++
-      best = `room-${n}`
+      while (this.rooms.has(prefix + n) || full.includes(prefix + n)) n++
+      best = prefix + n
       this.rooms.set(best, { humans: 0, at: now, arriving: [] })
     }
     this.rooms.get(best)!.arriving.push(now)

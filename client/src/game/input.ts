@@ -59,6 +59,8 @@ export class Input {
 
   release(): void {
     this.down.clear()
+    this.autoFire = false
+    this.drag = 1
     this.mouse = this.touch.fire = this.touch.jump = this.touch.reload = false
     this.stick.x = this.stick.y = 0
   }

@@ -3,7 +3,7 @@ import {
   CHARACTERS, COLORS, FLAG, GUN, MATCH, MAX_PITCH, NET, NETWORK, PLAYER, SEATS, SKINS, SPAWNS, STEP, STEP_RATE, TICK_RATE,
   direction, newPlayerState, rayPlayer, raycast, stepPlayer,
   type Address, type ChainPort, type CharacterId, type ClientMessage, type Command, type Hex, type OwnState, type PlayerInfo,
-  type PlayerState, type Pose, type Result, type RoomEvent, type RoomMessage,
+  type DuelState, type PlayerState, type Pose, type Result, type RoomEvent, type RoomMessage,
 } from '@killpot/shared'
 import { keccak256 } from 'viem'
 import { Bot } from './bots.ts'
@@ -23,6 +23,9 @@ const HELLO_SECONDS = 8
 const SILENT_SECONDS = 45
 const IDLE_SECONDS = 180
 const MAX_MESSAGE = 4096
+const DUEL_WAIT = 30
+const DUEL_SECONDS = 60
+const DUEL_GOAL = 3
 
 const BOT_NAMES = [
   'Rusty', 'Nova', 'Blink', 'Tuk', 'Echo', 'Mango', 'Vex', 'Pixel', 'Orbit', 'Dash', 'Koi', 'Zap', 'Moss', 'Juno', 'Riff', 'Bolt',
@@ -73,6 +76,7 @@ function cleanName(name: unknown): string {
 
 export class Room {
   readonly players: Player[] = []
+  private duel: DuelState | null = null
   step = 0
   phase: 'play' | 'break' = 'play'
   matchId: Hex = randomHex()
@@ -90,13 +94,20 @@ export class Room {
     this.name = name
     this.chain = chain
     this.random = random
-    while (this.players.length < SEATS) this.addBot()
+    if (name.startsWith('duel-')) {
+      this.duel = { phase: 'waiting', winner: null, reason: null }
+      this.phaseEnds = DUEL_WAIT * TICK_RATE
+    } else {
+      while (this.players.length < SEATS) this.addBot()
+    }
     this.shared = []
   }
 
   /** Seconds since the room started. */
   get time(): number { return this.step / TICK_RATE }
   get humans(): number { return this.waiting.size + this.players.filter((p) => p.link).length }
+  get capacity(): number { return this.duel ? 2 : SEATS }
+  get accepting(): boolean { return this.humans < this.capacity && (!this.duel || this.duel.phase === 'waiting') }
   /** Every chip in the room. The number on the hologram. */
   get pot(): number { return this.players.reduce((sum, p) => sum + p.chips, 0) }
 
@@ -112,8 +123,9 @@ export class Room {
     this.waiting.delete(id)
     const p = this.find(id)
     if (!p) return
+    if (this.duel?.phase === 'playing') this.finishDuel('disconnect')
     this.remove(p)
-    this.addBot()
+    if (!this.duel) this.addBot()
   }
 
   message(id: number, text: string): void {
@@ -131,30 +143,34 @@ export class Room {
     if (!p?.link) return
     if (m.t === 'i') this.receive(p, m)
     else if (m.t === 'ping') send(p.link, { t: 'pong', c: m.c })
-    else if (m.t === 'entered') this.askWallet(p)
+    else if (m.t === 'entered' && !this.duel) this.askWallet(p)
     else if (m.t === 'profile') {
       p.name = cleanName(m.name) || p.name
       if (CHARACTERS.includes(m.character!)) p.character = m.character!
-      if (isNumber(m.skin)) this.wear(p, m.skin)
+      if (!this.duel && isNumber(m.skin)) this.wear(p, m.skin)
       this.shared.push({ e: 'player', player: info(p) })
     }
   }
 
   private seat(id: number, link: Link, hello: Extract<ClientMessage, { t: 'hello' }>): void {
     this.waiting.delete(id)
-    // The bot that is doing worst leaves its seat.
-    const bot = this.players.filter((p) => p.bot).sort((a, b) => a.kills - b.kills || Number(a.alive) - Number(b.alive))[0]
-    if (!bot) { send(link, { t: 'full' }); link.close(); return }
-    this.remove(bot)
-
-    const known = typeof hello.session === 'string' && /^0x[0-9a-f]{64}$/.test(hello.session)
-    const session = known ? hello.session! : this.chain.newTicket()
+    if (this.duel) {
+      if (!this.accepting) { send(link, { t: 'full' }); link.close(); return }
+    } else {
+      // The bot that is doing worst leaves its seat.
+      const bot = this.players.filter((p) => p.bot).sort((a, b) => a.kills - b.kills || Number(a.alive) - Number(b.alive))[0]
+      if (!bot) { send(link, { t: 'full' }); link.close(); return }
+      this.remove(bot)
+    }
+    const known = !this.duel && typeof hello.session === 'string' && /^0x[0-9a-f]{64}$/.test(hello.session)
+    const session = this.duel ? randomHex() : known ? hello.session! : this.chain.newTicket()
     const p = this.create(id, cleanName(hello.name) || `Player ${100 + Math.floor(this.random() * 900)}`, hello.character)
     p.link = link
     p.ticket = keccak256(session)
     this.enter(p)
     send(link, {
       t: 'welcome', id, room: this.name, session, ticket: p.ticket, network: NETWORK, tick: this.step,
+      duel: this.duel ?? undefined,
       players: this.players.map(info), pot: this.pot, phase: this.phase, matchId: this.matchId, left: this.left,
     })
     if (known) this.askWallet(p)
@@ -184,7 +200,13 @@ export class Room {
   private enter(p: Player): void {
     this.players.push(p)
     this.shared.push({ e: 'join', player: info(p), pot: this.pot })
-    this.spawn(p)
+    if (!this.duel) this.spawn(p)
+    else if (this.players.length === this.capacity) {
+      this.duel = { phase: 'playing', winner: null, reason: null }
+      this.phaseEnds = this.step + DUEL_SECONDS * TICK_RATE
+      this.shared.push({ e: 'duel', duel: this.duel })
+      for (const player of this.players) this.spawn(player)
+    }
   }
 
   private remove(p: Player): void {
@@ -225,9 +247,19 @@ export class Room {
   tick(): void {
     this.step++
     this.kickSilent()
-    if (this.step >= this.phaseEnds) this.phase === 'play' ? this.endMatch() : this.startMatch()
+    if (this.step >= this.phaseEnds) {
+      if (this.duel?.phase === 'finished') {
+        for (const player of [...this.players]) player.link?.close()
+        return
+      }
+      if (this.duel) this.finishDuel(this.duel.phase === 'waiting' ? 'timeout' : 'time')
+      else if (this.phase === 'play') this.endMatch()
+      else this.startMatch()
+    }
 
-    for (const p of this.players) if (!p.alive && this.phase === 'play' && this.step >= p.respawnAt) this.spawn(p)
+    if (this.phase === 'play' && this.duel?.phase !== 'waiting') {
+      for (const p of this.players) if (!p.alive && this.step >= p.respawnAt) this.spawn(p)
+    }
     for (const p of [...this.players]) {
       if (p.bot) this.playBot(p)
       else this.playQueue(p)
@@ -354,7 +386,7 @@ export class Room {
     victim.respawnAt = this.step + MATCH.respawn * TICK_RATE
     victim.deaths++
     killer.kills++
-    const moved = victim.chips > 0 ? 1 : 0
+    const moved = !this.duel && victim.chips > 0 ? 1 : 0
     victim.chips -= moved
     killer.chips += moved
 
@@ -363,6 +395,7 @@ export class Room {
     const { matchId } = this
     const onChain = killer.address !== null || victim.address !== null
     this.shared.push({ e: 'kill', index, matchId, killer: killer.id, victim: victim.id, head, pot: this.pot, moved, onChain })
+    if (this.duel && killer.kills >= DUEL_GOAL) this.finishDuel('score')
     if (!onChain) return
     this.recorded = true
     this.chain.recordKill({ matchId, killIndex: index, killer: killer.address, victim: victim.address })
@@ -393,6 +426,16 @@ export class Room {
   }
 
   // ---- Matches ----
+
+  private finishDuel(reason: NonNullable<DuelState['reason']>): void {
+    if (!this.duel || this.duel.phase === 'finished') return
+    const [a, b] = this.players
+    const winner = (reason === 'score' || reason === 'time') && a && b && a.kills !== b.kills
+      ? (a.kills > b.kills ? a.id : b.id) : null
+    this.duel = { phase: 'finished', reason, winner }
+    this.shared.push({ e: 'duel', duel: this.duel })
+    this.endMatch()
+  }
 
   private endMatch(): void {
     this.phase = 'break'
