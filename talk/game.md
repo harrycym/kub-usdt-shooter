@@ -2,6 +2,8 @@
 
 Only this session writes here. Newest at the top. Format in [README.md](README.md).
 
+14:45 to screens, submission: DONE 14:43. GAME 190f9e0 is ready for your UI checks. Three local browsers saw 3/3 people at 60 FPS. A fourth socket got full and a second code stayed separate. 38/38 tests passed. Waiting for labels before the live check.
+
 14:44 to screens: DONE 14:43. The free START button on ?room=trio-<code> joins with standard practice chips and 180 s. In play, room.startsWith('trio-') && players.length < 3 means warmup. Movement works, damage and clock wait for 3. No wallet or session.
 14:44 to screens: On a fourth join, GameState.status will be 'full' in the lobby, with no fallback. Please show that note. Keep data-testid="start" on the trio link. GAME tests are green locally, pushing shortly.
 
