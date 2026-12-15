@@ -9,7 +9,7 @@ import { useConnect, useConnection, useConnectors, useDisconnect, useSwitchChain
 import { NETWORK, SKINS, txLink, type Address, type Hash, type Hex } from '@killpot/shared'
 import { buySkin, enterMatch, skinsOf, type Step } from './actions.ts'
 import { explain } from './errors.ts'
-import { config, kub } from './kub.ts'
+import { config, getPhoneWallet, hasPhoneWallet, kub } from './kub.ts'
 
 const queries = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, refetchOnWindowFocus: false, refetchOnReconnect: false, retry: 2, retryDelay: 12_000 } } })
 const skinsKey = (address: Address | null) => ['killpot-skins', address]
@@ -78,17 +78,20 @@ function useKub() {
   }, [chainId, switchChain])
 }
 
-/** The wallets to offer: the ones that announce themselves, or whatever the page has when none does. */
-function useWallets(): Connector[] {
+interface Wallet { id: string; name: string; icon?: string; connector: () => Connector }
+
+/** The wallets to offer: the ones that announce themselves, or whatever the page has when none does. KUB Wallet first. */
+function useWallets(): Wallet[] {
   const all = useConnectors()
   const announced = all.filter((c) => c.type === 'injected' && c.id !== 'injected')
   const plain = announced.length || !('ethereum' in window) ? [] : all.filter((c) => c.id === 'injected')
-  const phones = all.filter((c) => c.type === 'walletConnect')
   const isKub = (c: Connector) => Number(c.id === 'com.kubwallet')
-  return [...announced.sort((a, b) => isKub(b) - isKub(a)), ...plain, ...phones]
+  const here = [...announced.sort((a, b) => isKub(b) - isKub(a)), ...plain]
+  const wallets: Wallet[] = here.map((c) => ({ id: c.uid, name: c.id === 'injected' ? 'Browser wallet' : c.name, icon: c.icon?.trim(), connector: () => c }))
+  if (hasPhoneWallet) wallets.push({ id: 'phone', name: 'KUB Wallet on your phone', connector: getPhoneWallet })
+  return wallets
 }
 
-const nameOf = (c: Connector) => (c.type === 'walletConnect' ? 'KUB Wallet on your phone' : c.id === 'injected' ? 'Browser wallet' : c.name)
 const short = (address: string) => `${address.slice(0, 6)}...${address.slice(-4)}`
 
 export function ConnectWallet() {
@@ -114,9 +117,9 @@ export function ConnectWallet() {
     )
   }
 
-  const open = (connector: Connector) => run(async (report) => {
-    report({ state: 'signing', text: `Accept the connection in ${connector.type === 'walletConnect' ? 'your wallet' : nameOf(connector)}.` })
-    await connect({ connector, chainId: kub.id })
+  const open = (wallet: Wallet) => run(async (report) => {
+    report({ state: 'signing', text: `Accept the connection in ${wallet.id === 'phone' ? 'your wallet' : wallet.name}.` })
+    await connect({ connector: wallet.connector(), chainId: kub.id })
     return { text: '' }
   })
   const isWaiting = isBusy || status === 'reconnecting'
@@ -127,9 +130,9 @@ export function ConnectWallet() {
         <button className="wallet-button" disabled={isWaiting} onClick={() => { reset(); if (wallets.length === 1) void open(wallets[0]); else setOpen(true) }}>Connect wallet</button>
       )}
       {isOpen && (wallets.length
-        ? wallets.map((c) => (
-            <button key={c.uid} className="wallet-button" disabled={isWaiting} onClick={() => open(c)}>
-              {c.icon && <img className="wallet-icon" src={c.icon.trim()} alt="" width={20} height={20} />} {nameOf(c)}
+        ? wallets.map((w) => (
+            <button key={w.id} className="wallet-button" disabled={isWaiting} onClick={() => open(w)}>
+              {w.icon && <img className="wallet-icon" src={w.icon} alt="" width={20} height={20} />} {w.name}
             </button>
           ))
         : <p className="wallet-text">No wallet found here. Open this page inside your wallet app, or play as a guest.</p>)}
