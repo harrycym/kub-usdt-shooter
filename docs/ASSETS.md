@@ -137,6 +137,7 @@ The form asks what each AI did, so write it down as it happens.
 | File | Tool and model | Credits | Status |
 |---|---|---|---|
 | `assets-src/sheets/` (five characters) | Kevin fills in the tool and model | Kevin fills it in | Final. Drawn before 12:30 |
+| `client/public/models/human.glb` | Placeholder: Quaternius Universal Base Characters (male) + Universal Animation Library, both CC0. Bound and cut to `idle`, `run`, `shoot` in Blender 5.3.1 with `assets-src/blender/assemble.py`, compressed with glTF-Transform. 1.82 m, 12.6k tris, 426 KB | 0 | Placeholder until the generated human replaces it |
 
 ## Plan B
 
