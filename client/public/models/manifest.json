@@ -36,6 +36,11 @@
       "file": "gun_gold.glb",
       "firstPerson": "gun_fp_gold.glb",
       "name": "Arc Gold"
+    },
+    "rifle_c": {
+      "file": "higgsfield/weapons/rifle_c.glb",
+      "firstPerson": "higgsfield/weapons/rifle_c.glb",
+      "name": "Lancer"
     }
   },
   "map": {
