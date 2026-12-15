@@ -1,6 +1,6 @@
 // One step of a player: movement and gun. The server runs it to decide, and the client to not wait for the server.
 import { moveBody, type Body } from './physics.ts'
-import { GUN, PLAYER } from './settings.ts'
+import { GUN, PLAYER, profileFor, type CharacterId } from './settings.ts'
 
 export const KEY = { jump: 1, run: 2, fire: 4, reload: 8 } as const
 
@@ -15,6 +15,7 @@ export interface Command {
 }
 
 export interface PlayerState extends Body {
+  character: CharacterId
   yaw: number
   pitch: number
   running: boolean
@@ -25,7 +26,8 @@ export interface PlayerState extends Body {
   reload: number
 }
 
-export const newPlayerState = (): PlayerState => ({
+export const newPlayerState = (character: CharacterId = 'human'): PlayerState => ({
+  character,
   x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, ground: true, yaw: 0, pitch: 0, running: false,
   cooldown: 0, ammo: GUN.magazine, reload: 0,
 })
@@ -46,7 +48,8 @@ export function stepPlayer(p: PlayerState, c: Command, dt: number): StepResult {
   const size = Math.hypot(right, forward)
   if (size > 1) { right /= size; forward /= size }
   p.running = (c.keys & KEY.run) !== 0 && forward > 0.3
-  const speed = p.running ? PLAYER.run : PLAYER.walk
+  const profile = profileFor(p.character)
+  const speed = p.running ? profile.run : profile.walk
   const sin = Math.sin(p.yaw)
   const cos = Math.cos(p.yaw)
   const wx = (right * cos - forward * sin) * speed

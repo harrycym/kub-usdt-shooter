@@ -53,5 +53,25 @@ export const NET = {
 export const CHARACTERS = ['human', 'robot', 'fox', 'alien', 'valkyrie'] as const
 export type CharacterId = (typeof CHARACTERS)[number]
 
+function stats(health: number, speedPct: number) {
+  return { health, speedPct, walk: PLAYER.walk * speedPct / 100, run: PLAYER.run * speedPct / 100 }
+}
+
+/** All three builds are free. Collision, jumping and equipment are shared. */
+export const PROFILES = {
+  light: stats(90, 110),
+  balanced: stats(PLAYER.health, 100),
+  heavy: stats(110, 90),
+} as const
+export type ProfileId = keyof typeof PROFILES
+
+export const CHARACTER_PROFILE = {
+  human: 'balanced', robot: 'heavy', fox: 'light', alien: 'light', valkyrie: 'balanced',
+} as const satisfies Record<CharacterId, ProfileId>
+
+export function profileFor(character: CharacterId) {
+  return PROFILES[CHARACTER_PROFILE[character]]
+}
+
 /** One light color per seat, easy to tell apart from far away. Amber belongs to the pot. */
 export const COLORS = [0x35d6ff, 0xff3b5c, 0x7dff4a, 0xd65cff, 0x3d7bff, 0xff7ad9, 0x2dffc0, 0xf4f7ff] as const
