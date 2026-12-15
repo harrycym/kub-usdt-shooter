@@ -65,7 +65,7 @@ try {
   const rows = await host.getByRole('dialog').locator('tbody tr').evaluateAll(trs =>
     trs.map(tr => [...tr.cells].map(c => c.textContent)))
   assert.deepEqual(rows, [
-    ['Damage', '20', '36'], ['Headshot', '40', '60'], ['Shots per second', '8', '4'],
+    ['Legs', '16', '29'], ['Torso', '20', '36'], ['Headshot', '44', '66'], ['Shots per second', '8', '4'],
     ['Magazine', '30', '16'], ['Reload', '1.5 s', '2 s'], ['Speed while firing', '100%', '85%'],
   ])
   await shot(host, 'stats')

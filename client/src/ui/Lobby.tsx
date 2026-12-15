@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { CHARACTERS, CHARACTER_PROFILE, PROFILES, SKINS, type CharacterId, type ProfileId } from '@killpot/shared'
 import type { Game } from '../game/game.ts'
+import { useMode } from '../game/modes.ts'
 import { useGame } from '../game/store.ts'
 import { ConnectWallet } from '../wallet/index.tsx'
 import { Keys } from './App.tsx'
@@ -10,10 +11,6 @@ import { Preview } from './Preview.tsx'
 import { TEXT } from './text.ts'
 import { useLobbyMusic } from './lobbyMusic.ts'
 import './lobby.css'
-
-const room = new URLSearchParams(location.search).get('room') ?? ''
-export const trioInvite = /^trio-/i.test(room)
-const invalidInvite = trioInvite && !/^trio-[a-z0-9]{6,32}$/i.test(room)
 
 export type Pilot = { name: string; character: CharacterId; skin: number }
 
@@ -97,6 +94,8 @@ function ProfileComparison({ character, edit }: Pick<LobbyProps, 'edit'> & Pick<
 }
 
 export function Lobby({ game, dropped, play, pilot, edit, connected }: LobbyProps) {
+  const { mode, invalid: invalidInvite, selectMode } = useMode()
+  const trio = mode === 'trio'
   const status = useGame(s => s.status)
   const touch = useGame(s => s.touch)
   const stakes = useGame(s => s.stakes)
@@ -120,7 +119,9 @@ export function Lobby({ game, dropped, play, pilot, edit, connected }: LobbyProp
     <main className="lobby">
       <header className="mast">
         <Brand />
-        {trioInvite ? <a className="public-lobby" href="/">{TEXT.trio.publicLobby}</a> : <>
+        {trio ? <button className="public-lobby" disabled={busy} onClick={() => selectMode('arena')}>
+          {TEXT.trio.publicLobby}
+        </button> : <>
           <nav>
             <button aria-pressed={!market} onClick={close}>{TEXT.menuLobby}</button>
             <button aria-pressed={market} data-testid="market" onClick={() => setProduct(skin)}>{TEXT.shop.tab}</button>
@@ -154,7 +155,7 @@ export function Lobby({ game, dropped, play, pilot, edit, connected }: LobbyProp
             </div>
             <ProfileComparison character={character} edit={edit} />
           </div>
-          {trioInvite ? <div className="gear">
+          {trio ? <div className="gear">
             {photos[0] && <img src={photos[0]} alt="" />}
             <b>{TEXT.defaultSkin}</b>
           </div> : <button className="gear" data-testid="loadout" onClick={() => setProduct(skin)}>
@@ -168,15 +169,15 @@ export function Lobby({ game, dropped, play, pilot, edit, connected }: LobbyProp
         </section>
         {market ? <SkinDetails skin={product} equipped={skin} equip={equip} wallet={() => setWallet(true)} close={close} /> :
         <section className="modes">
-          <div className="kicker"><i className="bars" />{trioInvite ? TEXT.trio.guests : TEXT.free}<span>{TEXT.duration}</span></div>
-          <h2>{trioInvite ? TEXT.trio.title : TEXT.arenaName}</h2>
+          <div className="kicker"><i className="bars" />{trio ? TEXT.trio.guests : TEXT.free}<span>{TEXT.duration}</span></div>
+          <h2>{trio ? TEXT.trio.title : TEXT.arenaName}</h2>
           {invalidInvite ? <p className="note" role="alert">{TEXT.trio.invalid}</p> :
-            <p>{trioInvite ? TEXT.trio.pitch : TEXT.pitch}</p>}
-          <button className="launch primary" disabled={busy || invalidInvite} data-testid="start" onClick={() => play(false)}>
+            <p>{trio ? TEXT.trio.pitch : TEXT.pitch}</p>}
+          <button className="launch primary" disabled={busy || invalidInvite} data-testid="start" onClick={() => play(mode === 'duel')}>
             {!game ? TEXT.loading : busy ? TEXT.connecting : TEXT.start}<i aria-hidden="true" />
           </button>
-          {trioInvite && <small className="guest"><span>{TEXT.trio.rules}</span> <span>{TEXT.noValue}</span></small>}
-          {!trioInvite && <>
+          {trio && <small className="guest"><span>{TEXT.trio.rules}</span> <span>{TEXT.noValue}</span></small>}
+          {!trio && <>
             <DuelEntry disabled={busy} onPlay={() => play(true)} />
             {stakes && <small>{TEXT.duel.stakedDemo(stakes.network)}</small>}
           </>}

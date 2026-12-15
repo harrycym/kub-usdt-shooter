@@ -1,0 +1,42 @@
+.desktop-controls { display: flex; align-items: center; justify-content: center; gap: 12px 18px; flex-wrap: wrap; }
+#ui .desktop-controls .keys { margin: 0 !important; gap: 6px 14px; }
+#ui .edit-controls {
+  display: inline-flex; align-items: center; gap: 8px; padding-inline: 12px;
+  background: #1f2b35; border-color: #617284; color: var(--ink);
+}
+.edit-controls svg { stroke: var(--amber); fill: none; stroke-width: 1.6; }
+#ui .control-editor {
+  width: min(630px, 94vw); max-height: 94dvh; padding: 0; border: 1px solid #697f92;
+  border-top: 3px solid var(--amber); background: linear-gradient(140deg, #1c2d3c, #0b141d 62%);
+  color: var(--ink); pointer-events: auto; box-shadow: 0 20px 80px #000b; overscroll-behavior: contain;
+}
+.control-editor::backdrop { background: #02070dcb; }
+.control-editor section { padding: clamp(16px, 3vw, 28px); }
+.control-editor .kicker { color: var(--amber); font-size: 11px; }
+#ui .control-editor h2 { font-size: 32px; line-height: 1.1; text-transform: uppercase; margin: 6px 0 20px; }
+.control-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 10px; }
+#ui .control-grid button {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  background: #233240b8; padding: 6px 10px 6px 14px; letter-spacing: .01em; text-align: left;
+}
+.control-grid kbd {
+  flex: none; padding: 5px 9px; border-radius: 3px; border: 1px solid #687b89; border-bottom-width: 3px;
+  background: #0a121b; min-width: 1em; text-align: center; font: 700 13px/1.1 system-ui, sans-serif;
+}
+#ui .control-grid button[aria-pressed=true] { border-color: var(--amber); background: #493419; }
+.control-grid [aria-pressed=true] kbd { color: #161208; border-color: #c9821f; background: var(--amber); }
+.control-editor [role=status] { color: #cfdde8; padding: 13px 0; font-size: 14px; }
+.control-editor .bind-error[role=status] { color: #ffbf58; font-weight: 650; }
+.fixed-controls { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--dim); font-size: 13px; }
+.control-actions { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 8px; }
+#ui .control-actions button { font-size: 14px; padding-inline: 16px; min-height: 44px; }
+#ui .control-actions button:first-child { margin-right: auto; background: transparent; }
+#ui .control-actions button.primary { min-width: 100px; text-transform: uppercase; }
+@media (max-width: 540px) {
+  .control-grid { grid-template-columns: 1fr; }
+}
+@media (max-height: 600px) {
+  .control-editor section { padding-block: 12px; }
+  #ui .control-editor h2 { margin: 0 0 10px; font-size: 24px; }
+  .control-actions { margin-top: 10px; padding-top: 10px; }
+}

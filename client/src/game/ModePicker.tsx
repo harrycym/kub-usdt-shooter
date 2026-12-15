@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { WEAPONS, type WeaponId } from '@killpot/shared'
 import { TEXT } from '../ui/text.ts'
 import { useMode } from './modes.ts'
+import { MatchLoadout } from './loadout.tsx'
 import { setState, useGame } from './store.ts'
 import './modes.css'
 
@@ -41,7 +42,7 @@ function Invitation({ url, reset }: { url: string; reset: () => void }) {
 
 /** A mode change only sets up the next match. START still owns the player profile and the initial click. */
 export function ModePicker() {
-  const { mode, selectMode, invite, invalid, newTrio } = useMode()
+  const { map, selectMap, mode, selectMode, invite, invalid, newTrio } = useMode()
   const status = useGame(s => s.status)
   const stakes = useGame(s => s.stakes)
   const busy = status === 'connecting' || status === 'lost'
@@ -55,10 +56,18 @@ export function ModePicker() {
           disabled={busy} onClick={() => selectMode(id)}>{title}</button>
       )}
     </div>
-    <div aria-live="polite">
+    <div className="map-select" role="group" aria-label="Map">
+      {(['foundry', 'tilt'] as const).map(id =>
+        <button key={id} disabled={busy} data-testid={'map-' + id} aria-pressed={map === id}
+          onClick={() => selectMap(id)} title={id === 'tilt' ? 'Pinball, multiball and warp gates' : 'Original indoor arena'}>
+          <span>{id === 'tilt' ? 'Tilt' : 'Foundry'}</span>
+          <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8 3 3 7-7" fill="none" stroke="currentColor" strokeWidth="2.4" /></svg>
+        </button>)}
+    </div>
+    <div aria-live="polite" className="mode-copy">
       {mode === 'arena' && <>
-        <h2>{TEXT.free}</h2>
-        <p>8 players. Bots fill open seats. {TEXT.pitch}</p>
+        <h2>{map === 'tilt' ? 'Tilt' : TEXT.free}</h2>
+        <p>{map === 'tilt' ? 'Jump from stars. Run into the ball to score. Light 3 bumpers for multiball.' : <>8 players. Bots fill open seats. {TEXT.pitch}</>}</p>
       </>}
       {mode === 'duel' && <>
         <h2>Duel <span>{stakes ? (stakes.network === 'devnet' ? 'Devnet' : 'Solana') : 'Simulated'}</span></h2>
@@ -77,7 +86,8 @@ export function ModePicker() {
 
 const loadouts = ['gun', 'rifle_c'] as const
 const comparison = [
-  ['Damage', 'damage', ''], ['Headshot', 'headDamage', ''], ['Shots per second', 'shotsPerSecond', ''],
+  ['Legs', 'legDamage', ''], ['Torso', 'damage', ''], ['Headshot', 'headDamage', ''],
+  ['Shots per second', 'shotsPerSecond', ''],
   ['Magazine', 'magazine', ''], ['Reload', 'reload', ' s'], ['Speed while firing', 'firingSpeedPct', '%'],
 ] as const
 
@@ -153,7 +163,7 @@ export function LobbyModes() {
     changes.observe(root, { childList: true, subtree: true })
     return () => changes.disconnect()
   }, [playing])
-  if (playing) return null
+  if (playing) return <MatchLoadout />
   return <>
     {column && createPortal(<ModePicker />, column)}
     {loadout && createPortal(<WeaponPicker />, loadout)}

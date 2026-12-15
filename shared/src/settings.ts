@@ -13,26 +13,36 @@ export const PLAYER = {
   radius: 0.4,
   height: 1.8,
   eyes: 1.6,
+  crouchDrop: 0.56,
+  crouchSpeed: 0.5,
   stepUp: 0.35,
   jump: 1.1,
   gravity: 20,
   walk: 5,
   run: 7,
+  knifeSprint: 1.15,
   /** How fast the speed reaches what the keys ask for. Higher is sharper. */
   groundGrip: 14,
   airGrip: 2.5,
   health: 100,
 } as const
 
+export const eyeHeight = (crouched: boolean) => PLAYER.eyes - (crouched ? PLAYER.crouchDrop : 0)
+
 /** Free loadouts. A skin can change a model, never its gameplay. */
 export const WEAPONS = {
   gun: {
-    name: 'Arc', damage: 20, headDamage: 40, shotsPerSecond: 8,
+    name: 'Arc', legDamage: 16, damage: 20, headDamage: 44, shotsPerSecond: 8,
     magazine: 30, reload: 1.5, range: 60, firingSpeedPct: 100,
   },
   rifle_c: {
-    name: 'Lancer', damage: 36, headDamage: 60, shotsPerSecond: 4,
+    name: 'Lancer', legDamage: 29, damage: 36, headDamage: 66, shotsPerSecond: 4,
     magazine: 16, reload: 2, range: 60, firingSpeedPct: 85,
+  },
+  // A single renewable charge. Only selectable during play.
+  pulse: {
+    name: 'Knife', legDamage: 32, damage: 40, headDamage: 48, shotsPerSecond: 2,
+    magazine: 1, reload: 0, range: 2.1, firingSpeedPct: 100,
   },
 } as const
 export type WeaponId = keyof typeof WEAPONS

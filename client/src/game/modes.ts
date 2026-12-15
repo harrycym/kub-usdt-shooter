@@ -1,5 +1,6 @@
 // The lobby and the game share one selection. A trio is created on the first
 // connection, so choosing a mode or copying an invite never occupies a seat.
+import type { MapId } from '@killpot/shared'
 import { getState, setState, useGame, type GameMode } from './store.ts'
 
 const original = new URLSearchParams(location.search).get('room') ?? ''
@@ -23,14 +24,28 @@ function choose(mode: GameMode, fresh = false): void {
   setState({ mode, trioRoom, status: state.status === 'loading' ? 'loading' : 'idle' })
 }
 
+function selectMap(map: MapId) {
+  const state = getState()
+  if (map === state.map || !['idle', 'loading', 'full', 'away', 'error'].includes(state.status)) return
+  const url = new URL(location.href)
+  if (map === 'foundry') url.searchParams.delete('map')
+  else url.searchParams.set('map', map)
+  // A shared link always describes one particular room and one map.
+  const trioRoom = state.mode === 'trio' ? createRoom() : ''
+  if (state.mode === 'trio') url.searchParams.set('room', trioRoom)
+  history.replaceState(history.state, '', url)
+  setState({ map, trioRoom })
+}
+
 const selectMode = (mode: GameMode) => choose(mode)
 const newTrio = () => choose('trio', true)
 
 export function useMode() {
+  const map = useGame(s => s.map)
   const mode = useGame(s => s.mode)
   const room = useGame(s => s.trioRoom)
   const invalid = mode === 'trio' && !valid(room)
   // Deliberately leave debug flags, URL fragments and other local options out.
-  const invite = mode === 'trio' && !invalid ? new URL('/?room=' + room, location.origin).href : ''
-  return { mode, selectMode, invite, invalid, newTrio }
+  const invite = mode === 'trio' && !invalid ? new URL('/?room=' + room + (map === 'tilt' ? '&map=tilt' : ''), location.origin).href : ''
+  return { map, selectMap, mode, selectMode, invite, invalid, newTrio }
 }

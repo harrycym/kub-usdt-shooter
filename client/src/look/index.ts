@@ -2,17 +2,21 @@ import * as T from 'three'
 import type { Object3D, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
-import { SOLIDS, GUN } from '@killpot/shared'
+import { SOLIDS, GUN, type MapId, type TiltFrame } from '@killpot/shared'
+import { createTilt } from './tilt.ts'
 import { atmosphere } from './air'
 import { sound } from './audio'
 import { effects } from './effects'
+import { createFeedback } from './feedback'
 import { digits, environment, glowTexture, steel, surface } from './finish'
 
 export type Quality = 'mobile' | 'high'
 export type SkinId = 'default' | 'gold'
-export type SoundName = 'shot' | 'impact' | 'hit' | 'kill' | 'death' | 'reload' | 'step'
+export type SoundName = 'spring' | 'warp' | 'ping' | 'multi' | 'swing' | 'shot' | 'impact' | 'hit' | 'kill' | 'death' | 'reload' | 'step'
 
 export interface Look {
+  selectMap(id: MapId): void
+  pinball(k: number, state: TiltFrame, leader: string): void
   update(dt: number): void
   render(): void
   resize(width: number, height: number): void
@@ -25,9 +29,9 @@ export interface Look {
     setAmmo(n: number): void
     setMove(speed: number): void
     setSkin(id: SkinId): void
-    setVisible(v: boolean): void
+    setVisible(v: boolean, amount?: number): void
   }
-  fx: {
+  fx: ReturnType<typeof createFeedback>['fx'] & {
     shot(from: Vector3, to: Vector3, own: boolean): void
     impact(point: Vector3, normal: Vector3): void
     dissolve(object: Object3D, color: number): Promise<void>
@@ -49,7 +53,8 @@ export interface LookOptions {
 function emergencyHull() {
   const group = new T.Group()
   const steel = new T.MeshStandardMaterial({ color: 0x84928f })
-  for (const { min, max } of SOLIDS) {
+  for (const { name, min, max } of SOLIDS) {
+    if (name.startsWith('crate_step_')) continue // detailPass draws these even without the GLB.
     const a = new T.Vector3(...min),
       b = new T.Vector3(...max)
     const size = b.clone().sub(a)
@@ -107,16 +112,33 @@ export async function createLook({ renderer, scene, camera, quality }: LookOptio
     light.colorSpace = T.SRGBColorSpace
     light.anisotropy = 4
   }
-  scene.add(map ?? emergencyHull())
+  const foundry = new T.Group()
+  foundry.name = 'Foundry'
+  foundry.add(map ?? emergencyHull())
+  scene.add(foundry)
   const lighting = environment(scene, renderer)
   const detail = steel()
   const glow = glowTexture()
-  const air = atmosphere(scene, camera, glow, detail)
+  const air = atmosphere(foundry, camera, glow, detail)
+  const indoor = { fog: scene.fog, background: scene.background }
+  const haze = new T.FogExp2(0x372359, 0.016)
+  let table: ReturnType<typeof createTilt> | undefined
+  function selectMap(id: MapId) {
+    const arcade = id === 'tilt'
+    if (arcade && !table) {
+      table = createTilt(glow, audio, counter.mesh.material.map!)
+      scene.add(table.root)
+    }
+    if (table) { table.root.visible = arcade; table.reset() }
+    foundry.visible = !arcade
+    scene.fog = arcade ? haze : indoor.fog
+    scene.background = arcade ? null : indoor.background
+  }
   const layers = [...(map ? [surface(map, detail, light)] : [])]
   const counter = digits('#ffb340', true)
   counter.mesh.position.set(0, 3.29, 0)
   counter.mesh.scale.setScalar(1.45)
-  scene.add(counter.mesh)
+  foundry.add(counter.mesh)
   const aura = new T.Sprite(
     new T.SpriteMaterial({
       map: glow,
@@ -129,7 +151,7 @@ export async function createLook({ renderer, scene, camera, quality }: LookOptio
   )
   aura.position.set(0, 2.78, 0)
   aura.scale.set(3.4, 3.2, 1)
-  scene.add(aura)
+  foundry.add(aura)
 
   const mount = new T.Group()
   const view = new T.PerspectiveCamera(62, 1, 0.008, 4)
@@ -162,7 +184,8 @@ export async function createLook({ renderer, scene, camera, quality }: LookOptio
     selected?.getObjectByName('muzzle')?.add(flash)
   }
   setSkin('default')
-  let visible = true,
+  let raise = 1,
+    visible = true,
     kick = 0,
     velocity = 0,
     burst = 0,
@@ -177,6 +200,7 @@ export async function createLook({ renderer, scene, camera, quality }: LookOptio
   const last = camera.quaternion.clone()
   const relative = new T.Quaternion()
   const muzzle = new T.Vector3()
+  const feedback = createFeedback(scene)
   const sparks = effects(scene, glow, () => {
     if (!visible || !selected) return camera.getWorldPosition(muzzle)
     flash.getWorldPosition(muzzle)
@@ -199,25 +223,28 @@ export async function createLook({ renderer, scene, camera, quality }: LookOptio
       damp = Math.exp(-27 * dt)
     velocity = (velocity - 27 * dt * a) * damp
     kick = (kick + dt * a) * damp
+    // Animate the foreground layer only. Never change the world projection.
+    const scale = feedback.minimal() ? 0.18 : 1
+    const pulse = Math.min(kick, 0.063) * scale
     const tilt = Math.sin((Math.PI * load) / reloadTime) ** 2
     load = Math.max(0, load - dt)
     mount.position.set(
-      0.166 + 0.014 * walk * Math.cos(stride) + yawLag * 0.24 - 0.06 * tilt,
-      -0.228 +
-        0.0027 * Math.sin(2 * time) +
-        walk * 0.009 * Math.sin(stride * 2) -
+      0.166 + scale * (0.014 * walk * Math.cos(stride) + yawLag * 0.24) - 0.06 * tilt,
+      -0.228 - (1 - raise) * 0.38 +
+        pulse * 0.18 + scale * (0.0027 * Math.sin(2 * time) +
+        walk * 0.009 * Math.sin(stride * 2)) -
         0.074 * tilt -
-        0.18 * pitchLag,
-      -0.492 + kick + 0.055 * tilt,
+        0.18 * pitchLag * scale,
+      -0.492 + pulse + 0.055 * tilt,
     )
     mount.rotation.set(
-      -0.037 - kick * 1.65 - 0.27 * tilt + pitchLag * 0.38,
-      Math.PI + 0.121 + yawLag * 0.5 + 0.27 * tilt,
-      0.024 - 0.54 * tilt + walk * 0.014 * Math.cos(stride),
+      -0.037 - pulse * 2.05 - 0.27 * tilt + pitchLag * 0.38 * scale,
+      Math.PI + 0.121 + yawLag * 0.5 * scale + 0.27 * tilt,
+      0.024 - 0.54 * tilt + walk * 0.014 * Math.cos(stride) * scale,
       'YXZ',
     )
     flash.visible = burst > 0
-    flash.scale.setScalar((0.4 * burst) / 0.067)
+    flash.scale.setScalar((0.4 * burst * scale) / 0.067)
     burst = Math.max(0, burst - dt)
   }
 
@@ -245,20 +272,24 @@ export async function createLook({ renderer, scene, camera, quality }: LookOptio
   return {
     resize,
     setQuality,
+    selectMap,
+    pinball(k, frame, leader) { table?.push(k, frame, leader) },
     setPot: counter.set,
     audio,
-    fx: sparks.fx,
+    fx: { ...sparks.fx, ...feedback.fx },
     weapon: {
       setSkin,
       setAmmo: readout.set,
       setMove(value) {
         speed = Math.max(0, value)
       },
-      setVisible(value) {
+      setVisible(value, amount = 1) {
+        raise = amount
         visible = value
+        if (!value) kick = velocity = burst = 0
       },
       fire() {
-        velocity += 2.95
+        velocity = Math.min(velocity + 4.15, 4.4)
         burst = 0.067
       },
       reload(seconds) {
@@ -270,9 +301,11 @@ export async function createLook({ renderer, scene, camera, quality }: LookOptio
       time += dt
       counter.mesh.quaternion.copy(camera.quaternion)
       counter.mesh.position.y = 3.27 + Math.sin(time * 1.85) * 0.046
-      air(time, quality === 'high')
+      if (foundry.visible) air(time, quality === 'high')
+      else table?.update(time)
       updateWeapon(dt)
       sparks.update(dt, camera)
+      feedback.update(dt)
       audio.update()
     },
     render() {

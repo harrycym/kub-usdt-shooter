@@ -1,6 +1,6 @@
 // The Cloudflare side of a room: sockets and clock. The rules are in room.ts.
 import { DurableObject } from 'cloudflare:workers'
-import { TICK_RATE } from '@killpot/shared'
+import { mapId, TICK_RATE } from '@killpot/shared'
 import { createChain } from '../chain/index.ts'
 import { createStakes } from '../chain/stakes.ts'
 import type { Env } from '../env.ts'
@@ -19,10 +19,12 @@ export class RoomObject extends DurableObject<Env> {
   private reported = 0
 
   async fetch(request: Request): Promise<Response> {
-    const name = new URL(request.url).searchParams.get('room')!
+    const params = new URL(request.url).searchParams
+    const name = params.get('room')!
+    const map = mapId(params.get('map'))
     // The lobby can reuse an empty room before the next tick clears it.
     // A rematch must never hit the previous duel's closed seats.
-    if (!this.room?.humans) this.room = new Room({ name, chain: createChain(this.env), stakes: name.startsWith('duel-') ? createStakes(this.env) : null })
+    if (!this.room?.humans) this.room = new Room({ name, map, chain: createChain(this.env), stakes: name.startsWith('duel-') ? createStakes(this.env) : null })
     const room = this.room
     // Public rooms can retry via the lobby. An invited guest needs the actual reason.
     if (!room.accepting && !name.startsWith('trio-')) return new Response('Full', { status: 409 })
@@ -81,8 +83,9 @@ export class RoomObject extends DurableObject<Env> {
     this.reported = Date.now()
     if (name.startsWith('trio-')) return
     const room = this.room
+    if (!room) return
     // A finished duel cannot refill the seat of someone who left.
-    const taken = room && room.humans && !room.accepting ? room.capacity : room?.humans ?? 0
-    this.ctx.waitUntil(lobbyOf(this.env).report(name, taken).catch(() => {}))
+    const taken = room.humans && !room.accepting ? room.capacity : room.humans
+    this.ctx.waitUntil(lobbyOf(this.env, room.map.id).report(name, taken).catch(() => {}))
   }
 }

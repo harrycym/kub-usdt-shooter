@@ -1,6 +1,6 @@
 .after {
   position: absolute; inset: 0; padding: var(--t) var(--r) var(--b) var(--l);
-  display: grid; align-items: safe center; justify-items: center; overflow: auto;
+  container-type: size; display: grid; align-items: safe center; justify-items: center; overflow: auto;
   pointer-events: auto; background: linear-gradient(110deg, #040910f5, #0a151ed9 60%, #182b3ad9);
 }
 .scoreboard {
@@ -45,18 +45,20 @@
   .standings th span { max-width: 15vw; }
   .standings em { font-size: 9px; margin-left: 3px; }
 }
-@media (orientation: portrait), (max-width: 530px) {
+@media (orientation: portrait) {
   .scoreboard { grid-template-columns: minmax(0, 1fr); gap: 20px; max-width: 560px; }
   .standings th span { max-width: 24vw; }
   .round-actions { flex-wrap: wrap; }
   .round-actions span { order: -1; width: 100%; text-align: center; }
 }
-@media (max-width: 530px) {
+@media (max-width: 530px) and (orientation: portrait) {
   #ui .scoreboard .round-actions button { flex: 1; padding-inline: 6px; }
 }
 
+.dismiss-scores { position: absolute; inset: 0; z-index: 1; pointer-events: auto; touch-action: none; }
 .live-board {
   position: absolute; inset: 0; pointer-events: none; z-index: 1; display: grid; place-items: center;
+  container-type: size; grid-template-columns: minmax(0, 1fr);
   padding: var(--t) var(--r) var(--b) var(--l); background: #02091355;
 }
 .live-board .standings {
@@ -65,18 +67,47 @@
 .live-board .kicker { color: var(--amber); padding: 14px 12px 4px; }
 .live-board th span { max-width: min(33vw, 240px); }
 #ui button.touch-scores {
-  position: absolute; top: var(--t); right: calc(var(--r) + 80px); z-index: 2;
+  position: absolute; top: var(--t); left: var(--l); z-index: 2;
   display: grid; place-items: center; width: 44px; padding: 0; touch-action: none;
   background: var(--panel); -webkit-touch-callout: none;
 }
 #ui button.touch-scores[aria-expanded=true] { color: var(--amber); border-color: var(--amber); }
-@media (max-height: 550px) {
-  .live-board { padding-top: calc(var(--t) + 48px); font-size: 13px; }
-  .live-board .kicker { padding: 6px 6px 0; }
-  .live-board :is(td, th) { height: min(7.5vh, calc((100vh - 110px) / 9)); }
+/* Use the available panel height, including changes to browser chrome and safe areas. */
+@media (pointer: coarse), (max-height: 550px) {
+  .live-board { padding-top: calc(var(--t) + 52px); font-size: 13px; }
+  .live-board .kicker { padding: 4px 6px 0; font-size: 11px; line-height: 14px; }
+  .live-board :is(td, th) { height: min(40px, calc((100cqh - 34px) / 9)); line-height: 1.1; }
+  .live-board th span { max-width: 28vw; }
 }
-@media (max-width: 559px) and (orientation: landscape) {
-  #ui button.touch-scores { right: var(--r); top: calc(var(--t) + 50px); }
-  .live-board { padding-right: calc(var(--r) + 50px); }
-  .live-board th span { max-width: 24vw; }
+@container (height < 210px) {
+  .live-board .kicker { display: none; }
+  .live-board :is(td, th) { height: calc((100cqh - 14px) / 9); font-size: 12px; }
+}
+@media (orientation: landscape) and (max-height: 550px) {
+  .scoreboard { gap: 7px; grid-template-columns: 30% minmax(0, 1fr); }
+  .scoreboard .standings :is(td, th) { height: min(34px, calc((100cqh - 66px) / 9)); line-height: 1.1; }
+  .scoreboard .standings th span { max-width: min(14vw, 140px); }
+  .standings tr > :last-child { white-space: nowrap; }
+  .round-summary { min-width: 0; gap: 6px; }
+  .round-summary h2 { font-size: clamp(18px, 3.5vw, 27px); }
+  .totals { gap: 4px; }
+  .totals b { font-size: 21px; }
+  .round-actions { white-space: nowrap; }
+  #ui .round-summary button { padding: 0 5px; font-size: 12px; }
+}
+@media (orientation: landscape) and (max-width: 590px), (orientation: landscape) and (max-height: 285px) {
+  .scoreboard { font-size: 12px; }
+  .scoreboard .standings :is(td, th) { padding-inline: 3px; }
+  .scoreboard .standings th span { max-width: 12vw; }
+  .scoreboard .kicker { font-size: 10px; letter-spacing: .07em; }
+  .round-summary { gap: 4px; }
+  .round-summary h2 { font-size: 16px; }
+  #ui .round-summary small { font-size: 10px; letter-spacing: 0; }
+  .totals { padding-top: 4px; }
+  .totals b { font-size: 17px; }
+  #ui .scoreboard .round-actions button { padding-inline: 8px; font-size: 12px; }
+}
+@media (orientation: portrait) and (max-height: 650px) {
+  .scoreboard { gap: 12px; }
+  .scoreboard .standings :is(td, th) { height: min(30px, calc((100cqh - 300px) / 9)); }
 }

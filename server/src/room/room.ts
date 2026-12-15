@@ -1,17 +1,19 @@
 // The rules of a room: who is in, who dies and who gets the chip. Nothing here knows about Cloudflare, so it also runs on Node.
 import {
-  CHARACTERS, COLORS, FLAG, MATCH, MAX_PITCH, NET, NETWORK, PLAYER, SEATS, SKINS, SPAWNS, STEP, STEP_RATE, TICK_RATE, WEAPONS,
-  direction, newPlayerState, profileFor, rayPlayer, raycast, stepPlayer, weaponId, type WeaponId,
+  CHARACTERS, COLORS, FLAG, MATCH, MAX_PITCH, NET, NETWORK, RECORD_MATCHES, SEATS, SKINS, MAPS, type ArenaMap, type MapId, STEP, STEP_RATE, TICK_RATE, WEAPONS,
+  KEY_MASK, shotDirection, eyeHeight, newPlayerState, profileFor, rayPlayer, raycast, stepPlayer, weaponId, type WeaponId,
   type Address, type ChainPort, type CharacterId, type ClientMessage, type Command, type Hex, type OwnState, type PlayerInfo,
-  type DuelState, type PlayerState, type Pose, type Result, type RoomEvent, type RoomMessage,
+  type DuelState, type HitZone, type PlayerState, type Pose, type Result, type RoomEvent, type RoomMessage,
 } from '@killpot/shared'
 import { keccak256 } from 'viem'
 import { MockDuelPot } from '../chain/duel.ts'
+import { Pinball } from './pinball.ts'
 import { stakeErrorText, type StakePayout, type StakePort } from '../chain/stakes.ts'
 import { Bot } from './bots.ts'
 
 export interface Link { send(text: string): void; close(): void }
 export interface RoomOptions {
+  map?: MapId
   name: string
   chain: ChainPort
   /** Real Solana stakes for duels. null or missing: the duel stays simulated. */
@@ -52,7 +54,9 @@ export interface Player {
   name: string
   bot: Bot | null
   readonly character: CharacterId
-  readonly weapon: WeaponId
+  weapon: WeaponId
+  reserve: Partial<Record<WeaponId, number>>
+  pendingEquip?: { weapon: WeaponId; after: number }
   color: number
   skin: number
   address: Address | null
@@ -66,7 +70,7 @@ export interface Player {
   respawnAt: number
   protectedUntil: number
   spawnStep: number
-  past: { x: number; y: number; z: number }[]
+  past: { x: number; y: number; z: number; crouched: boolean }[]
   link: Link | null
   ticket: Hex | null
   asking: boolean
@@ -121,8 +125,13 @@ export class Room {
   private nextId = 1
   private shared: RoomEvent[] = []
 
-  constructor({ name, chain, stakes = null, random = Math.random }: RoomOptions) {
+  private table?: Pinball
+  readonly map: ArenaMap
+
+  constructor({ name, chain, map = 'foundry', stakes = null, random = Math.random }: RoomOptions) {
     this.name = name
+    this.map = MAPS[map]
+    if (map === 'tilt') this.table = new Pinball()
     this.trio = name.startsWith('trio-')
     this.chain = chain
     this.stakes = name.startsWith('duel-') ? stakes : null
@@ -177,6 +186,12 @@ export class Room {
     const p = this.find(id)
     if (!p?.link) return
     if (m.t === 'i') this.receive(p, m)
+    else if (m.t === 'equip') {
+      if (p.alive && this.phase === 'play' && (m.weapon === 'gun' || m.weapon === 'rifle_c' || m.weapon === 'pulse')) {
+        // Only the last selection per tick matters. Finish commands received before the switch first.
+        p.pendingEquip = { weapon: m.weapon, after: p.queued }
+      }
+    }
     else if (m.t === 'ping') send(p.link, { t: 'pong', c: m.c })
     else if (m.t === 'entered' && !this.guestOnly) this.askWallet(p)
     else if (m.t === 'stake') this.stakeRequest(p, m.wallet, m.blockhash)
@@ -209,7 +224,7 @@ export class Room {
     p.ticket = keccak256(session)
     this.enter(p)
     send(link, {
-      t: 'welcome', id, room: this.name, session, ticket: p.ticket, network: NETWORK, tick: this.step,
+      t: 'welcome', map: this.map.id, id, room: this.name, session, ticket: p.ticket, network: NETWORK, tick: this.step,
       duel: this.duel ?? undefined,
       players: this.players.map(info), pot: this.pot, phase: this.phase, matchId: this.matchId, left: this.left,
     })
@@ -223,7 +238,7 @@ export class Room {
     const bots = this.players.filter(p => p.bot)
     const weapon = bots.filter(p => p.weapon === 'gun').length > bots.length / 2 ? 'rifle_c' : 'gun'
     const p = this.create(this.nextId++, free[Math.floor(this.random() * free.length)], undefined, weapon)
-    p.bot = new Bot(this.random)
+    p.bot = new Bot(this.random, this.map)
     this.enter(p)
   }
 
@@ -232,7 +247,7 @@ export class Room {
     const color = COLORS.findIndex((_, i) => !colors.has(i))
     const character = requested && CHARACTERS.includes(requested) ? requested : CHARACTERS[color % CHARACTERS.length]
     return {
-      id, name, bot: null, color, character, weapon, skin: 0, address: null,
+      id, name, bot: null, color, character, weapon, reserve: {}, skin: 0, address: null,
       chips: MATCH.chips, startChips: MATCH.chips, kills: 0, deaths: 0,
       state: newPlayerState(character, weapon), health: profileFor(character).health, alive: false, respawnAt: 0, protectedUntil: 0, spawnStep: 0, past: [],
       link: null, ticket: null, asking: false, queue: [], budget: MAX_BUDGET, ack: 0, queued: 0,
@@ -244,6 +259,7 @@ export class Room {
     this.players.push(p)
     this.shared.push({ e: 'join', player: info(p), pot: this.pot })
     if (this.trio && this.players.length === this.capacity) {
+      if (this.table) this.table = new Pinball()
       // Give all three a fresh spawn together, even if two have been exploring.
       for (const player of this.players) {
         player.lastActive = this.time
@@ -263,6 +279,7 @@ export class Room {
   }
 
   private remove(p: Player): void {
+    this.table?.leave(p.id)
     this.players.splice(this.players.indexOf(p), 1)
     this.shared.push({ e: 'leave', id: p.id, pot: this.pot })
   }
@@ -330,8 +347,9 @@ export class Room {
       else this.playQueue(p)
     }
     for (const p of this.players) {
-      p.past[this.step % HISTORY] = { x: p.state.x, y: p.state.y, z: p.state.z }
+      p.past[this.step % HISTORY] = { x: p.state.x, y: p.state.y, z: p.state.z, crouched: p.state.crouched }
     }
+    if (this.table && this.phase === 'play' && this.duel?.phase !== 'waiting') this.table.tick(this.players)
     this.publish()
   }
 
@@ -358,19 +376,36 @@ export class Room {
     }
   }
 
+  private applyEquipment(p: Player): void {
+    if (!p.pendingEquip || p.ack < p.pendingEquip.after) return
+    const { weapon } = p.pendingEquip
+    p.pendingEquip = undefined
+    if (!p.alive || this.phase !== 'play' || weapon === p.weapon) return
+    const s = p.state
+    if (p.weapon !== 'pulse') p.reserve[p.weapon] = s.ammo
+    p.weapon = s.weapon = weapon
+    s.ammo = weapon === 'pulse' ? 0 : p.reserve[weapon] ?? WEAPONS[weapon].magazine
+    // Switching cancels the reload without granting ammo or shortening a previous cooldown.
+    s.reload = 0
+    s.cooldown = Math.max(s.cooldown, 0.15)
+    this.shared.push({ e: 'player', player: info(p) })
+  }
+
   /** Runs the steps a client sent, but never faster than the clock: that is what stops speed cheats. */
   private playQueue(p: Player): void {
     p.budget = Math.min(MAX_BUDGET, p.budget + STEPS_PER_TICK * 1.03)
+    if (p.pendingEquip) this.applyEquipment(p)
     let item
     while (p.budget >= 1 && (item = p.queue.shift())) {
       p.budget--
       p.ack = item.n
       if (p.alive && this.phase === 'play') this.run(p, item.command, item.view)
+      if (p.pendingEquip) this.applyEquipment(p)
     }
   }
 
   private run(p: Player, command: Command, view: number): void {
-    const { fired } = stepPlayer(p.state, command, STEP)
+    const { fired } = stepPlayer(p.state, command, STEP, this.map)
     if (fired) this.shoot(p, view)
   }
 
@@ -384,7 +419,7 @@ export class Room {
       const n = first + i
       if (n <= p.queued || !Array.isArray(c) || c.length !== 5 || !c.every(isNumber)) continue
       const command: Command = {
-        keys: c[0] & 15,
+        keys: c[0] & KEY_MASK,
         right: Math.max(-100, Math.min(100, c[1])),
         forward: Math.max(-100, Math.min(100, c[2])),
         yaw: c[3],
@@ -401,51 +436,55 @@ export class Room {
 
   private shoot(p: Player, view: number): void {
     p.protectedUntil = 0
-    const { x, y, z, yaw, pitch } = p.state
-    const oy = y + PLAYER.eyes
-    const [dx, dy, dz] = direction(yaw, pitch)
+    const { x, y, z } = p.state
+    const oy = y + eyeHeight(p.state.crouched)
+    const [dx, dy, dz] = shotDirection(p.state)
     const { range } = WEAPONS[p.weapon]
-    const wall = raycast(x, oy, z, dx, dy, dz, range)
+    const wall = raycast(x, oy, z, dx, dy, dz, range, this.map)
     let reach = wall?.distance ?? range
     let victim: Player | null = null
-    let head = false
+    let zone: HitZone = 'body'
     for (const q of this.players) {
       if (q === p || !q.alive) continue
       const at = this.where(q, view)
-      const hit = at && rayPlayer(x, oy, z, dx, dy, dz, at.x, at.y, at.z)
+      const hit = at && rayPlayer(x, oy, z, dx, dy, dz, at.x, at.y, at.z, at.crouched)
       if (!hit || hit.distance >= reach) continue
       reach = hit.distance
-      head = hit.head
+      zone = hit.zone
       victim = q
     }
+    const to: [number, number, number] = [r2(x + dx * reach), r2(oy + dy * reach), r2(z + dz * reach)]
     this.shared.push({
-      e: 'shot', by: p.id, from: [r2(x), r2(oy), r2(z)], to: [r2(x + dx * reach), r2(oy + dy * reach), r2(z + dz * reach)],
+      e: 'shot', by: p.id, from: [r2(x), r2(oy), r2(z)], to,
       hit: victim?.id ?? -1, ...(!victim && wall ? { n: [wall.nx, wall.ny, wall.nz] as [number, number, number] } : {}),
     })
     for (const q of this.players) if (q.bot && q !== p && q !== victim && q.alive) q.bot.hear(p, this.time)
-    if (victim && !this.warmup && this.time >= victim.protectedUntil) this.damage(p, victim, head)
+    if (victim && !this.warmup && this.time >= victim.protectedUntil) this.damage(p, victim, zone, to)
   }
 
   /** Where the shooter was seeing that player. null if they had not respawned yet. */
-  private where(q: Player, view: number): { x: number; y: number; z: number } | null {
+  private where(q: Player, view: number): Player['past'][number] | null {
     const t = Math.max(this.step - MAX_REWIND, Math.min(this.step, view))
     if (t >= this.step - 1 + 1e-6) return t < q.spawnStep ? null : q.state
     if (t < q.spawnStep) return null
     const low = Math.floor(t)
     const a = q.past[low % HISTORY] ?? q.state
     const b = low + 1 >= this.step ? q.state : q.past[(low + 1) % HISTORY] ?? q.state
+    if (Math.abs(a.x - b.x) > 25) return a
     const k = t - low
-    return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, z: a.z + (b.z - a.z) * k }
+    return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, z: a.z + (b.z - a.z) * k, crouched: a.crouched }
   }
 
-  private damage(by: Player, victim: Player, head: boolean): void {
+  private damage(by: Player, victim: Player, zone: HitZone, at: [number, number, number]): void {
     const weapon = WEAPONS[by.weapon]
-    const damage = head ? weapon.headDamage : weapon.damage
+    const head = zone === 'head'
+    const damage = head ? weapon.headDamage : zone === 'legs' ? weapon.legDamage : weapon.damage
     victim.health = Math.max(0, victim.health - damage)
+    this.shared.push({ e: 'impact', by: by.id, target: victim.id, zone, at })
     const killed = victim.health === 0
     by.events.push({ e: 'hit', target: victim.id, damage, head, killed })
     victim.events.push({
-      e: 'hurt', by: by.id, damage, health: victim.health, from: [r2(by.state.x), r2(by.state.y + PLAYER.eyes), r2(by.state.z)],
+      e: 'hurt', by: by.id, damage, health: victim.health, from: [r2(by.state.x), r2(by.state.y + eyeHeight(by.state.crouched)), r2(by.state.z)],
     })
     if (killed) this.kill(by, victim, head)
     else victim.bot?.hurt(by, this.time)
@@ -463,7 +502,7 @@ export class Room {
     // A kill between bots or guests still has its number, but the chain never hears about it.
     const index = ++this.killIndex
     const { matchId } = this
-    const onChain = killer.address !== null || victim.address !== null
+    const onChain = RECORD_MATCHES[NETWORK] && (killer.address !== null || victim.address !== null)
     this.shared.push({ e: 'kill', index, matchId, killer: killer.id, victim: victim.id, head, pot: this.pot, moved, onChain })
     if (this.duel && killer.kills >= DUEL_GOAL) this.finishDuel('score')
     if (!onChain) return
@@ -475,9 +514,9 @@ export class Room {
 
   private spawn(p: Player): void {
     // The place farthest from whoever is alive. A little chance, so it cannot be predicted.
-    let best = SPAWNS[0]
+    let best = this.map.spawns[0]
     let most = -Infinity
-    for (const s of SPAWNS) {
+    for (const s of this.map.spawns) {
       let near = 40
       for (const q of this.players) {
         if (q !== p && q.alive) near = Math.min(near, Math.hypot(q.state.x - s.x, (q.state.y - s.y) * 2, q.state.z - s.z))
@@ -486,6 +525,8 @@ export class Room {
       if (score > most) { most = score; best = s }
     }
     Object.assign(p.state, newPlayerState(p.character, p.weapon), { x: best.x, y: best.y, z: best.z, yaw: best.yaw })
+    p.reserve = {}
+    p.pendingEquip = undefined
     p.health = profileFor(p.character).health
     p.alive = true
     p.protectedUntil = this.time + MATCH.protection
@@ -691,6 +732,7 @@ export class Room {
   }
 
   private startMatch(): void {
+    if (this.table) this.table = new Pinball()
     this.phase = 'play'
     this.phaseEnds = this.step + MATCH.seconds * TICK_RATE
     this.matchId = randomHex()
@@ -703,7 +745,7 @@ export class Room {
       if (p.bot) p.chips = MATCH.chips
       p.startChips = p.chips
     }
-    this.shared.push({ e: 'start', matchId: this.matchId, seconds: MATCH.seconds })
+    this.shared.push({ e: 'start', matchId: this.matchId, seconds: MATCH.seconds, pot: this.pot })
     for (const p of this.players) this.shared.push({ e: 'player', player: info(p) })
   }
 
@@ -713,10 +755,12 @@ export class Room {
     const poses = this.players.map((p): Pose => [
       p.id, r3(p.state.x), r3(p.state.y), r3(p.state.z), r3(p.state.yaw), r3(p.state.pitch),
       (p.alive ? FLAG.alive : 0) | (p.state.running ? FLAG.running : 0) | (this.time < p.protectedUntil ? FLAG.protected : 0)
-        | (p.state.reload > 0 ? FLAG.reloading : 0) | (p.state.ground ? FLAG.ground : 0),
+        | (p.state.reload > 0 ? FLAG.reloading : 0) | (p.state.ground ? FLAG.ground : 0)
+        | (p.state.crouched ? FLAG.crouched : 0),
     ])
     // The common part is written once. Only what is private to each player is added.
-    const common = `"k":${this.step},"l":${r2(this.left)},"p":${JSON.stringify(poses)}`
+    const table = this.table ? ',"tilt":' + JSON.stringify(this.table.frame()) : ''
+    const common = `"k":${this.step},"l":${r2(this.left)},"p":${JSON.stringify(poses)}${table}`
     const events = this.shared.map((e) => JSON.stringify(e)).join(',')
     this.shared = []
     for (const p of [...this.players]) {
@@ -738,7 +782,8 @@ function send(link: Link, m: RoomMessage): void {
 
 function info(p: Player): PlayerInfo {
   return {
-    id: p.id, name: p.name, bot: p.bot !== null, character: p.character, color: p.color, weapon: p.weapon, skin: p.skin,
+    id: p.id, name: p.name, bot: p.bot !== null, character: p.character, color: p.color, weapon: p.weapon,
+    skin: p.weapon === 'gun' ? p.skin : 0,
     address: p.address, chips: p.chips, kills: p.kills, deaths: p.deaths,
   }
 }

@@ -1,5 +1,5 @@
 // The socket with the room. It only carries messages: what they mean is in game.ts.
-import type { ClientMessage, RoomMessage } from '@killpot/shared'
+import type { MapId, ClientMessage, RoomMessage } from '@killpot/shared'
 
 const PING_MS = 2000
 
@@ -9,10 +9,11 @@ export class Net {
   private nextPing = 0
 
   /** onClose gets true when it was the room that let us go, and false when the connection dropped. */
-  open(room: string, hello: ClientMessage, onMessage: (m: RoomMessage) => void, onClose: (byRoom: boolean) => void, duel = false): void {
+  open(room: string, hello: ClientMessage, onMessage: (m: RoomMessage) => void, onClose: (byRoom: boolean) => void, duel = false, map: MapId = 'foundry'): void {
     this.close()
     const url = new URL('/ws', location.href)
     url.protocol = url.protocol.replace('http', 'ws')
+    if (map !== 'foundry') url.searchParams.set('map', map)
     if (duel) url.searchParams.set('mode', 'duel')
     else if (room) url.searchParams.set('room', room)
     const ws = new WebSocket(url)

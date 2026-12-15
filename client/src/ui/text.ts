@@ -1,6 +1,25 @@
+import { NETWORK } from '@killpot/shared'
+
 // Every word the player reads inside the game. Short, and the same names everywhere.
 export const TEXT = {
   title: 'KILLPOT',
+  controls: {
+    title: 'Controls', device: 'Keyboard & mouse', move: 'Move', menu: 'Menu',
+    names: {
+      forward: 'Forward', back: 'Back', left: 'Move left', right: 'Move right',
+      jump: 'Jump', sprint: 'Run', crouch: 'Hold to crouch', reload: 'Reload',
+      fire: 'Fire', scores: 'Hold for scores', camera: 'Switch view',
+    },
+    zoom: 'Hold right click to zoom',
+    arrows: 'Arrow keys also move', mouse: 'Mouse to look', click: 'Left click to fire',
+    edit: 'Select an action to change its key.', listen: 'Press a key', stop: 'Esc cancels. Backspace restores the default key.',
+    release: 'Release the key to confirm.',
+    conflict: (key: string, name: string) => `${key} is already assigned to ${name}. Pick another key.`,
+    reserved: 'Key unavailable. Use a letter, Space, Shift or a free number.',
+    failed: 'Unable to save. Check local storage.', reset: 'Reset defaults', save: 'Save', cancel: 'Cancel',
+  },
+  slot: { knife: 'Knife', ready: 'Ready', charging: 'Charging', equip: (name: string) => 'Switch to ' + name },
+  view: { first: '1st', third: '3rd', toFirst: 'Switch to first person', toThird: 'Switch to third person' },
   lobby: 'Back to lobby',
   menu: 'Menu',
   duel: {
@@ -102,9 +121,9 @@ export const TEXT = {
   turn: 'Drag to rotate',
   noPreview: 'Preview unavailable. You can still play.',
   pitch: 'Start with 20 chips. Take 1 per kill if your rival has any.',
-  wallet: 'KUB Wallet',
+  wallet: NETWORK === 'mainnet' ? 'KUB Mainnet' : 'KUB Testnet',
   walletHelpSolana: 'Arena is free. The 1v1 duel uses Phantom on Solana.',
-  walletHelp: 'You can play without a wallet. The 1v1 duel uses simulated USDT.',
+  walletHelp: 'Play free as a guest. To register an Arena entry, connect here and open the match menu. Confirming entry costs a network fee. Duels use simulated USDT.',
   connect: 'Connect wallet',
   connected: 'Wallet connected',
   close: 'Close',
@@ -123,7 +142,7 @@ export const TEXT = {
   back: (s: number) => (s > 0 ? `Back in ${s}` : 'Back now'),
   onChain: 'SEE IT ON KUB SCAN',
   writing: 'Writing it on KUB Chain',
-  guestKill: 'Guest result · Off chain',
+  guestKill: 'In-game result · Off chain',
   plusOne: '+1',
   kill: 'Kill',
   health: 'Health',
@@ -136,7 +155,7 @@ export const TEXT = {
   rank: 'Rank',
   net: 'Net chips',
   standings: 'Leaderboard',
-  holdScores: 'Hold for leaderboard',
+  holdScores: 'Tap for leaderboard or hold to peek',
   delta: (value: number) => (value > 0 ? '+' : '') + value,
   records: (count: number) => 'KUB records (' + count + ')',
   winner: (name: string) => `${name} WINS`,
@@ -154,9 +173,9 @@ export const TEXT = {
     stay: 'Stay',
     confirm: 'Leave match',
   },
-  settings: { autoFire: 'Auto-fire', muted: 'Mute', sensitivity: 'Aim speed' },
-  keys: [['WASD', 'Move'], ['Mouse', 'Aim and shoot'], ['Space', 'Jump'], ['Shift', 'Run'], ['R', 'Reload'], ['Tab', 'Hold for scores'], ['Esc', 'Menu']],
-  touch: { fire: 'Shoot', jump: 'Jump', reload: 'Reload' },
+  settings: { muted: 'Mute', sensitivity: 'Aim speed' },
+  keys: [['WASD', 'Move'], ['Mouse', 'Aim and shoot'], ['Space', 'Jump'], ['Shift', 'Run'], ['Ctrl / C', 'Hold to crouch'], ['R', 'Reload'], ['Tab', 'Hold for scores'], ['Esc', 'Menu']],
+  touch: { fire: 'Shoot', jump: 'Jump', reload: 'Reload', crouch: 'Crouch', stand: 'Stand' },
 } as const
 
 /** The pot of a staked duel: twice the stake, in USDT. */
