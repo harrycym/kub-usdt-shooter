@@ -1,3 +1,6 @@
+// Check KUB compatibility and the game's ABI without deploying any contracts.
+// Usage: npm run check:offline
+// Process: compile locally and inspect the network settings, code and published interfaces.
 const { expect } = require("chai");
 const { artifacts, config } = require("hardhat");
 
@@ -33,9 +36,35 @@ describe("Bytecode for KUB Mainnet", () => {
     expect(forbiddenOpcodes("0x605f605e5050000000")).to.have.length(0);
   });
 
+  it("uses the KUB chain IDs and the Istanbul-compatible dependency versions", () => {
+    expect(config.networks.kubMainnet.chainId).to.equal(96);
+    expect(config.networks.kubTestnet.chainId).to.equal(25925);
+    expect(require("hardhat/package.json").version).to.match(/^2\./);
+    expect(require("@openzeppelin/contracts/package.json").version).to.equal("5.0.2");
+  });
+
+  if (process.env.KILLPOT_CHECK_ONLY === "1") {
+    it("has no local or KUB signers configured", () => {
+      for (const network of ["hardhat", "local", "kubTestnet", "kubMainnet"]) {
+        expect(config.networks[network].accounts).to.deep.equal([]);
+      }
+    });
+  }
+
+  for (const [name, key] of [["KillpotArena", "arenaAbi"], ["KillpotSkins", "skinsAbi"]]) {
+    it(`${name} matches the ABI shared by the wallet and the server`, async () => {
+      const shared = await import("../../shared/src/abi.ts");
+      const { abi } = await artifacts.readArtifact(name);
+      // Match the exporter's removal of compiler-specific internal types.
+      const published = JSON.parse(JSON.stringify(abi, (k, v) => k === "internalType" ? undefined : v));
+      expect(shared[key]).to.deep.equal(published);
+    });
+  }
+
   for (const name of ["KillpotArena", "KillpotSkins", "MockUSDT"]) {
-    it(`${name} has no PUSH0, MCOPY or TSTORE`, async () => {
+    it(`${name} fits the runtime limit and avoids unsupported opcodes`, async () => {
       const { bytecode, deployedBytecode } = await artifacts.readArtifact(name);
+      expect((deployedBytecode.length - 2) / 2).to.be.within(1, 24576);
       expect(forbiddenOpcodes(bytecode)).to.deep.equal([]);
       expect(forbiddenOpcodes(deployedBytecode)).to.deep.equal([]);
     });

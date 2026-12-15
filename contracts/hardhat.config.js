@@ -3,10 +3,11 @@ const fs = require("fs");
 const path = require("path");
 
 // Keys live in the .env at the root of the repository, which git ignores.
+const checkOnly = process.env.KILLPOT_CHECK_ONLY === "1";
 const envFile = path.join(__dirname, "..", ".env");
-if (fs.existsSync(envFile)) process.loadEnvFile(envFile);
+if (!checkOnly && fs.existsSync(envFile)) process.loadEnvFile(envFile);
 
-const accounts = process.env.SERVER_PRIVATE_KEY ? [process.env.SERVER_PRIVATE_KEY] : [];
+const accounts = !checkOnly && process.env.SERVER_PRIVATE_KEY ? [process.env.SERVER_PRIVATE_KEY] : [];
 
 module.exports = {
   solidity: {
@@ -18,7 +19,11 @@ module.exports = {
   },
   paths: { sources: "./src", tests: "./test", cache: "./cache", artifacts: "./out" },
   networks: {
-    hardhat: { hardfork: "istanbul", chainId: Number(process.env.LOCAL_CHAIN_ID) || 31337 }, // same rules as KUB Mainnet, so tests reject newer opcodes too
+    hardhat: {
+      hardfork: "istanbul",
+      chainId: Number(process.env.LOCAL_CHAIN_ID) || 31337,
+      ...(checkOnly && { accounts: [] }),
+    },
     local: { url: "http://127.0.0.1:8547", chainId: Number(process.env.LOCAL_CHAIN_ID) || 31337, accounts }, // npx hardhat node --port 8547
     kubMainnet: { url: process.env.KUB_RPC_URL || "https://rpc.bitkubchain.io", chainId: 96, accounts },
     kubTestnet: { url: process.env.KUB_TESTNET_RPC_URL || "https://rpc-testnet.bitkubchain.io", chainId: 25925, accounts },
