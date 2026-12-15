@@ -7,6 +7,7 @@
     "gas": "hardhat run scripts/gas.js",
     "deploy:testnet": "hardhat run scripts/deploy.js --network kubTestnet",
     "verify:testnet": "hardhat run scripts/verify.js --network kubTestnet",
+    "fund:testnet": "hardhat run scripts/fund-player.js --network kubTestnet",
     "deploy:mainnet": "hardhat run scripts/deploy.js --network kubMainnet",
     "verify:mainnet": "hardhat run scripts/verify.js --network kubMainnet"
   },

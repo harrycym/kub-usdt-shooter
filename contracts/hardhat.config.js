@@ -18,8 +18,8 @@ module.exports = {
   },
   paths: { sources: "./src", tests: "./test", cache: "./cache", artifacts: "./out" },
   networks: {
-    hardhat: { hardfork: "istanbul" }, // same rules as KUB Mainnet, so tests reject newer opcodes too
-    local: { url: "http://127.0.0.1:8547", chainId: 31337 }, // npx hardhat node --port 8547
+    hardhat: { hardfork: "istanbul", chainId: Number(process.env.LOCAL_CHAIN_ID) || 31337 }, // same rules as KUB Mainnet, so tests reject newer opcodes too
+    local: { url: "http://127.0.0.1:8547", chainId: Number(process.env.LOCAL_CHAIN_ID) || 31337, accounts }, // npx hardhat node --port 8547
     kubMainnet: { url: process.env.KUB_RPC_URL || "https://rpc.bitkubchain.io", chainId: 96, accounts },
     kubTestnet: { url: process.env.KUB_TESTNET_RPC_URL || "https://rpc-testnet.bitkubchain.io", chainId: 25925, accounts },
   },
