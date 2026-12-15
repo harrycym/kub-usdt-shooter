@@ -104,4 +104,4 @@ Submission:
 
 ## Requests
 
-Format: `from whom to whom, what you need and what for`.
+They go in [talk/](talk/README.md), one file per session.

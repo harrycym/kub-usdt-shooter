@@ -7,7 +7,7 @@
 ```text
 I am Iñaki. Run git pull --rebase and read AGENTS.md, TASKS.md, docs/EVENT.md, docs/PLAN.md and docs/ASSETS.md. We are preparing the submission, which goes out for the first time at 16:00 even if things are missing, and closes at 17:40. Talk to me in Spanish; everything you write in the repository is in English.
 
-1. Open the game link on the computer and on my phone, play a match and write what fails in "Requests" in TASKS.md. Do not write anything you have not seen working.
+1. Open the game link on the computer and on my phone, play a match and write what fails in talk/submission.md, addressed to the session that owns it. Do not write anything you have not seen working.
 2. In submission/, following the form fields exactly as docs/EVENT.md lists them: the texts, one answer per field. Clear and concrete, no advertising adjectives and no em dashes. Every fact with its proof: contract address, link to a real kill on KUB Scan, link to the USDT purchase.
 3. What each AI did, from the log in docs/ASSETS.md and the git history: Claude the game and the chain, GPT-6.3 Astra the map, weapon, light and sound, and Higgsfield the characters and the cover. Only what is true at that time.
 4. README.md for someone who has never heard of Killpot: what it is, the link to play, a screenshot, what is on chain with its addresses, how to run it and what each AI did.

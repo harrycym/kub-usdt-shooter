@@ -24,7 +24,7 @@ STEP 1, before 12:45. The base, pushed to main:
 - A placeholder client/src/look/index.ts with the Look interface of docs/PLAN.md: grey boxes, one light and empty functions. Once pushed it belongs to LOOK.
 - A placeholder server/src/chain/index.ts with a fake in-memory ChainPort. Once pushed it belongs to CHAIN.
 - A placeholder client/src/wallet/index.tsx with empty components. Once pushed it belongs to CHAIN.
-Push, and write "base ready" in TASKS.md.
+Push, and tell everyone "base ready" in talk/game.md.
 
 STEP 2, before 13:00. The bare link:
 - Publish the base with ~/proyectos/_killpot-preparacion/deploy.sh <your folder>, which already knows the Cloudflare account. The Worker is called killpot. Do not touch any other Worker in the account.

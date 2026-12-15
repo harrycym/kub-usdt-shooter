@@ -40,7 +40,7 @@ Keys: only in .env, which git ignores. Yours already has SERVER_PRIVATE_KEY. To 
 How you work:
 - Everything in the repository is in English: code, comments, file names, commits and in-game text.
 - Push every time something works: git pull --rebase origin main and git push origin HEAD:main. main always runs.
-- If you need a change in shared/, make a commit just for that and leave a note in "Requests" in TASKS.md.
+- If you need a change in shared/, make a commit just for that and announce it in talk/chain.md.
 - No Solana until all of the above works, and only if it is 16:00 or earlier.
 - Do not ask what you can decide. After each step, tell Iñaki in two lines, in Spanish, what to try.
 ```

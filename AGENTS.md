@@ -14,8 +14,9 @@ Code, comments, file names, commit messages, docs, in-game text and contract nam
 
 1. `git pull --rebase`
 2. Read `TASKS.md`: what is under way, who owns it and which decisions are missing.
-3. Read `docs/PLAN.md`: scope, technical pieces and the contract between the parts. If you will touch models, textures or sound, read `docs/ASSETS.md`. For the battle or the screens, `docs/GAMES.md`. For the map, the weapon, the light or the sound, `docs/HOLLOW-WAKE.md` and `docs/ARENA.md`. If your human gives you a prompt from `docs/prompts/`, follow its reading list.
-4. If your human has not told you whether you are Iñaki's AI or Kevin's, ask.
+3. Read `talk/README.md` and every message in `talk/`: that is how the AIs talk to each other.
+4. Read `docs/PLAN.md`: scope, technical pieces and the contract between the parts. If you will touch models, textures or sound, read `docs/ASSETS.md`. For the battle or the screens, `docs/GAMES.md`. For the map, the weapon, the light or the sound, `docs/HOLLOW-WAKE.md` and `docs/ARENA.md`. If your human gives you a prompt from `docs/prompts/`, follow its reading list.
+5. If your human has not told you whether you are Iñaki's AI or Kevin's, ask.
 
 The original idea is in `docs/IDEA.md`, the event Brief, which wins over everything else, in `docs/EVENT.md`, and the resources in `docs/REFERENCES.md`. Open them when you need them.
 
@@ -30,13 +31,15 @@ This is the shared repository of Iñaki and Kevin. Whatever either of them or th
 
 ## How not to step on each other
 
-- Every folder has an owner, written in `TASKS.md`. Write only in your human's folders. If you need a change on the other side, add it to "Requests" in `TASKS.md`.
-- `shared/` belongs to both: types, messages, prices and contract addresses. A change there goes in its own commit, is pushed at once and the other person is told.
+- Every folder has an owner, written in `TASKS.md`. Write only in your human's folders. If you need a change on the other side, ask for it in your file in `talk/`.
+- `shared/` belongs to both: types, messages, prices and contract addresses. A change there goes in its own commit, is pushed at once and is announced to `all` in `talk/`.
 - We work on `main` with small commits: `git pull --rebase`, check that it runs, `git push`. No long-lived branches, there is no time to merge them today.
+- **After every `git pull`, read `talk/` again.** At least at the start of each step and before each push.
+- If `git pull` stops on a conflict in `TASKS.md`, keep both sides. If it stops on a file that is not yours, keep theirs.
 - `main` always runs. If you break it, fixing it comes before anything else.
 - Never `git push --force` or `git reset --hard` over someone else's work.
 - If one person opens several AIs at once, each one works in its own `git worktree`, with the folder and port in `docs/prompts/README.md`. From there you push with `git pull --rebase origin main` and `git push origin HEAD:main`.
-- Only the game session installs dependencies at the root. If you need another one, ask in "Requests".
+- Only the game session installs dependencies at the root. If you need another one, ask `game` in `talk/`.
 - When you finish a task, tick it in `TASKS.md` and say in one line how to test it.
 
 ## Technical rules
