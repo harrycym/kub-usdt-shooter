@@ -1,7 +1,7 @@
 // The rules of a room: who is in, who dies and who gets the chip. Nothing here knows about Cloudflare, so it also runs on Node.
 import {
   CHARACTERS, COLORS, FLAG, GUN, MATCH, MAX_PITCH, NET, NETWORK, PLAYER, SEATS, SKINS, SPAWNS, STEP, STEP_RATE, TICK_RATE,
-  direction, newPlayerState, profileFor, rayPlayer, raycast, stepPlayer,
+  direction, newPlayerState, profileFor, rayPlayer, raycast, stepPlayer, weaponId, type WeaponId,
   type Address, type ChainPort, type CharacterId, type ClientMessage, type Command, type Hex, type OwnState, type PlayerInfo,
   type DuelState, type PlayerState, type Pose, type Result, type RoomEvent, type RoomMessage,
 } from '@killpot/shared'
@@ -37,6 +37,7 @@ export interface Player {
   name: string
   bot: Bot | null
   readonly character: CharacterId
+  readonly weapon: WeaponId
   color: number
   skin: number
   address: Address | null
@@ -170,7 +171,7 @@ export class Room {
     }
     const known = !this.guestOnly && typeof hello.session === 'string' && /^0x[0-9a-f]{64}$/.test(hello.session)
     const session = this.guestOnly ? randomHex() : known ? hello.session! : this.chain.newTicket()
-    const p = this.create(id, cleanName(hello.name) || `Player ${100 + Math.floor(this.random() * 900)}`, hello.character)
+    const p = this.create(id, cleanName(hello.name) || `Player ${100 + Math.floor(this.random() * 900)}`, hello.character, weaponId(hello.weapon))
     p.link = link
     p.ticket = keccak256(session)
     this.enter(p)
@@ -190,12 +191,12 @@ export class Room {
     this.enter(p)
   }
 
-  private create(id: number, name: string, requested?: CharacterId): Player {
+  private create(id: number, name: string, requested?: CharacterId, weapon: WeaponId = 'gun'): Player {
     const colors = new Set(this.players.map((p) => p.color))
     const color = COLORS.findIndex((_, i) => !colors.has(i))
     const character = requested && CHARACTERS.includes(requested) ? requested : CHARACTERS[color % CHARACTERS.length]
     return {
-      id, name, bot: null, color, character, skin: 0, address: null,
+      id, name, bot: null, color, character, weapon, skin: 0, address: null,
       chips: MATCH.chips, startChips: MATCH.chips, kills: 0, deaths: 0,
       state: newPlayerState(character), health: profileFor(character).health, alive: false, respawnAt: 0, protectedUntil: 0, spawnStep: 0, past: [],
       link: null, ticket: null, asking: false, queue: [], budget: MAX_BUDGET, ack: 0, queued: 0,
@@ -517,7 +518,7 @@ function send(link: Link, m: RoomMessage): void {
 
 function info(p: Player): PlayerInfo {
   return {
-    id: p.id, name: p.name, bot: p.bot !== null, character: p.character, color: p.color, skin: p.skin,
+    id: p.id, name: p.name, bot: p.bot !== null, character: p.character, color: p.color, weapon: p.weapon, skin: p.skin,
     address: p.address, chips: p.chips, kills: p.kills, deaths: p.deaths,
   }
 }

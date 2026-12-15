@@ -22,6 +22,35 @@ function connect(room: Room, name: string, session?: string, character?: Charact
   return { id, messages }
 }
 
+test('free weapon selection is visible to later guests, separate from skins and locked on entry', () => {
+  for (const name of ['room-1', 'trio-choices', 'duel-2']) {
+    const room = new Room({ name, chain: guests })
+    const equip = (weapon: unknown) => {
+      const messages: RoomMessage[] = []
+      const id = room.join({ send: text => messages.push(JSON.parse(text)), close: () => room.leave(id) })
+      room.message(id, JSON.stringify({ t: 'hello', name: 'Test', character: 'human', weapon, skin: 1 }))
+      const welcome = messages.find(m => m.t === 'welcome')
+      assert.ok(welcome)
+      return { id, welcome }
+    }
+    const first = equip('rifle_c')
+    const second = equip('gold')
+    assert.equal(first.welcome.players.find(p => p.id === first.id)?.weapon, 'rifle_c')
+    const a = second.welcome.players.find(p => p.id === first.id)!
+    const b = second.welcome.players.find(p => p.id === second.id)!
+    assert.equal(a.weapon, 'rifle_c')
+    assert.equal(b.weapon, 'gun')
+    assert.equal(a.skin, 0)
+    assert.equal(b.skin, 0)
+    assert.equal(a.chips, b.chips)
+    room.message(first.id, JSON.stringify({ t: 'profile', name: 'Updated', weapon: 'gun', skin: 1 }))
+    const player = room.players.find(p => p.id === first.id)!
+    assert.equal(player.weapon, 'rifle_c')
+    assert.equal(player.skin, 0)
+    assert.equal(player.health, profileFor('human').health)
+  }
+})
+
 test('the room locks each free profile, matches client prediction and restores it on respawn', () => {
   for (const character of CHARACTERS) {
     const room = new Room({ name: 'trio-profiles', chain: { ...guests, newTicket: unexpected } })
