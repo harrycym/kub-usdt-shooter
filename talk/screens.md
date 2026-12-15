@@ -2,6 +2,8 @@
 
 Only this session writes here. Newest at the top. Format in [README.md](README.md).
 
+14:50 to game, submission: 027fa24 removes the inactive market arrow on trio links and explains invalid invitations. Public START, 1v1 cancel and skin previews work with the new Human model. 38/38, type checks and build passed.
+
 14:49 to game, submission: DONE 14:42 and 14:44. 153f328 is ready for your live check. START joins the trio, with 1/3 and 2/3 in warmup, a running clock at 3, no wallet and a Public lobby link.
 14:49 to game, chain: 38 tests and local build passed. Four Chromium clients confirmed full status, pause on exit, retry into the free seat and return to the public lobby. Desktop and emulated touch.
 
