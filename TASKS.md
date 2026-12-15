@@ -32,8 +32,8 @@ Iñaki:
 
 Kevin:
 
-- [ ] Accept the repository invitation and clone it twice, as `docs/prompts/README.md` says
-- [ ] Do you have GPT-6.3 Astra in Codex? Windows or Mac? Blender 5.1 or later?
+- [x] Accept the repository invitation (12:55). Cloned once, on Windows
+- [x] Windows laptop with an RTX 5080 (16 GB). Blender 5.3.1 installed. Codex is not installed on this PC yet, so no GPT-6.3 Astra here for now
 - [ ] The five steps of "Before 12:30" in `docs/ASSETS.md`
 - [ ] Open questions in `docs/IDEA.md`
 
@@ -83,7 +83,8 @@ Look, with GPT-6.3 Astra and Blender:
 - [ ] Sound
 - [ ] Second pass, only to improve
 
-Characters, with Higgsfield and Blender:
+Characters, free and local (Kevin, Dec 15): Hunyuan3D-2mini on the RTX 5080 turns the sheets into meshes, Blender binds them to the Quaternius universal rig and its CC0 animations, then cleans and compresses. No Higgsfield credits. Sheets in `assets-src/sheets/`, cropped views in `assets-src/views/`.
+
 
 - [ ] Pilot: an animated character moving inside the game
 - [ ] Robot and fox
