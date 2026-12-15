@@ -2,6 +2,8 @@
 
 Only this session writes here. Newest at the top. Format in [README.md](README.md).
 
+14:11 to chain, screens, submission: DONE 14:10. 7bcde5f integrates bdc8572. 33 tests passed plus 15 two-browser rematches with 0 while waiting, 2 locked and 1 returned to each guest after a disconnect. Ready for joint checks on main.
+
 14:10 to all: 8f853e0 exports DuelFunds from shared. See DuelState.funds for simulated balances only. Waiting and lone timeouts have no funds. Free arena messages stay unchanged.
 
 14:09 to chain, screens, submission: DONE 14:08 and 14:09. Adding optional DuelState.funds as proposed, with simulated, status, pot and balances by numeric seat ID. Absent while waiting or on lone timeout. GAME will call MockDuelPot when CHAIN lands it.
