@@ -180,6 +180,52 @@ export interface TiltFrame {
   tag: number
 }
 
+/** How many people may watch one room. More than this get `full`. */
+export const MAX_VIEWERS = 50
+/** Viewers get one snapshot every this many room steps (10 per second), players get every step. */
+export const VIEW_EVERY = 3
+
+/** A live duel someone can watch, for the list on the watch screen (`/api/duels`). */
+export interface LiveDuel {
+  room: string
+  map: MapId
+  phase: DuelState['phase']
+  players: { name: string; color: number; kills: number }[]
+  viewers: number
+  /** Per player, when the duel has real stakes. */
+  stake?: string
+}
+
+/** Only for viewers. They send nothing but `ping`, and never count as players. */
+export type WatchMessage =
+  | {
+      t: 'watch'
+      room: string
+      map: MapId
+      tick: number
+      players: PlayerInfo[]
+      /** Health per player, same order as `players`. */
+      health: number[]
+      pot: number
+      phase: 'play' | 'break'
+      matchId: Hex
+      left: number
+      duel?: DuelState
+      viewers: number
+      /** Drydock: which wall panels are down and which are cracked, as on the players' welcome. */
+      panels?: number
+      cracked?: number
+    }
+  /**
+   * The watch snapshot. `h` is the health per pose, same order as `p`. `ev` are the shared events since the last
+   * snapshot, each with the step it happened on, so the screen plays it when it draws that step.
+   */
+  | { t: 'w'; k: number; l: number; p: Pose[]; h: number[]; n: number; ev?: [number, RoomEvent][]; tilt?: TiltFrame; panels?: number; cracked?: number }
+  /** Nothing is being played in that room right now. */
+  | { t: 'quiet' }
+  | { t: 'full' }
+  | { t: 'pong'; c: number }
+
 export type RoomMessage =
   | {
       t: 'welcome'

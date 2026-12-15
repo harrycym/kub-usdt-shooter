@@ -37,6 +37,12 @@ export class LobbyObject extends DurableObject<Env> {
     return best
   }
 
+  /** The duel rooms with people in them, for the watch screen. */
+  duels(): string[] {
+    const now = Date.now()
+    return [...this.rooms].filter(([name, room]) => name.startsWith('duel-') && room.humans > 0 && now - room.at <= SILENT_MS).map(([name]) => name)
+  }
+
   /** Each room calls it when someone comes or goes, and every 30 seconds while it has people. */
   report(name: string, humans: number): void {
     if (humans === 0) { this.rooms.delete(name); return }

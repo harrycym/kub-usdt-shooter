@@ -1,9 +1,9 @@
 // The rules of a room: who is in, who dies and who gets the chip. Nothing here knows about Cloudflare, so it also runs on Node.
 import {
-  CHARACTERS, COLORS, FLAG, MATCH, MAX_PITCH, NET, NETWORK, RECORD_MATCHES, SEATS, SKINS, SQUAD_LIMIT, MAPS, type ArenaMap, type MapId, STEP, STEP_RATE, TICK_RATE, WEAPONS,
+  CHARACTERS, COLORS, FLAG, MATCH, MAX_PITCH, MAX_VIEWERS, NET, NETWORK, RECORD_MATCHES, SEATS, SKINS, SQUAD_LIMIT, MAPS, type ArenaMap, type MapId, STEP, STEP_RATE, TICK_RATE, VIEW_EVERY, WEAPONS,
   DRYDOCK, PANELS, INTACT, drydockMap, KEY_MASK, shotDirection, eyeHeight, newPlayerState, profileFor, rayPlayer, raycast, stepPlayer, isKnife, isWeaponId, weaponId, type WeaponId,
-  type Address, type ChainPort, type CharacterId, type ClientMessage, type Command, type Hex, type OwnState, type PlayerInfo,
-  type DuelState, type HitZone, type PlayerState, type Pose, type Result, type RoomEvent, type RoomMessage,
+  type Address, type ChainPort, type CharacterId, type ClientMessage, type Command, type Hex, type LiveDuel, type OwnState, type PlayerInfo,
+  type DuelState, type HitZone, type PlayerState, type Pose, type Result, type RoomEvent, type RoomMessage, type TiltEffect, type WatchMessage,
 } from '@killpot/shared'
 import { keccak256 } from 'viem'
 import { MockDuelPot } from '../chain/duel.ts'
@@ -126,6 +126,12 @@ export class Room {
   private recorded = false
   private nextId = 1
   private shared: RoomEvent[] = []
+  /** People watching: no seat, no input, and they never keep the room running. */
+  private readonly viewers = new Map<number, Link>()
+  /** The shared events since the last watch snapshot, as `[step,event]` JSON. */
+  private watched: string[] = []
+  /** Pinball effects since the last watch snapshot. */
+  private tableEffects: TiltEffect[] = []
 
   private table?: Pinball
   map: ArenaMap
@@ -311,6 +317,75 @@ export class Room {
   }
 
   private find(id: number): Player | undefined { return this.players.find((p) => p.id === id) }
+
+  // ---- Viewers. They see what everyone sees, a little less often, and touch nothing ----
+
+  get watching(): number { return this.viewers.size }
+
+  /** Someone opened the watch link. null: the room has as many viewers as it takes. */
+  watch(link: Link): number | null {
+    if (this.viewers.size >= MAX_VIEWERS) return null
+    // Numbered like players, so a viewer's number can never reach a player.
+    const id = this.nextId++
+    this.viewers.set(id, link)
+    send(link, {
+      t: 'watch', room: this.name, map: this.map.id, tick: this.step, players: this.players.map(info), health: this.players.map((p) => p.health),
+      pot: this.pot, phase: this.phase, matchId: this.matchId, left: this.left, duel: this.duel ?? undefined, viewers: this.viewers.size,
+      ...(this.map.id === 'drydock' ? { panels: this.panels, cracked: this.cracked } : {}),
+    })
+    return id
+  }
+
+  unwatch(id: number): void {
+    this.viewers.delete(id)
+  }
+
+  /** A viewer can only ask for the time, to measure its delay. */
+  watchMessage(id: number, text: string): void {
+    const link = this.viewers.get(id)
+    if (!link || text.length > 64) return
+    let m: { t?: unknown; c?: unknown }
+    try { m = JSON.parse(text) } catch { return }
+    if (m?.t === 'ping' && isNumber(m.c)) send(link, { t: 'pong', c: m.c })
+  }
+
+  /** The room is closing: the viewers get the last events, then they go. */
+  closeViewers(): void {
+    if (!this.viewers.size) return
+    // What happened since the last step, too: the round may have ended with the last player leaving.
+    for (const e of this.shared) if (e.e !== 'stake-payout') this.watched.push(`[${this.step},${JSON.stringify(e)}]`)
+    this.shared = []
+    this.sendViewers()
+    const links = [...this.viewers.values()]
+    this.viewers.clear()
+    for (const link of links) link.close()
+  }
+
+  /** For the list of duels to watch. null when nothing is being played here. */
+  live(): LiveDuel | null {
+    if (!this.duel || !this.humans) return null
+    return {
+      room: this.name, map: this.map.id, phase: this.duel.phase, viewers: this.viewers.size,
+      players: this.players.map((p) => ({ name: p.name, color: p.color, kills: p.kills })),
+      ...(this.duel.stake && { stake: this.duel.stake.amount }),
+    }
+  }
+
+  private sendViewers(): void {
+    const ev = this.watched.length ? `,"ev":[${this.watched.join(',')}]` : ''
+    const effects = this.tableEffects
+    this.watched = []
+    this.tableEffects = []
+    if (!this.viewers.size) return
+    const health = this.players.map((p) => p.health)
+    let table = ''
+    if (this.table) {
+      const { effects: _, ...frame } = this.table.frame(this.tableActive)
+      table = ',"tilt":' + JSON.stringify(effects.length ? { ...frame, effects } : frame)
+    }
+    const text = `{"t":"w","k":${this.step},"l":${r2(this.left)},"p":${JSON.stringify(this.poses())},"h":${JSON.stringify(health)},"n":${this.viewers.size}${table}${this.dock()}${ev}}`
+    for (const link of [...this.viewers.values()]) link.send(text)
+  }
 
   // ---- Wallets. The chain is slow: nothing here stops the game ----
 
@@ -832,20 +907,33 @@ export class Room {
 
   // ---- What everyone sees ----
 
-  private publish(): void {
-    const state = this.survival?.change(this.step)
-    if (state) this.shared.push({ e: 'survival', state })
-    const poses = this.players.map((p): Pose => [
+  private poses(): Pose[] {
+    return this.players.map((p): Pose => [
       p.id, r3(p.state.x), r3(p.state.y), r3(p.state.z), r3(p.state.yaw), r3(p.state.pitch),
       (p.alive ? FLAG.alive : 0) | (p.state.running ? FLAG.running : 0) | (this.time < p.protectedUntil ? FLAG.protected : 0)
         | (p.state.reload > 0 ? FLAG.reloading : 0) | (p.state.ground ? FLAG.ground : 0)
         | (p.state.crouched ? FLAG.crouched : 0),
     ])
+  }
+
+  /** The Drydock's broken wall panels, for players and viewers. */
+  private dock(): string {
+    return this.map.id === 'drydock' ? `,"panels":${this.panels},"cracked":${this.cracked}` : ''
+  }
+
+  private publish(): void {
+    const state = this.survival?.change(this.step)
+    if (state) this.shared.push({ e: 'survival', state })
     // The common part is written once. Only what is private to each player is added.
-    const table = this.table ? ',"tilt":' + JSON.stringify(this.table.frame(this.tableActive)) : ''
-    const dock = this.map.id === 'drydock' ? `,"panels":${this.panels},"cracked":${this.cracked}` : ''
-    const common = `"k":${this.step},"l":${r2(this.left)},"p":${JSON.stringify(poses)}${table}${dock}`
-    const events = this.shared.map((e) => JSON.stringify(e)).join(',')
+    const frame = this.table?.frame(this.tableActive)
+    const table = frame ? ',"tilt":' + JSON.stringify(frame) : ''
+    const common = `"k":${this.step},"l":${r2(this.left)},"p":${JSON.stringify(this.poses())}${table}${this.dock()}`
+    // The table's effects last one step; viewers get every third, so theirs are kept until their next snapshot.
+    if (this.viewers.size && frame?.effects) this.tableEffects.push(...frame.effects)
+    const parts = this.shared.map((e) => JSON.stringify(e))
+    const events = parts.join(',')
+    // Viewers get the same events in their slower snapshots. A payout to send is only for the players' browsers.
+    if (this.viewers.size) this.shared.forEach((e, i) => { if (e.e !== 'stake-payout') this.watched.push(`[${this.step},${parts[i]}]`) })
     this.shared = []
     for (const p of [...this.players]) {
       if (p.link) {
@@ -857,10 +945,11 @@ export class Room {
       }
       p.events = []
     }
+    if (this.step % VIEW_EVERY === 0) this.sendViewers()
   }
 }
 
-function send(link: Link, m: RoomMessage): void {
+function send(link: Link, m: RoomMessage | WatchMessage): void {
   link.send(JSON.stringify(m))
 }
 
