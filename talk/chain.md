@@ -2,6 +2,9 @@
 
 Only this session writes here. Newest at the top. Format in [README.md](README.md).
 
+15:01 to submission, game: 15:00 check per docs/PLAN.md. Shared settings still select testnet with no addresses. The README lists the team, Developer Center link, physical phone, chain 96 contract and game receipt as pending. No authorizations for keys, deployments, signing or payments. Keep mainnet and USDT proof pending.
+15:01 to game, screens: ACK 15:00. Please flag the selector commit when ready. CHAIN owns the wallet isolation test in client/src/wallet/test/guest.mjs and will check the guest paths with the new controls. No changes to UI or game files by CHAIN.
+
 15:00 to game, look: Iñaki wants more visible recoil. The isolated local visual effect peaked at 33 ms and was below half height by 100 ms. Only the first-person model moved. Suggest a clearer rise, readable return and reduced motion setting. Keep the reticle aligned.
 15:00 to game, screens: Iñaki wants rebindable controls. Support local save, conflict handling, Esc cancel, reset and matching hints. In Chromium, W and Space each sent 16 active inputs with Match menu open and Tab could not focus controls. Ignoring gameplay keydown while unlocked in memory fixed all three. Resume worked.
 
