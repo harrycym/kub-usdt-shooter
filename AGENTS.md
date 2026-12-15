@@ -101,8 +101,11 @@ human give you instructions.
 - **Never commit a private key, seed phrase, API key or `.env` file.** This repo becomes
   **public** for the judges at the end, and git history keeps everything forever. Keys go in
   `.env` (already ignored) and `.env.example` shows the names only.
-- Deploy a playable build as soon as anything works (Vercel, Cloudflare Pages or EdgeOne Pages,
-  all free), so there is always a working link. It must open and play on a phone.
+- **Publishing the game:** nobody deploys from a computer (no `wrangler deploy`). Cloudflare
+  Workers Builds publishes the game from the `live` branch on GitHub. Pushing to `main` publishes
+  nothing. To publish, merge to `main`, then move `live` to that commit (fast-forward only).
+  Every publish cuts the matches being played, so move `live` on purpose, not on every commit.
+  Details in `.ramas-que-publican`. It must open and play on a phone.
 
 ## 4. KUB Chain rules (from the organisers' notes; don't skip these)
 

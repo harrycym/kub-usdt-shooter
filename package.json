@@ -11,6 +11,8 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:live": "npm test && npm run check && CLOUDFLARE_ENV=live vite build",
+    "deploy:live": "node tools/deploy-live.mjs",
     "preview": "vite preview",
     "check": "tsc --noEmit -p client && tsc --noEmit -p server",
     "test": "node --test 'shared/test/*.test.ts' 'server/test/*.test.ts' 'server/src/chain/test/*.test.ts' 'solana/test/wallet.test.ts'",
