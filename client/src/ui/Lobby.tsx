@@ -10,6 +10,10 @@ import { Preview } from './Preview.tsx'
 import { TEXT } from './text.ts'
 import './lobby.css'
 
+const room = new URLSearchParams(location.search).get('room') ?? ''
+export const trioInvite = /^trio-/i.test(room)
+const invalidInvite = trioInvite && !/^trio-[a-z0-9]{6,32}$/i.test(room)
+
 export type Pilot = { name: string; character: CharacterId; skin: number }
 
 export function savedPilot(): Pilot {
@@ -67,7 +71,8 @@ export function Lobby({ game, dropped, play, pilot, edit, connected }: LobbyProp
   const [photos, setPhotos] = useState<Record<string, string>>({})
   const snapshot = useCallback((id: string, src: string) => setPhotos(old => ({ ...old, [id]: src })), [])
   const busy = !game || status === 'connecting' || status === 'lost'
-  const note = dropped ? TEXT.duel.dropped : { lost: TEXT.lost, away: TEXT.away, error: TEXT.error }[status as string]
+  const note = invalidInvite ? TEXT.trio.invalid : dropped ? TEXT.duel.dropped :
+    { full: TEXT.trio.full, lost: TEXT.lost, away: TEXT.away, error: TEXT.error }[status as string]
   const { name, character, skin } = pilot
   const market = product !== null
   const close = () => setProduct(null)
@@ -80,14 +85,16 @@ export function Lobby({ game, dropped, play, pilot, edit, connected }: LobbyProp
     <main className="lobby">
       <header className="mast">
         <Brand />
-        <nav>
-          <button aria-pressed={!market} onClick={close}>{TEXT.menuLobby}</button>
-          <button aria-pressed={market} data-testid="market" onClick={() => setProduct(skin)}>{TEXT.shop.tab}</button>
-        </nav>
-        <button className="wallet-toggle" data-testid="wallet" onClick={() => setWallet(true)}>
-          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 7H5a2 2 0 0 1 0-4h13v4M3 5v14a2 2 0 0 0 2 2h15v-5m0-5V7m1 4h-5v5h5z"/></svg>
-          {connected ? TEXT.connected : TEXT.connect}
-        </button>
+        {trioInvite ? <a className="public-lobby" href="/">{TEXT.trio.publicLobby}</a> : <>
+          <nav>
+            <button aria-pressed={!market} onClick={close}>{TEXT.menuLobby}</button>
+            <button aria-pressed={market} data-testid="market" onClick={() => setProduct(skin)}>{TEXT.shop.tab}</button>
+          </nav>
+          <button className="wallet-toggle" data-testid="wallet" onClick={() => setWallet(true)}>
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 7H5a2 2 0 0 1 0-4h13v4M3 5v14a2 2 0 0 0 2 2h15v-5m0-5V7m1 4h-5v5h5z"/></svg>
+            {connected ? TEXT.connected : TEXT.connect}
+          </button>
+        </>}
       </header>
       <div className={market ? 'bay market' : 'bay'}>
         {market ? <SkinList skin={product} equipped={skin} photos={photos} select={setProduct} /> :
@@ -110,10 +117,13 @@ export function Lobby({ game, dropped, play, pilot, edit, connected }: LobbyProp
               ))}
             </div>
           </div>
-          <button className="gear" data-testid="loadout" onClick={() => setProduct(skin)}>
+          {trioInvite ? <div className="gear">
+            {photos[0] && <img src={photos[0]} alt="" />}
+            <b>{TEXT.defaultSkin}</b>
+          </div> : <button className="gear" data-testid="loadout" onClick={() => setProduct(skin)}>
             {photos[skin] && <img src={photos[skin]} alt="" />}
             <span><span className="kicker">{TEXT.shop.tab}</span><b>{selected?.name ?? TEXT.defaultSkin}</b></span>
-          </button>
+          </button>}
         </section>}
         <section className="stage">
           {game && <Preview character={character} skin={product ?? skin} market={market} snapshot={snapshot} />}
@@ -121,15 +131,17 @@ export function Lobby({ game, dropped, play, pilot, edit, connected }: LobbyProp
         </section>
         {market ? <SkinDetails skin={product} equipped={skin} equip={equip} wallet={() => setWallet(true)} close={close} /> :
         <section className="modes">
-          <div className="kicker"><i className="bars" />{TEXT.free}<span>{TEXT.duration}</span></div>
-          <h2>{TEXT.arenaName}</h2>
-          <p>{TEXT.pitch}</p>
-          <button className="launch primary" disabled={busy} data-testid="start" onClick={() => play(false)}>
+          <div className="kicker"><i className="bars" />{trioInvite ? TEXT.trio.guests : TEXT.free}<span>{TEXT.duration}</span></div>
+          <h2>{trioInvite ? TEXT.trio.title : TEXT.arenaName}</h2>
+          <p>{trioInvite ? TEXT.trio.pitch : TEXT.pitch}</p>
+          <button className="launch primary" disabled={busy || invalidInvite} data-testid="start" onClick={() => play(false)}>
             {!game ? TEXT.loading : busy ? TEXT.connecting : TEXT.start}<i aria-hidden="true" />
           </button>
-          <small className="guest"><span>{TEXT.guest}</span> <span>{TEXT.noValue}</span></small>
-          <DuelEntry disabled={busy} onPlay={() => play(true)} />
-          <small>{TEXT.duel.demo}</small>
+          <small className="guest"><span>{trioInvite ? TEXT.trio.rules : TEXT.guest}</span> <span>{TEXT.noValue}</span></small>
+          {!trioInvite && <>
+            <DuelEntry disabled={busy} onPlay={() => play(true)} />
+            <small>{TEXT.duel.demo}</small>
+          </>}
           {note && <p className="note" role="status">{note}</p>}
         </section>}
       </div>

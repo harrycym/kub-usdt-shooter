@@ -25,6 +25,8 @@ export function Hud() {
 function Top() {
   const duel = useGame(s => s.duel)
   const rival = useGame(s => s.duel && s.players.find(p => p.id !== s.me))
+  const guests = useGame(s => s.room.startsWith('trio-') ? s.players.length : 0)
+  const waiting = guests > 0 && guests < 3
   const pot = useGame((s) => s.pot)
   const left = useGame((s) => s.left)
   const me = useGame((s) => s.players.find((p) => p.id === s.me))
@@ -38,8 +40,10 @@ function Top() {
   return (
     <header className="top">
       <div className="chips"><small>{TEXT.columns.chips}</small><b data-testid="chips">{me?.chips ?? 0}</b></div>
-      <div className="pot"><small>{TEXT.pot}</small><b data-testid="pot">{pot}</b></div>
-      <div className="time"><small>{TEXT.columns.kills} {me?.kills ?? 0}</small><b>{clock(left)}</b></div>
+      {waiting ? <div className="pot" role="status" data-testid="trio-count">
+        <small>{TEXT.trio.wait}</small><b>{TEXT.trio.count(guests)}</b>
+      </div> : <div className="pot"><small>{guests ? TEXT.trio.pot : TEXT.pot}</small><b data-testid="pot">{pot}</b></div>}
+      <div className="time"><small>{TEXT.columns.kills} {me?.kills ?? 0}</small><b>{waiting ? TEXT.trio.warmup : clock(left)}</b></div>
     </header>
   )
 }

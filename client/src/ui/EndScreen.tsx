@@ -8,6 +8,7 @@ import './results.css'
 const delta = (value: number) => (value > 0 ? '+' : '') + value
 
 export function EndScreen({ game }: { game: Game }) {
+  const trio = useGame(s => s.room.startsWith('trio-'))
   const results = useGame(s => s.results)
   const records = useGame(s => s.records)
   const me = useGame(s => s.me)
@@ -24,7 +25,7 @@ export function EndScreen({ game }: { game: Game }) {
   if (!first || ready || locked) return (
     <section className="duel-screen" data-testid="ready">
       <div className="duel-box">
-        <strong>{TEXT.free}</strong>
+        <strong>{trio ? TEXT.trio.title : TEXT.free}</strong>
         <h2>{TEXT.next(left)}</h2>
         {locked ? <kbd>{TEXT.unlock}</kbd> : <div className="duel-actions">
           {first && <button onClick={() => setReady(false)}>{TEXT.standings}</button>}
@@ -37,7 +38,7 @@ export function EndScreen({ game }: { game: Game }) {
     <section className="after" data-testid="end">
       <div className="scoreboard">
         <div className="round-summary">
-          <div className="kicker"><i className="bars" />{TEXT.results}</div>
+          <div className="kicker"><i className="bars" />{trio ? TEXT.trio.title : TEXT.results}</div>
           <h2>{first.id === me ? TEXT.youWin : TEXT.winner(first.name)}</h2>
           {mine && <div className="totals">
             <div><small>{TEXT.rank}</small><b>#{rank + 1}</b></div>

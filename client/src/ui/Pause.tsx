@@ -8,16 +8,18 @@ import { TEXT } from './text.ts'
 
 export function Pause({ game, onResume }: { game: Game; onResume?: () => void }) {
   const duel = useGame(s => s.duel)
+  const guests = useGame(s => s.room.startsWith('trio-') ? s.players.length : 0)
+  const waiting = guests > 0 && guests < 3
   const resume = onResume ?? (() => game.resume())
   return (
     <section className="pause" onClick={(e) => { if (e.target === e.currentTarget) resume() }}>
       <div className="console">
-        <div className="kicker"><i className="bars" />{duel ? TEXT.duel.title : TEXT.free}</div>
+        <div className="kicker"><i className="bars" />{duel ? TEXT.duel.title : guests ? TEXT.trio.title : TEXT.free}</div>
         <h2>{TEXT.matchMenu}</h2>
-        <small>{TEXT.live}</small>
+        <small>{waiting ? TEXT.trio.wait + ' · ' + TEXT.trio.count(guests) : TEXT.live}</small>
         <Settings game={game} />
         {!onResume && <Keys />}
-        {duel ? <p>{TEXT.duel.exit}</p> : <Wallet game={game} />}
+        {duel ? <p>{TEXT.duel.exit}</p> : !guests && <Wallet game={game} />}
         <div className="menu-actions">
           <button onClick={() => game.leave()}>{TEXT.leave}</button>
           <button className="primary" data-testid="resume" onClick={resume}>{TEXT.resume}</button>

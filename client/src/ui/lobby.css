@@ -17,6 +17,7 @@
   padding-inline: max(var(--l), var(--gutter)) max(var(--r), var(--gutter));
   background: linear-gradient(115deg, #1b2833db, #0b1118cc 35%, #101a23c4);
 }
+#ui .public-lobby { margin-left: auto; padding-inline: 12px; border: 1px solid var(--line); text-decoration: none; }
 .mast { border-bottom: 1px solid var(--line); padding-block: max(16px, var(--t)) 16px; }
 .wordmark {
   display: flex; align-items: center; gap: .22em; font-size: clamp(30px, 3.1vw, 56px);

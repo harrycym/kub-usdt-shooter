@@ -6,7 +6,7 @@ import { useGame } from '../game/store.ts'
 import { useWallet } from '../wallet/index.tsx'
 import { DuelResult, Waiting } from './Duel.tsx'
 import { EndScreen } from './EndScreen.tsx'
-import { Lobby, savedPilot, type Pilot } from './Lobby.tsx'
+import { Lobby, savedPilot, trioInvite, type Pilot } from './Lobby.tsx'
 import { Hud } from './Hud.tsx'
 import { Pause } from './Pause.tsx'
 import { TouchControls } from './TouchControls.tsx'
@@ -32,7 +32,7 @@ export function App({ game }: { game: Game | null }) {
   const [duelMode, setDuelMode] = useState(false)
   const { skins, address } = useWallet()
   const [pilot, setPilot] = useState(savedPilot)
-  const skin = skins.includes(pilot.skin) ? pilot.skin : 0
+  const skin = !trioInvite && skins.includes(pilot.skin) ? pilot.skin : 0
   const entered = useGame(s => s.players.find(p => p.id === s.me)?.address)
   useEffect(() => {
     if (game && !duel && entered && entered.toLowerCase() === address?.toLowerCase()) game.setProfile({ skin })
