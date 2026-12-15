@@ -1,8 +1,9 @@
 import { useLayoutEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
+import type { WeaponId } from '@killpot/shared'
 import { TEXT } from '../ui/text.ts'
 import { useMode } from './modes.ts'
-import { useGame } from './store.ts'
+import { setState, useGame } from './store.ts'
 import './modes.css'
 
 const options = [
@@ -71,18 +72,46 @@ export function ModePicker() {
   </div>
 }
 
-/** The lobby mounts its mode column again after a match or a visit to the market. */
+function WeaponPicker() {
+  const selected = useGame(s => s.weapon)
+  const availability = useGame(s => s.lancer)
+  const busy = useGame(s => s.status === 'connecting' || s.status === 'lost')
+  const choose = (weapon: WeaponId) => {
+    setState({ weapon })
+    localStorage.setItem('killpot.weapon', weapon)
+  }
+  return <div className="weapon-picker" role="group" aria-label="Weapon">
+    <div className="kicker">Weapon<span>{availability === 'missing' ? 'Lancer unavailable' : availability === 'loading' ? 'Loading Lancer' : 'Same stats'}</span></div>
+    {([['gun', 'Arc'], ['rifle_c', 'Lancer']] as const).map(([id, name]) =>
+      <button key={id} data-testid={'weapon-' + id} aria-pressed={selected === id}
+        title={id === 'gun' ? 'Arc supports skins' : 'Lancer uses its own finish. Same stats as Arc.'}
+        disabled={busy || (id === 'rifle_c' && availability !== 'ready')}
+        onClick={() => choose(id)}>
+        <i aria-hidden="true" />{name}
+      </button>)}
+  </div>
+}
+
+/** The lobby mounts its columns again after a match or a visit to the market. */
 export function LobbyModes() {
   const playing = useGame(s => s.status === 'playing' || !!s.duel)
   const [column, setColumn] = useState<Element | null>(null)
+  const [loadout, setLoadout] = useState<Element | null>(null)
   useLayoutEffect(() => {
     if (playing) return
     const root = document.querySelector('#ui')!
-    const find = () => setColumn(root.querySelector('.lobby .modes'))
+    const find = () => {
+      setColumn(root.querySelector('.lobby .modes'))
+      setLoadout(root.querySelector('.lobby .loadout'))
+    }
     find()
     const changes = new MutationObserver(find)
     changes.observe(root, { childList: true, subtree: true })
     return () => changes.disconnect()
   }, [playing])
-  return !playing && column && createPortal(<ModePicker />, column)
+  if (playing) return null
+  return <>
+    {column && createPortal(<ModePicker />, column)}
+    {loadout && createPortal(<WeaponPicker />, loadout)}
+  </>
 }

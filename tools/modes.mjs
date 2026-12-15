@@ -22,7 +22,7 @@ const leave = async p => {
   await ready(p)
 }
 
-async function guest(href, name, touch = false) {
+async function guest(href, name, touch = false, delayModel) {
   const { defaultBrowserType: _, ...phone } = devices['iPhone 14 landscape']
   const p = await browser.newPage(touch ? { ...phone, viewport: { width: 844, height: 390 } } : { viewport: { width: 1280, height: 720 } })
   const url = new URL(href)
@@ -40,6 +40,10 @@ async function guest(href, name, touch = false) {
   await p.addInitScript(() => Object.defineProperty(navigator, 'clipboard', {
     value: { writeText: async value => { window.copiedInvite = value } },
   }))
+  if (delayModel) await p.route('**/higgsfield/weapons/rifle_c.glb', async route => {
+    await delayModel
+    await route.continue()
+  })
   await p.goto(url.href)
   await ready(p)
   await p.getByTestId('mode-trio').waitFor({ timeout: 5000 })
@@ -56,6 +60,13 @@ try {
   if (shots) await host.waitForFunction(() => document.querySelectorAll('.portraits img').length === 5)
   await host.getByTestId('robot').click()
   await shot(host, 'arena')
+  assert.equal(await host.getByTestId('weapon-gun').getAttribute('aria-pressed'), 'true')
+  await host.getByTestId('weapon-rifle_c').click()
+  await host.getByTestId('market').click()
+  await host.getByTestId('skin-1').click()
+  await host.getByTestId('back').click()
+  assert.equal(await host.getByTestId('weapon-rifle_c').getAttribute('aria-pressed'), 'true')
+  await shot(host, 'lancer')
   await host.getByTestId('mode-trio').click()
   const firstRoom = new URL(host.url()).searchParams.get('room')
   await host.getByTestId('new-trio').click()
@@ -78,7 +89,9 @@ try {
   assert.equal(await host.getByTestId('name').inputValue(), 'Amber')
   assert.equal(await host.getByTestId('robot').getAttribute('aria-pressed'), 'true')
   const phone = await guest(link, 'Birch', true)
-  const third = await guest(link, 'Cedar')
+  await phone.getByTestId('weapon-rifle_c').tap()
+  const download = Promise.withResolvers()
+  const third = await guest(link, 'Cedar', false, download.promise)
   assert.equal(connections.length, 0, 'selecting or copying occupied a seat')
   await shot(phone, 'invite-phone')
   const pages = [host, phone, third]
@@ -94,7 +107,19 @@ try {
     assert.equal(s.people, 3)
     assert(!s.duel && !s.ticket)
     assert(await p.evaluate(() => window.killpot.getState().players.some(g => g.name === 'Amber' && g.character === 'robot')))
+    const models = await p.evaluate(() => window.killpot.getState().players.map(g => [g.name, g.weapon, g.skin]))
+    assert.deepEqual(models, [['Amber', 'rifle_c', 0], ['Birch', 'rifle_c', 0], ['Cedar', 'gun', 0]])
   }
+  await phone.waitForFunction(() => window.killpot.game.camera.getObjectByName('LancerView')?.visible)
+  // A late download replaces the fallback on an existing, animated remote avatar.
+  await third.waitForFunction(() => [...window.killpot.game.remotes.all.values()].some(r =>
+    r.avatar?.model === 'robot' && r.avatar.root.getObjectByName('gun')))
+  const before = await third.evaluateHandle(() => [...window.killpot.game.remotes.all.values()].find(r => r.info.name === 'Amber').avatar)
+  download.resolve()
+  await third.waitForFunction(() => [...window.killpot.game.remotes.all.values()].some(r => r.avatar?.root.getObjectByName('rifle_c')))
+  assert(await third.evaluate(avatar => [...window.killpot.game.remotes.all.values()].some(r =>
+    r.avatar === avatar && avatar.root.getObjectByName('rifle_c')), before))
+  await before.dispose()
   await shot(phone, 'playing-phone')
   // Leaving mouse capture opens the match menu without leaving the trio.
   await host.evaluate(() => document.exitPointerLock())
@@ -109,6 +134,7 @@ try {
   await host.keyboard.press('Tab')
   assert(await host.evaluate(() => !!document.activeElement?.closest('.pause')), 'Tab did not focus the menu')
   await Promise.all(pages.map(leave))
+  await phone.getByTestId('weapon-gun').tap()
   await phone.getByTestId('mode-arena').tap()
   assert.equal(new URL(phone.url()).searchParams.has('room'), false)
   await phone.getByTestId('start').tap()
@@ -116,6 +142,7 @@ try {
   const arena = await state(phone)
   assert.match(arena.room, /^room-\d+$/)
   assert.equal(arena.seats, 8)
+  assert(await phone.evaluate(() => !window.killpot.game.camera.getObjectByName('LancerView')?.visible))
   await leave(phone)
   await host.getByTestId('mode-duel').click()
   await host.getByTestId('start').click()
@@ -124,8 +151,19 @@ try {
   assert.match(duel.room, /^duel-\d+$/)
   assert(duel.duel && !duel.ticket && duel.seats <= 2)
   await leave(host)
+  await host.reload()
+  await ready(host)
+  await host.waitForFunction(() => window.killpot.getState().lancer === 'ready')
+  assert.equal(await host.getByTestId('weapon-rifle_c').getAttribute('aria-pressed'), 'true')
+  await host.route('**/higgsfield/weapons/rifle_c.glb', route => route.abort())
+  await host.reload()
+  await ready(host)
+  await host.waitForFunction(() => window.killpot.getState().lancer === 'missing')
+  assert(await host.getByTestId('weapon-rifle_c').isDisabled())
+  assert.equal(await host.getByTestId('weapon-gun').getAttribute('aria-pressed'), 'true')
+  await shot(host, 'unavailable')
   assert.deepEqual(errors, [])
-  console.log('PASS lobby selection, clean invitation, three guests, match menu, touch arena and simulated duel')
+  console.log('PASS independent weapons and skins, lobby selection, clean invitation, three guests, match menu, touch arena and simulated duel')
 } finally {
   await browser.close()
 }

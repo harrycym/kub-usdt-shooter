@@ -1,11 +1,12 @@
 // The match as this player lives it: it joins the keys, the socket, the prediction, the others and the look.
 import { MathUtils, Matrix4, Quaternion, Vector3, type PerspectiveCamera, type Scene, type WebGLRenderer } from 'three'
 import {
-  FLAG, GUN, MATCH, NET, PLAYER, SKINS, TICK_RATE, direction, profileFor, raycast,
+  FLAG, GUN, MATCH, NET, PLAYER, TICK_RATE, direction, profileFor, raycast,
   type CharacterId, type Hex, type PlayerInfo, type RoomEvent, type RoomMessage, type StepResult,
 } from '@killpot/shared'
 import type { Look, Quality } from '../look/index.ts'
 import { Avatar, loadModels } from './avatars.ts'
+import { Equipment } from './equipment.ts'
 import { Input } from './input.ts'
 import { Net } from './net.ts'
 import { Predictor } from './predict.ts'
@@ -35,6 +36,7 @@ export class Game {
   private readonly look: Look
 
   private me: PlayerInfo | null = null
+  private readonly equipment: Equipment
   private alive = false
   private health: number = PLAYER.health
   private tick = 0
@@ -68,6 +70,7 @@ export class Game {
     this.look = look
     this.quality = quality
     this.input = new Input(renderer.domElement)
+    this.equipment = new Equipment(camera, look)
     this.remotes = new Remotes(scene, look)
     camera.rotation.order = 'YXZ'
     look.weapon.setVisible(false)
@@ -75,7 +78,11 @@ export class Game {
     look.audio.setMuted(getState().muted)
     addEventListener('resize', () => this.resize())
     this.resize()
-    void loadModels(() => this.remotes.refresh())
+    void loadModels(() => this.remotes.refresh(), available => {
+      if (!available) return setState({ lancer: 'missing', weapon: 'gun' })
+      setState({ lancer: 'ready' })
+      if (this.me?.weapon === 'rifle_c') this.equipment.show(this.me)
+    })
   }
 
   // ---- What the screens can ask for ----
@@ -141,7 +148,7 @@ export class Game {
     const room = new URLSearchParams(location.search).get('room') ?? ''
     this.net.open(
       room,
-      { t: 'hello', name, character, session: duel || /^trio-/i.test(room) ? undefined : this.session ?? undefined },
+      { t: 'hello', name, character, weapon: getState().weapon, session: duel || /^trio-/i.test(room) ? undefined : this.session ?? undefined },
       (m) => this.receive(m),
       (byRoom) => this.dropped(byRoom || duel),
       duel,
@@ -186,12 +193,13 @@ export class Game {
       this.offered = guestOnly ? null : m.session
       for (const p of m.players) if (p.id !== m.id) this.remotes.add(p)
       this.me = m.players.find((p) => p.id === m.id)!
+      this.equipment.show(this.me)
       this.look.setPot(m.pot)
       setState({
         status: 'playing', me: m.id, room: m.room, players: m.players, pot: m.pot, phase: m.phase, left: Math.ceil(m.left),
         ticket: guestOnly ? null : m.ticket, duel: m.duel ?? null, feed: [], records: [], killedBy: null, results: null, alive: false,
       })
-      if (this.profile.skin && !guestOnly) this.net.send({ t: 'profile', skin: this.profile.skin })
+      if (this.me.weapon !== 'rifle_c' && this.profile.skin && !guestOnly) this.net.send({ t: 'profile', skin: this.profile.skin })
     } else if (m.t === 's' && this.me) {
       const off = m.k - this.tick
       this.tick = Math.abs(off) > 10 ? m.k : this.tick + off * 0.06
@@ -243,7 +251,7 @@ export class Game {
     } else if (e.e === 'player') {
       if (e.player.id === me.id) {
         this.me = e.player
-        look.weapon.setSkin(SKINS.find((k) => k.id === e.player.skin)?.weapon ?? 'default')
+        this.equipment.show(e.player)
       } else this.remotes.add(e.player)
       setState({ players: s.players.map((p) => (p.id === e.player.id ? e.player : p)) })
     } else if (e.e === 'tx') {

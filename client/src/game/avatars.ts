@@ -6,7 +6,8 @@ import {
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
-import { COLORS, PLAYER, SKINS, type PlayerInfo } from '@killpot/shared'
+import { COLORS, PLAYER, SKINS, type PlayerInfo, type WeaponId } from '@killpot/shared'
+import { getState } from './store.ts'
 
 const BASE = '/models/'
 /** The `run` clip is made for this speed. */
@@ -23,17 +24,31 @@ let manifest: Manifest = {}
 const characters = new Map<string, Model>()
 const weapons = new Map<string, Object3D>()
 
-/** Loads what exists, one at a time and after the game is already running. A broken file never stops anything. */
-export async function loadModels(onReady: () => void): Promise<void> {
+export const weaponModel = (id: WeaponId) => weapons.get(id)
+function equipped(weapon: WeaponId | undefined, skin: number) {
+  if (weapon === 'rifle_c') return 'rifle_c'
+  return SKINS.find(k => k.id === skin)?.weapon ?? 'gun'
+}
+
+/** A broken optional model must never block the lobby or other downloads. */
+export async function loadModels(onReady: () => void, onLancer: (available: boolean) => void): Promise<void> {
   try {
     manifest = await (await fetch(`${BASE}manifest.json`, { cache: 'no-cache' })).json()
-  } catch { return }
+  } catch { onLancer(false); return }
+  const lancer = manifest.weapons?.rifle_c
+  // The picker can resolve before all five characters have finished loading.
+  if (!lancer) onLancer(false)
+  else void loader.loadAsync(BASE + lancer.file).then(gltf => {
+    weapons.set('rifle_c', gltf.scene)
+    onLancer(true)
+    onReady()
+  }, () => onLancer(false))
   const jobs = [
     ...Object.entries(manifest.characters ?? {}).map(([id, m]) => async () => {
       const gltf = await loader.loadAsync(BASE + m.file)
       characters.set(id, { scene: fit(gltf.scene), clips: gltf.animations, handBone: m.handBone })
     }),
-    ...Object.entries(manifest.weapons ?? {}).map(([id, m]) => async () => {
+    ...Object.entries(manifest.weapons ?? {}).filter(([id]) => id !== 'rifle_c').map(([id, m]) => async () => {
       weapons.set(id, (await loader.loadAsync(BASE + m.file)).scene)
     }),
   ]
@@ -77,17 +92,19 @@ function dummy(color: number): Group {
 
 const hand = new Vector3()
 
-export const gunsReady = (): boolean => weapons.size > 0
+export const gunsReady = (): boolean => weapons.has('gun')
 
 export class Avatar {
   /** Faces +Z, like the models. */
   readonly root = new Group()
   /** Name of the model it was made with. */
   readonly model: string
-  readonly gunReady: boolean
   readonly color: number
   private readonly body: Object3D
-  private readonly gun: Object3D
+  private readonly gun = new Group()
+  private readonly previewSkin?: number
+  private readonly selection: string
+  private source?: Object3D
   private readonly bone: Object3D | undefined
   private readonly mixer: AnimationMixer | null = null
   private readonly clips = new Map<string, AnimationAction>()
@@ -102,9 +119,10 @@ export class Avatar {
     this.body = source ? clone(source.scene) : dummy(this.color)
     // Moving skeletons leave their original box, and Three would hide them by mistake.
     this.body.traverse((o) => { if ((o as Mesh).isMesh) o.frustumCulled = !source })
-    const gun = weapons.get(SKINS.find((k) => k.id === info.skin)?.weapon ?? 'gun') ?? weapons.get('gun')
-    this.gunReady = gun !== undefined
-    this.gun = gun ? gun.clone() : new Mesh(gunShape, dark)
+    // The turntable uses player zero. Live players always use their own server selection.
+    if (info.id === 0) this.previewSkin = info.skin
+    this.selection = equipped(info.weapon, info.skin)
+    this.refreshWeapon()
     this.bone = source?.handBone ? this.body.getObjectByName(source.handBone) : undefined
     this.root.add(this.body, this.gun)
     if (source?.clips.length) {
@@ -112,6 +130,16 @@ export class Avatar {
       for (const clip of source.clips) this.clips.set(clip.name, this.mixer.clipAction(clip))
       for (const [name, a] of this.clips) if (name === 'idle' || name === 'run') a.play().setEffectiveWeight(name === 'idle' ? 1 : 0)
     }
+  }
+
+  /** Replace just the accessory when its file arrives, preserving the current animation. */
+  refreshWeapon(): void {
+    const id = this.previewSkin === undefined ? this.selection : equipped(getState().weapon, this.previewSkin)
+    const source = weapons.get(id) ?? weapons.get('gun')
+    if (source === this.source && this.gun.children.length) return
+    this.source = source
+    this.gun.clear().add(source?.clone() ?? new Mesh(gunShape, dark))
+    this.gun.name = weapons.has(id) ? id : source ? 'gun' : 'placeholder'
   }
 
   fire(): void {
@@ -124,6 +152,7 @@ export class Avatar {
   }
 
   update(dt: number, x: number, y: number, z: number, yaw: number, pitch: number, speed: number): void {
+    if (this.previewSkin !== undefined) this.refreshWeapon()
     this.root.position.set(x, y, z)
     this.root.rotation.y = yaw + Math.PI
     const target = Math.min(1, speed / 2.5)

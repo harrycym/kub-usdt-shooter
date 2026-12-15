@@ -154,7 +154,7 @@ export class Room {
     else if (m.t === 'profile') {
       p.name = cleanName(m.name) || p.name
       // Character stats are fixed when the player joins. Only cosmetics and name can change here.
-      if (!this.guestOnly && isNumber(m.skin)) this.wear(p, m.skin)
+      if (!this.guestOnly && p.weapon === 'gun' && isNumber(m.skin)) this.wear(p, m.skin)
       this.shared.push({ e: 'player', player: info(p) })
     }
   }

@@ -2,7 +2,7 @@
 import { Vector3, type Scene } from 'three'
 import { FLAG, TICK_RATE, rayPlayer, type PlayerInfo, type Pose } from '@killpot/shared'
 import type { Look } from '../look/index.ts'
-import { Avatar, gunsReady, modelName } from './avatars.ts'
+import { Avatar, modelName } from './avatars.ts'
 
 const KEEP = 40
 const STEP_METERS = 2.3
@@ -36,7 +36,7 @@ export class Remotes {
   add(info: PlayerInfo): void {
     const r = this.all.get(info.id)
     if (r) {
-      const changed = r.info.character !== info.character || r.info.skin !== info.skin
+      const changed = r.info.character !== info.character || r.info.skin !== info.skin || r.info.weapon !== info.weapon
       r.info = info
       if (changed) this.drop(r)
       return
@@ -57,7 +57,9 @@ export class Remotes {
   /** A model finished loading: whoever was a dummy becomes a character. */
   refresh(): void {
     for (const r of this.all.values()) {
-      if (r.avatar && (r.avatar.model !== modelName(r.info.character) || (gunsReady() && !r.avatar.gunReady))) this.drop(r)
+      if (!r.avatar) continue
+      if (r.avatar.model !== modelName(r.info.character)) this.drop(r)
+      else r.avatar.refreshWeapon()
     }
   }
 

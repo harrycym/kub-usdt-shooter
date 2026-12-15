@@ -1,6 +1,6 @@
 // What the screens can know about the game. The game writes it, React reads it and nothing else is shared.
 import { useSyncExternalStore } from 'react'
-import { GUN, PLAYER, type DuelState, type Hash, type Hex, type PlayerInfo, type Result } from '@killpot/shared'
+import { GUN, PLAYER, weaponId, type DuelState, type Hash, type Hex, type PlayerInfo, type Result, type WeaponId } from '@killpot/shared'
 
 export interface FeedItem {
   /** matchId and index, so it never repeats. */
@@ -20,6 +20,8 @@ export type GameMode = 'arena' | 'duel' | 'trio'
 export interface GameState {
   /** The selection survives a trip to the arena and back to the lobby. */
   mode: GameMode
+  weapon: WeaponId
+  lancer: 'loading' | 'ready' | 'missing'
   trioRoom: string
   /** idle: start screen. lost: the connection dropped and it is coming back. away: the room freed the seat. */
   status: 'loading' | 'idle' | 'connecting' | 'playing' | 'lost' | 'away' | 'error' | 'full'
@@ -64,6 +66,7 @@ const requested = new URLSearchParams(location.search).get('room') ?? ''
 const trioRoom = /^trio-/i.test(requested) ? requested.toLowerCase() : ''
 const initial: GameState = {
   mode: trioRoom ? 'trio' : 'arena', trioRoom,
+  weapon: weaponId(localStorage.getItem('killpot.weapon')), lancer: 'loading',
   status: 'loading', phase: 'play', duel: null, left: 0, room: '', me: -1, players: [], pot: 0,
   health: PLAYER.health, ammo: GUN.magazine, reloading: false, alive: false, respawn: 0,
   feed: [], records: [], killedBy: null, hit: null, plusOne: null, hurt: [], results: null, ticket: null,
