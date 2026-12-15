@@ -55,7 +55,7 @@ Game:
 - [x] Tested rotation, movement, aim, jump, reload, shooting and the auto-fire toggle on an emulated phone.
 - [x] Checked the battle HUD, including health, ammo, crosshair, hit marker, pot, "+1", damage direction and "KILLED BY". The KUB Scan link used a local test hash.
 - [x] Run `node tools/autoplay.mjs https://killpot.inyakimd.workers.dev --players 2 --seconds 200` to check that both clients stay in the same room and agree on the final scores.
-- [x] GAME supports simulated 1v1 rounds with two guests, no bots and no wallet calls. Tests cover first to 3, time, tie, disconnect and timeout. Run `node tools/duel.mjs` against local dev for immediate rematches. SCREENS and CHAIN own the controls and mock balances.
+- [x] Choose **1v1 DUEL · SIMULATED** in two browsers. GAME pairs guests without bots, sends CHAIN's simulated balances to SCREENS and keeps the free arena separate. Tests cover first to 3, time, tie, disconnect and timeout. Run `node tools/duel.mjs` against local dev for immediate rematches.
 
 Chain:
 
