@@ -2,7 +2,7 @@
 import { Vector3, type Scene } from 'three'
 import { FLAG, TICK_RATE, rayPlayer, type PlayerInfo, type Pose } from '@killpot/shared'
 import type { Look } from '../look/index.ts'
-import { Avatar, hasModel } from './avatars.ts'
+import { Avatar, gunsReady, modelName } from './avatars.ts'
 
 const KEEP = 40
 const STEP_METERS = 2.3
@@ -55,7 +55,11 @@ export class Remotes {
   clear(): void { for (const id of [...this.all.keys()]) this.remove(id) }
 
   /** A model finished loading: whoever was a dummy becomes a character. */
-  refresh(): void { for (const r of this.all.values()) if (r.avatar && !r.avatar.model && hasModel(r.info.character)) this.drop(r) }
+  refresh(): void {
+    for (const r of this.all.values()) {
+      if (r.avatar && (r.avatar.model !== modelName(r.info.character) || (gunsReady() && !r.avatar.gunReady))) this.drop(r)
+    }
+  }
 
   /** Forgets where they were, so they do not slide from where they died to where they respawn. */
   spawned(id: number): void {
@@ -77,6 +81,7 @@ export class Remotes {
     const r = this.all.get(id)
     if (!r?.avatar) return
     const { root, color } = r.avatar
+    root.visible = true
     r.avatar = null
     r.alive = false
     r.past = []

@@ -1,0 +1,430 @@
+// The match as this player lives it: it joins the keys, the socket, the prediction, the others and the look.
+import { MathUtils, Matrix4, Quaternion, Vector3, type PerspectiveCamera, type Scene, type WebGLRenderer } from 'three'
+import {
+  FLAG, GUN, MATCH, NET, PLAYER, SKINS, TICK_RATE, direction, raycast,
+  type CharacterId, type Hex, type PlayerInfo, type RoomEvent, type RoomMessage, type StepResult,
+} from '@killpot/shared'
+import type { Look, Quality } from '../look/index.ts'
+import { Avatar, loadModels } from './avatars.ts'
+import { Input } from './input.ts'
+import { Net } from './net.ts'
+import { Predictor } from './predict.ts'
+import { Remotes } from './remotes.ts'
+import { getState, setState, type FeedItem, type GameState } from './store.ts'
+
+const FEED = 5
+const RETRIES = 6
+/** Across, in degrees. A wide screen sees more at the sides, never less above. */
+const SIGHT = 96
+const STEP_METERS = 2.3
+/** Auto-fire and the slower drag only work up to here. */
+const ASSIST_METERS = 35
+const SLOW_DRAG = 0.6
+
+export interface Profile { name?: string; character?: CharacterId; skin?: number }
+type Setting = 'autoFire' | 'muted' | 'sensitivity'
+
+export class Game {
+  readonly input: Input
+  readonly remotes: Remotes
+  readonly self = new Predictor()
+  private readonly net = new Net()
+  private readonly renderer: WebGLRenderer
+  private readonly scene: Scene
+  private readonly camera: PerspectiveCamera
+  private readonly look: Look
+
+  private me: PlayerInfo | null = null
+  private alive = false
+  private health: number = PLAYER.health
+  private tick = 0
+  private profile: Profile = {}
+  /** Only kept once a wallet has entered with it. */
+  private session: Hex | null = sessionStorage.getItem('killpot.session') as Hex | null
+  private offered: Hex | null = null
+  private tries = 0
+  private retry = 0
+  private effects = 0
+  private walked = 0
+  private jolt = 0
+  private diedAt = 0
+  private killer = -1
+  private readonly eye = new Vector3()
+  private readonly a = new Vector3()
+  private readonly b = new Vector3()
+  private readonly face = new Quaternion()
+  private readonly turned = new Matrix4()
+
+  private quality: Quality
+  private scale = 1
+  private frames = 0
+  private frameTime = 0
+  private slow = 0
+
+  constructor(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, look: Look, quality: Quality) {
+    this.renderer = renderer
+    this.scene = scene
+    this.camera = camera
+    this.look = look
+    this.quality = quality
+    this.input = new Input(renderer.domElement)
+    this.remotes = new Remotes(scene, look)
+    camera.rotation.order = 'YXZ'
+    look.weapon.setVisible(false)
+    look.setPot(0)
+    look.audio.setMuted(getState().muted)
+    addEventListener('resize', () => this.resize())
+    this.resize()
+    void loadModels(() => this.remotes.refresh())
+  }
+
+  // ---- What the screens can ask for ----
+
+  /** Call it from a click: that is when the browser gives the mouse and the sound. */
+  start(profile: Profile = {}): void {
+    this.profile = { ...this.profile, ...profile }
+    this.look.audio.unlock()
+    this.input.lock()
+    this.tries = 0
+    this.connect('connecting')
+  }
+
+  leave(): void {
+    clearTimeout(this.retry)
+    this.net.close()
+    this.input.unlock()
+    this.empty()
+    setState({ status: 'idle' })
+  }
+
+  /** Back to the game after a pause. Also from a click. */
+  resume(): void {
+    this.look.audio.unlock()
+    this.input.lock()
+  }
+
+  setProfile(profile: Profile): void {
+    this.profile = { ...this.profile, ...profile }
+    this.net.send({ t: 'profile', ...profile })
+  }
+
+  /** The player signed `enter` with their wallet. */
+  entered(): void {
+    if (this.offered) {
+      this.session = this.offered
+      sessionStorage.setItem('killpot.session', this.offered)
+    }
+    this.net.send({ t: 'entered' })
+  }
+
+  set<K extends Setting>(key: K, value: GameState[K]): void {
+    localStorage.setItem(`killpot.${key}`, typeof value === 'boolean' ? (value ? 'on' : 'off') : String(value))
+    setState({ [key]: value })
+    if (key === 'muted') this.look.audio.setMuted(value as boolean)
+  }
+
+  // ---- The connection ----
+
+  private connect(status: 'connecting' | 'lost'): void {
+    setState({ status })
+    const { name, character } = this.profile
+    this.net.open(
+      new URLSearchParams(location.search).get('room') ?? '',
+      { t: 'hello', name, character, session: this.session ?? undefined },
+      (m) => this.receive(m),
+      (byRoom) => this.dropped(byRoom),
+    )
+  }
+
+  private dropped(byRoom: boolean): void {
+    this.empty()
+    this.input.release()
+    if (byRoom) {
+      this.input.unlock()
+      setState({ status: 'away' })
+    } else if (++this.tries > RETRIES) {
+      this.input.unlock()
+      setState({ status: 'error' })
+    } else {
+      setState({ status: 'lost' })
+      this.retry = window.setTimeout(() => this.connect('lost'), Math.min(4000, 250 * 2 ** this.tries))
+    }
+  }
+
+  private empty(): void {
+    this.remotes.clear()
+    this.me = null
+    this.alive = false
+    this.look.weapon.setVisible(false)
+    setState({ alive: false, players: [], me: -1, onTarget: false, killedBy: null, results: null, ticket: null })
+  }
+
+  private receive(m: RoomMessage): void {
+    if (m.t === 'welcome') {
+      this.tries = 0
+      this.remotes.clear()
+      this.self.restart()
+      this.tick = m.tick
+      this.offered = m.session
+      for (const p of m.players) if (p.id !== m.id) this.remotes.add(p)
+      this.me = m.players.find((p) => p.id === m.id)!
+      this.look.setPot(m.pot)
+      setState({
+        status: 'playing', me: m.id, room: m.room, players: m.players, pot: m.pot, phase: m.phase, left: Math.ceil(m.left),
+        ticket: m.ticket, feed: [], records: [], killedBy: null, results: null, alive: false,
+      })
+      if (this.profile.skin) this.net.send({ t: 'profile', skin: this.profile.skin })
+    } else if (m.t === 's' && this.me) {
+      const off = m.k - this.tick
+      this.tick = Math.abs(off) > 10 ? m.k : this.tick + off * 0.06
+      for (const e of m.ev ?? []) this.happened(e)
+      this.remotes.push(m.k, m.p)
+      const mine = m.p.find((p) => p[0] === this.me?.id)
+      if (this.alive && mine && mine[6] & FLAG.alive) {
+        this.self.correct(m.a, m.y, this.frozen)
+        this.health = m.y[10]
+      }
+      setState({ left: Math.ceil(m.l), health: this.alive ? this.health : 0 })
+    }
+  }
+
+  private get frozen(): boolean { return !this.alive || getState().phase === 'break' }
+
+  private happened(e: RoomEvent): void {
+    const { look } = this
+    const s = getState()
+    const me = this.me!
+    if (e.e === 'shot') {
+      if (e.by === me.id) return
+      const r = this.remotes.all.get(e.by)
+      const from = r?.avatar ? r.avatar.muzzle(this.a) : this.a.set(...e.from)
+      r?.avatar?.fire()
+      look.fx.shot(from, this.b.set(...e.to), false)
+      look.audio.play('shot', from)
+      if (e.n) this.impact(this.b, e.n)
+    } else if (e.e === 'hit') {
+      if (!e.killed) look.audio.play('hit')
+      setState({ hit: { id: ++this.effects, head: e.head, killed: e.killed } })
+    } else if (e.e === 'hurt') {
+      const from = Math.atan2(this.self.state.x - e.from[0], this.self.state.z - e.from[2])
+      this.health = e.health
+      this.jolt = Math.min(1, this.jolt + e.damage / 40)
+      setState({ health: e.health, hurt: [...s.hurt.slice(-3), { id: ++this.effects, angle: this.input.yaw - from }] })
+    } else if (e.e === 'kill') this.killed(e)
+    else if (e.e === 'spawn') {
+      if (e.id === me.id) this.spawned(e)
+      else this.remotes.spawned(e.id)
+    } else if (e.e === 'join') {
+      if (e.player.id !== me.id) this.remotes.add(e.player)
+      look.setPot(e.pot)
+      setState({ pot: e.pot, players: [...s.players.filter((p) => p.id !== e.player.id), e.player] })
+    } else if (e.e === 'leave') {
+      this.remotes.remove(e.id)
+      look.setPot(e.pot)
+      setState({ pot: e.pot, players: s.players.filter((p) => p.id !== e.id) })
+    } else if (e.e === 'player') {
+      if (e.player.id === me.id) {
+        this.me = e.player
+        look.weapon.setSkin(SKINS.find((k) => k.id === e.player.skin)?.weapon ?? 'default')
+      } else this.remotes.add(e.player)
+      setState({ players: s.players.map((p) => (p.id === e.player.id ? e.player : p)) })
+    } else if (e.e === 'tx') {
+      const key = `${e.matchId}/${e.index}`
+      const write = (f: FeedItem) => (f.key === key ? { ...f, hash: e.hash } : f)
+      setState({ feed: s.feed.map(write), records: s.records.map(write), killedBy: s.killedBy && write(s.killedBy) })
+    } else if (e.e === 'start') {
+      setState({ phase: 'play', results: null, records: [], feed: [], killedBy: null })
+      this.input.lock()
+    } else if (e.e === 'end') {
+      this.input.unlock()
+      setState({ phase: 'break', results: e.results, killedBy: null, onTarget: false })
+    }
+  }
+
+  private killed(e: Extract<RoomEvent, { e: 'kill' }>): void {
+    const s = getState()
+    const { look } = this
+    const players = s.players.map((p) => {
+      if (p.id === e.killer) return { ...p, kills: p.kills + 1, chips: p.chips + e.moved }
+      if (p.id === e.victim) return { ...p, deaths: p.deaths + 1, chips: p.chips - e.moved }
+      return p
+    })
+    const killer = players.find((p) => p.id === e.killer)
+    const victim = players.find((p) => p.id === e.victim)
+    look.setPot(e.pot)
+    setState({ players, pot: e.pot })
+    if (killer && victim) {
+      const mine = e.killer === s.me || e.victim === s.me
+      const item: FeedItem = { key: `${e.matchId}/${e.index}`, killer, victim, head: e.head, mine, onChain: e.onChain, hash: null }
+      setState({ feed: [item, ...s.feed].slice(0, FEED), records: mine && e.onChain ? [item, ...s.records] : s.records })
+      if (e.victim === s.me) setState({ killedBy: item })
+      if (e.killer === s.me) setState({ plusOne: { id: ++this.effects, name: victim.name } })
+    }
+    if (e.killer === s.me) look.audio.play('kill')
+    if (e.victim === s.me) this.died(e.killer)
+    else this.remotes.die(e.victim)
+  }
+
+  private spawned(e: Extract<RoomEvent, { e: 'spawn' }>): void {
+    this.alive = true
+    this.health = PLAYER.health
+    this.self.place(e.x, e.y, e.z)
+    this.input.yaw = e.yaw
+    this.input.pitch = 0
+    this.jolt = 0
+    this.look.weapon.setVisible(true)
+    this.look.weapon.setAmmo(GUN.magazine)
+    setState({ alive: true, health: PLAYER.health, ammo: GUN.magazine, reloading: false, killedBy: null, hurt: [], respawn: 0 })
+  }
+
+  /** My own body, which I never see, turns into particles in front of the camera. */
+  private died(killer: number): void {
+    this.alive = false
+    this.killer = killer
+    this.diedAt = performance.now()
+    const body = new Avatar(this.me!)
+    const { x, y, z } = this.self.at
+    this.scene.add(body.root)
+    body.update(0, x, y, z, this.input.yaw, 0, 0)
+    this.look.weapon.setVisible(false)
+    this.look.audio.play('death')
+    void this.look.fx.dissolve(body.root, body.color).catch(() => {}).finally(() => body.root.removeFromParent())
+    setState({ alive: false, health: 0, respawn: MATCH.respawn, onTarget: false })
+  }
+
+  // ---- Every frame ----
+
+  frame(dt: number): void {
+    const s = getState()
+    if (this.me) {
+      this.tick += dt * TICK_RATE
+      const view = this.tick - NET.blendSeconds * TICK_RATE
+      this.self.advance(dt, () => this.input.command(), this.frozen, (r) => this.stepped(r))
+      const out = this.self.take()
+      if (out) this.net.send({ t: 'i', v: Math.round(view * 100) / 100, ...out })
+      this.remotes.update(dt, view, this.camera.position)
+      if (this.alive) this.walk(dt)
+      else if (this.diedAt) this.lie(dt)
+      this.assist(s)
+      const p = this.self.state
+      if (this.alive) {
+        if (p.ammo !== s.ammo) this.look.weapon.setAmmo(p.ammo)
+        setState({ ammo: p.ammo, reloading: p.reload > 0 })
+      } else if (s.phase === 'play') {
+        setState({ respawn: Math.max(0, Math.ceil(MATCH.respawn - (performance.now() - this.diedAt) / 1000)) })
+      }
+    } else this.tour(dt)
+    this.look.update(dt)
+    this.look.render()
+    this.measure(dt)
+  }
+
+  private stepped(r: StepResult): void {
+    if (r.reloadStarted) {
+      this.look.weapon.reload(GUN.reload)
+      this.look.audio.play('reload')
+    }
+    if (!r.fired) return
+    // Only what is seen and heard. The room decides who was hit.
+    const { x, y, z, yaw, pitch } = this.self.state
+    const [dx, dy, dz] = direction(yaw, pitch)
+    const top = y + PLAYER.eyes
+    const wall = raycast(x, top, z, dx, dy, dz, GUN.range)
+    const reach = wall?.distance ?? GUN.range
+    const rival = this.remotes.hit(x, top, z, dx, dy, dz, reach)
+    const far = rival?.distance ?? reach
+    this.b.set(x + dx * far, top + dy * far, z + dz * far)
+    this.look.weapon.fire()
+    this.look.fx.shot(this.eye, this.b, true)
+    this.look.audio.play('shot')
+    if (wall && !rival) this.impact(this.b, [wall.nx, wall.ny, wall.nz])
+  }
+
+  private impact(at: Vector3, n: [number, number, number]): void {
+    this.look.fx.impact(at, this.a.set(...n))
+    this.look.audio.play('impact', at)
+  }
+
+  private walk(dt: number): void {
+    const { at, state } = this.self
+    const speed = Math.hypot(state.vx, state.vz)
+    this.jolt *= Math.exp(-dt * 9)
+    this.eye.set(at.x, at.y + PLAYER.eyes, at.z)
+    this.camera.position.copy(this.eye)
+    this.camera.rotation.set(this.input.pitch + this.jolt * 0.02, this.input.yaw, this.jolt * 0.035)
+    this.camera.updateMatrixWorld()
+    this.look.weapon.setMove(state.ground ? speed : 0)
+    if (state.ground) this.walked += speed * dt
+    if (this.walked > STEP_METERS) {
+      this.walked = 0
+      this.look.audio.play('step')
+    }
+  }
+
+  /** Dead: the camera backs off and turns to whoever did it. */
+  private lie(dt: number): void {
+    const [dx, , dz] = direction(this.input.yaw, 0)
+    const wall = raycast(this.eye.x, this.eye.y, this.eye.z, -dx, 0.25, -dz, 2.6)
+    const back = Math.max(0, (wall?.distance ?? 2.6) - 0.3)
+    this.a.set(this.eye.x - dx * back, this.eye.y + 0.25 * back, this.eye.z - dz * back)
+    this.camera.position.lerp(this.a, 1 - Math.exp(-dt * 5))
+    const r = this.remotes.all.get(this.killer)
+    if (r?.alive) {
+      this.turned.lookAt(this.camera.position, this.b.set(r.x, r.y + 1.2, r.z), this.camera.up)
+      this.camera.quaternion.slerp(this.face.setFromRotationMatrix(this.turned), 1 - Math.exp(-dt * 4))
+    }
+  }
+
+  /** On the start screen the camera goes around the pot. */
+  private tour(dt: number): void {
+    this.tick += dt
+    const angle = this.tick * 0.06
+    this.camera.position.set(Math.cos(angle) * 9, 4.6, Math.sin(angle) * 6)
+    this.camera.lookAt(0, 1.8, 0)
+  }
+
+  /** Is there a rival under the crosshair? On a phone it fires by itself and the drag gets slower. */
+  private assist(s: GameState): void {
+    let on = false
+    if (!this.frozen) {
+      const [dx, dy, dz] = direction(this.input.yaw, this.input.pitch)
+      const { x, y, z } = this.eye
+      const rival = this.remotes.hit(x, y, z, dx, dy, dz, ASSIST_METERS)
+      on = rival !== null && !raycast(x, y, z, dx, dy, dz, rival.distance)
+    }
+    this.input.autoFire = on && s.touch && s.autoFire
+    this.input.drag = on ? SLOW_DRAG : 1
+    setState({ onTarget: on })
+  }
+
+  // ---- The screen ----
+
+  private resize(): void {
+    const [w, h] = [innerWidth, innerHeight]
+    const half = Math.tan(MathUtils.degToRad(SIGHT / 2))
+    this.camera.fov = MathUtils.clamp(2 * MathUtils.radToDeg(Math.atan(half / (w / h))), 50, 80)
+    this.look.resize(w, h)
+    if (this.scale < 1) {
+      this.renderer.setPixelRatio(this.renderer.getPixelRatio() * this.scale)
+      this.renderer.setSize(w, h, false)
+    }
+  }
+
+  /** Under 30 frames per second for four seconds, it drops one level. It never goes back up, to not flicker. */
+  private measure(dt: number): void {
+    this.frames++
+    this.frameTime += dt
+    if (this.frameTime < 1) return
+    const fps = this.frames / this.frameTime
+    this.frames = this.frameTime = 0
+    setState({ fps: Math.round(fps), ping: Math.round(this.net.ping) })
+    this.slow = fps < 30 && document.visibilityState === 'visible' ? this.slow + 1 : 0
+    if (this.slow < 4) return
+    this.slow = 0
+    if (this.quality === 'high') {
+      this.quality = 'mobile'
+      this.look.setQuality('mobile')
+    } else if (this.scale > 0.5) this.scale -= 0.2
+    this.resize()
+  }
+}

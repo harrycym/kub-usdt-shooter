@@ -1,36 +1,35 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { PerspectiveCamera, Scene, WebGLRenderer } from 'three'
+import { Game } from './game/game.ts'
+import { getState, setState } from './game/store.ts'
 import { createLook } from './look/index.ts'
+import { App } from './ui/App.tsx'
 import { WalletProvider } from './wallet/index.tsx'
 import './style.css'
 
+const root = createRoot(document.querySelector('#ui')!)
+const show = (game: Game | null) => root.render(<StrictMode><WalletProvider><App game={game} /></WalletProvider></StrictMode>)
+// The button is there at once. It says it is loading until the arena is in.
+show(null)
+
 const canvas = document.querySelector<HTMLCanvasElement>('#game')!
-const renderer = new WebGLRenderer({ canvas, antialias: true })
+const quality = getState().touch || navigator.hardwareConcurrency <= 4 ? 'mobile' : 'high'
+const renderer = new WebGLRenderer({ canvas, antialias: quality === 'high', powerPreference: 'high-performance' })
 const scene = new Scene()
-const camera = new PerspectiveCamera(75, 1, 0.05, 200)
-camera.position.set(-15, 1.6, 0)
-camera.rotation.y = -Math.PI / 2
+const camera = new PerspectiveCamera(65, 1, 0.05, 200)
 scene.add(camera)
 
-const look = await createLook({ renderer, scene, camera, quality: 'high' })
-const resize = () => {
-  camera.aspect = innerWidth / innerHeight
-  camera.updateProjectionMatrix()
-  look.resize(innerWidth, innerHeight)
-}
-addEventListener('resize', resize)
-resize()
+const look = await createLook({ renderer, scene, camera, quality })
+const game = new Game(renderer, scene, camera, look, quality)
+// For the automatic player in tools/autoplay.mjs. It only reads and presses what a person could.
+if (new URLSearchParams(location.search).has('debug')) Object.assign(window, { killpot: { game, getState, look, renderer } })
 
 let last = performance.now()
 renderer.setAnimationLoop((now) => {
-  look.update((now - last) / 1000)
+  const dt = Math.min(0.25, Math.max(0, (now - last) / 1000))
   last = now
-  look.render()
+  game.frame(dt)
 })
-
-createRoot(document.querySelector('#ui')!).render(
-  <StrictMode>
-    <WalletProvider>{null}</WalletProvider>
-  </StrictMode>,
-)
+setState({ status: 'idle' })
+show(game)

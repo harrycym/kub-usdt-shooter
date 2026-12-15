@@ -1,0 +1,107 @@
+// What is on the screen while playing. Nothing that does not help to survive the next two seconds.
+import { NETWORK, txLink } from '@killpot/shared'
+import { useGame, type FeedItem } from '../game/store.ts'
+import { cssColor } from './App.tsx'
+import { TEXT } from './text.ts'
+
+const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+
+export function Hud() {
+  const alive = useGame((s) => s.alive)
+  const phase = useGame((s) => s.phase)
+  return (
+    <div className="hud" data-testid="hud">
+      <Top />
+      <Feed />
+      {alive && phase === 'play' && <><Crosshair /><Body /></>}
+      <Hurt />
+      <PlusOne />
+      <KilledBy />
+    </div>
+  )
+}
+
+function Top() {
+  const pot = useGame((s) => s.pot)
+  const left = useGame((s) => s.left)
+  const me = useGame((s) => s.players.find((p) => p.id === s.me))
+  return (
+    <header className="top">
+      <div className="chips"><small>{TEXT.columns.chips}</small><b data-testid="chips">{me?.chips ?? 0}</b></div>
+      <div className="pot"><small>{TEXT.pot}</small><b data-testid="pot">{pot}</b></div>
+      <div className="time"><small>{TEXT.columns.kills} {me?.kills ?? 0}</small><b>{clock(left)}</b></div>
+    </header>
+  )
+}
+
+function Feed() {
+  const feed = useGame((s) => s.feed)
+  return (
+    <ol className="feed">
+      {feed.map((f) => (
+        <li key={f.key} className={f.mine ? 'mine' : ''}>
+          <span style={{ color: cssColor(f.killer.color) }}>{f.killer.name}</span>
+          <i className={f.head ? 'head' : ''} />
+          <span style={{ color: cssColor(f.victim.color) }}>{f.victim.name}</span>
+        </li>
+      ))}
+    </ol>
+  )
+}
+
+function Crosshair() {
+  const on = useGame((s) => s.onTarget)
+  const hit = useGame((s) => s.hit)
+  return (
+    <div className={`cross${on ? ' on' : ''}`}>
+      <i /><i /><i /><i />
+      {hit && <b key={hit.id} className={hit.killed ? 'killed' : hit.head ? 'head' : ''} />}
+    </div>
+  )
+}
+
+function Body() {
+  const health = useGame((s) => s.health)
+  const ammo = useGame((s) => s.ammo)
+  const reloading = useGame((s) => s.reloading)
+  return (
+    <>
+      <div className={`health${health <= 40 ? ' low' : ''}`} data-testid="health">
+        <b>{health}</b><span><i style={{ width: `${health}%` }} /></span>
+      </div>
+      <div className={`ammo${ammo <= 6 ? ' low' : ''}`} data-testid="ammo">
+        {reloading ? <small>{TEXT.reloading}</small> : <b>{ammo}</b>}
+      </div>
+    </>
+  )
+}
+
+function Hurt() {
+  const hurt = useGame((s) => s.hurt)
+  return <>{hurt.map((h) => <div key={h.id} className="hurt" style={{ rotate: `${h.angle}rad` }} />)}</>
+}
+
+function PlusOne() {
+  const plus = useGame((s) => s.plusOne)
+  return plus && <div key={plus.id} className="plus"><b>{TEXT.plusOne}</b><small>{plus.name}</small></div>
+}
+
+function KilledBy() {
+  const by = useGame((s) => s.killedBy)
+  const respawn = useGame((s) => s.respawn)
+  if (!by) return null
+  return (
+    <section className="killed" data-testid="killed">
+      <small>{TEXT.killedBy}</small>
+      <b style={{ color: cssColor(by.killer.color) }}>{by.killer.name}</b>
+      <ChainLink kill={by} />
+      <small>{TEXT.back(respawn)}</small>
+    </section>
+  )
+}
+
+/** The proof of a kill: the link, or why there is none. */
+export function ChainLink({ kill }: { kill: FeedItem }) {
+  if (kill.hash) return <a href={txLink(NETWORK, kill.hash)} target="_blank" rel="noreferrer">{TEXT.onChain}</a>
+  return <small>{kill.onChain ? TEXT.writing : TEXT.guestKill}</small>
+}

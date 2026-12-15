@@ -1,0 +1,121 @@
+// An automatic player: opens the game like a person, plays a match and says if something is broken.
+// Usage: node tools/autoplay.mjs [url] [--seconds 60] [--phone] [--players 2] [--shots folder] [--show]
+import { mkdirSync } from 'node:fs'
+import { chromium, devices } from 'playwright'
+
+const args = process.argv.slice(2)
+const option = (name, other) => { const i = args.indexOf(`--${name}`); return i < 0 ? other : args[i + 1] }
+const url = new URL(args.find((a) => a.startsWith('http')) ?? `http://localhost:${process.env.PORT || 5173}`)
+const seconds = Number(option('seconds', 60))
+const players = Number(option('players', 1))
+const phone = args.includes('--phone')
+const shots = option('shots', '')
+if (shots) mkdirSync(shots, { recursive: true })
+url.searchParams.set('debug', '')
+
+const browser = await chromium.launch({ headless: !args.includes('--show'), args: ['--use-angle=metal', '--enable-gpu', '--mute-audio', '--autoplay-policy=no-user-gesture-required'] })
+const problems = []
+const reports = []
+
+async function play(n) {
+  const { defaultBrowserType: _, ...iphone } = devices['iPhone 14 landscape']
+  const context = await browser.newContext(phone ? { ...iphone, viewport: { width: 844, height: 390 } } : { viewport: { width: 1280, height: 720 } })
+  const page = await context.newPage()
+  const bad = (text) => problems.push(`player ${n}: ${text}`)
+  page.on('pageerror', (e) => bad(`error: ${e.message}`))
+  page.on('console', (m) => { if (m.type() === 'error') bad(`console: ${m.text()}`) })
+  const picture = (name) => shots && page.screenshot({ path: `${shots}/${n}-${name}.png` })
+
+  await page.goto(url.href)
+  const start = page.getByTestId('start')
+  await page.waitForFunction(() => window.killpot?.getState().status === 'idle', null, { timeout: 60_000 })
+  await picture('start')
+  const clicked = Date.now()
+  await (phone ? start.tap() : start.click())
+  await page.waitForFunction(() => window.killpot.getState().alive, null, { timeout: 15_000 }).catch(() => bad('not in the arena 15 s after START'))
+  const entered = Date.now() - clicked
+  await picture('spawn')
+
+  // Inside the page it presses keys and turns the view: never anything a person could not do.
+  await page.evaluate(() => {
+    const { game, getState } = window.killpot
+    const r = window.report = { frames: 0, fired: 0, meters: 0, kills: 0, deaths: 0, slips: [], silence: 0, hurt: 0, ammo: 30 }
+    let last = performance.now(), from = null, side = 1, turnAt = 0, seen = game.tick, heard = last, stuck = 0
+    const step = (now) => {
+      requestAnimationFrame(step)
+      const s = getState(), { input, self, remotes } = game
+      const dt = (now - last) / 1000
+      last = now
+      r.frames++
+      if (game.tick !== seen) { seen = game.tick; heard = now }
+      r.silence = Math.max(r.silence, now - heard)
+      r.slips.push(Math.hypot(self.slip.x, self.slip.y, self.slip.z))
+      const me = s.players.find((p) => p.id === s.me)
+      if (me && s.phase === 'play') { r.kills = Math.max(r.kills, me.kills); r.deaths = Math.max(r.deaths, me.deaths) }
+      if (s.ammo < r.ammo) r.fired += r.ammo - s.ammo
+      r.ammo = s.ammo
+      const at = self.state
+      if (!s.alive) { from = null; input.touch.fire = false; return }
+      const moved = from ? Math.hypot(at.x - from.x, at.z - from.z) : 0
+      r.meters += moved < 1 ? moved : 0
+      from = { x: at.x, z: at.z }
+      stuck = moved < 0.01 ? stuck + dt : 0
+      let best = null, near = 1e9
+      for (const q of remotes.all.values()) {
+        if (!q.alive) continue
+        const d = Math.hypot(q.x - at.x, q.y - at.y, q.z - at.z)
+        if (d < near) { near = d; best = q }
+      }
+      if (now > turnAt) { side = Math.random() < 0.5 ? -1 : 1; turnAt = now + 500 + Math.random() * 900 }
+      if (best) {
+        const yaw = Math.atan2(at.x - best.x, at.z - best.z)
+        const pitch = Math.atan2(best.y + 1.15 - at.y - 1.6, Math.hypot(best.x - at.x, best.z - at.z))
+        const k = Math.min(1, dt * 9)
+        input.yaw += Math.atan2(Math.sin(yaw - input.yaw), Math.cos(yaw - input.yaw)) * k
+        input.pitch += (pitch - input.pitch) * k
+      }
+      input.stick.y = near > 6 ? 0.9 : -0.4
+      input.stick.x = side * (stuck > 0.4 ? 1 : 0.6)
+      input.touch.jump = stuck > 0.6
+      input.touch.fire = s.onTarget
+    }
+    requestAnimationFrame(step)
+  })
+
+  const t0 = Date.now()
+  let dead = false, ended = false
+  while (Date.now() - t0 < seconds * 1000) {
+    await page.waitForTimeout(250)
+    const s = await page.evaluate(() => { const g = window.killpot.getState(); return { status: g.status, alive: g.alive, killedBy: !!g.killedBy, phase: g.phase, n: g.players.length } })
+    if (s.status !== 'playing') { bad(`status is ${s.status}`); break }
+    if (s.killedBy && !dead) { dead = true; await picture('killed') }
+    if (s.phase === 'break' && !ended) { ended = true; await page.waitForTimeout(400); await picture('end') }
+  }
+  await picture('last')
+  const r = await page.evaluate(() => {
+    const { slips, ...rest } = window.report
+    slips.sort((a, b) => a - b)
+    const s = window.killpot.getState()
+    return { ...rest, slip95: slips[Math.floor(slips.length * 0.95)], slipMax: slips.at(-1), room: s.room, ping: s.ping, seats: s.players.length, people: s.players.filter((p) => !p.bot).length, draws: window.killpot.renderer.info.render.calls }
+  })
+  const took = (Date.now() - t0) / 1000
+  const report = { player: n, room: r.room, people: r.people, 'ms to play': entered, fps: Math.round(r.frames / took), ping: r.ping, shots: r.fired, kills: r.kills, deaths: r.deaths, meters: Math.round(r.meters), 'correction 95% (m)': +r.slip95.toFixed(3), 'worst (m)': +r.slipMax.toFixed(2), 'matches ended': ended ? 1 : 0 }
+  reports.push(report)
+  if (entered > 10_000) bad(`took ${entered} ms to play`)
+  if (r.seats !== 8) bad(`${r.seats} players in the room, not 8`)
+  if (r.meters < took) bad(`only moved ${Math.round(r.meters)} m`)
+  if (r.fired < 5) bad(`only fired ${r.fired} shots`)
+  if (r.slip95 > 0.15) bad(`the room corrects me too much: ${r.slip95.toFixed(2)} m`)
+  if (took > 45 && r.kills === 0) bad('not a single kill')
+  if (players > 1 && r.people < players) bad(`sees ${r.people} people, not ${players}`)
+  await context.close()
+}
+
+try { await Promise.all(Array.from({ length: players }, (_, i) => play(i + 1))) } catch (e) { problems.push(String(e.message ?? e)) }
+await browser.close()
+console.table(reports)
+if (problems.length) {
+  console.log(`BROKEN\n- ${[...new Set(problems)].join('\n- ')}`)
+  process.exit(1)
+}
+console.log('OK: it plays')

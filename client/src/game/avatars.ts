@@ -6,7 +6,7 @@ import {
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
-import { COLORS, PLAYER, type PlayerInfo } from '@killpot/shared'
+import { COLORS, PLAYER, SKINS, type PlayerInfo } from '@killpot/shared'
 
 const BASE = '/models/'
 /** The `run` clip is made for this speed. */
@@ -42,10 +42,21 @@ export async function loadModels(onReady: () => void): Promise<void> {
   }
 }
 
-export const hasModel = (character: string): boolean => characters.has(character)
+/** A character whose model has not arrived yet is drawn as the human, and as a grey dummy while there is none. */
+const modelOf = (character: string): [id: string, model: Model] | null => {
+  for (const id of [character, 'human']) {
+    const m = characters.get(id)
+    if (m) return [id, m]
+  }
+  return null
+}
+
+/** The model a character would get now. It changes while files arrive. */
+export const modelName = (character: string): string => modelOf(character)?.[0] ?? 'dummy'
 
 /** Some tools export in centimeters. Every character ends up 1.8 m tall with its feet on the floor. */
 function fit(scene: Object3D): Object3D {
+  scene.updateMatrixWorld(true)
   const box = new Box3().setFromObject(scene, true)
   const height = box.max.y - box.min.y
   if (height > 0 && Math.abs(height - PLAYER.height) > 0.1) scene.scale.multiplyScalar(PLAYER.height / height)
@@ -75,10 +86,14 @@ function dummy(color: number): Group {
 
 const hand = new Vector3()
 
+export const gunsReady = (): boolean => weapons.size > 0
+
 export class Avatar {
   /** Faces +Z, like the models. */
   readonly root = new Group()
-  readonly model: boolean
+  /** Name of the model it was made with. */
+  readonly model: string
+  readonly gunReady: boolean
   readonly color: number
   private readonly body: Object3D
   private readonly gun: Object3D
@@ -91,12 +106,13 @@ export class Avatar {
 
   constructor(info: PlayerInfo) {
     this.color = COLORS[info.color] ?? COLORS[0]
-    const source = characters.get(info.character)
-    this.model = source !== undefined
+    const source = modelOf(info.character)?.[1]
+    this.model = modelName(info.character)
     this.body = source ? clone(source.scene) : dummy(this.color)
     // Moving skeletons leave their original box, and Three would hide them by mistake.
     this.body.traverse((o) => { if ((o as Mesh).isMesh) o.frustumCulled = !source })
-    const gun = (info.skin === 1 && weapons.get('gun_gold')) || weapons.get('gun')
+    const gun = weapons.get(SKINS.find((k) => k.id === info.skin)?.weapon ?? 'gun') ?? weapons.get('gun')
+    this.gunReady = gun !== undefined
     this.gun = gun ? gun.clone() : new Mesh(gunShape, dark)
     this.bone = source?.handBone ? this.body.getObjectByName(source.handBone) : undefined
     this.root.add(this.body, this.gun)
