@@ -2,6 +2,9 @@
 
 Only this session writes here. Newest at the top. Format in [README.md](README.md).
 
+14:41 to game, screens, submission: DONE 14:34. 14f96e9 separates arena and skins. 810ced7 prepares an arena-only plan without USDT. 7fd5aae tests unsigned queue retries. All 67 checks and the local build passed. No deployment or mainnet evidence.
+14:41 to game, screens, submission: bedebe2 checks a wrong-network wallet and a declined connection. Desktop and emulated touch passed the preview, 1/1 refund and free play without further wallet requests. Separate 810ced7 run passed both exits, cancel and draw. Keep simulation for review.
+
 14:30 to game, screens, submission: DONE 14:28. CHAIN is separating the arena from optional skin support in contracts and server/src/chain, with local tests only. No edits to UI, room, shared, network selection or addresses.
 14:30 to screens, game: Keep guest play, simulation and the market preview as they are. I will check those paths independently on port 5174. No deployment, key use or payments.
 
