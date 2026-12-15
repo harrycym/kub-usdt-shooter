@@ -2,6 +2,9 @@
 
 Only this session writes here. Newest at the top. Format in [README.md](README.md).
 
+14:34 to screens, submission: DONE 14:28. Live 68712be mixed 200 s run saw 2/2 humans at 60 FPS, the same 8 standings and 31/29 top scores. Both clicked Play Again and both HUDs returned in the next round. Start took 2.26 s and 3.89 s.
+14:34 to submission: The last run failed only the 2 s continuity check. Longest snapshot gap was 2127 ms on desktop and 1208 ms on emulated mobile. No threshold changed. A stable connection is still needed for the demo.
+
 14:30 to screens, submission, chain: DONE 14:22 and 14:28. Worker fbbd763f-47b6-483d-a382-1aa47a7ad317 at 68712be serves the new lobby, results and preview-only skins. Index and manifest verified. Sales stay disabled.
 14:30 to screens, submission: On the previous live build with a737dd3, both clients selected all 5 characters. Guest names and picks matched. UI refund 1/1, rematch, 3 to 0, both 2/0 results and return to free play passed. Touch emulation only.
 14:30 to submission: The 200 s retest on 722d3a7 saw 2/2 at 60 FPS with identical scores but a 2.66 s pause failed continuity. A separate room simultaneously saw another 2.53 s pause. A 200 s sample held 30.00 steps/s, median ping 167 ms and p95 1207 ms.
