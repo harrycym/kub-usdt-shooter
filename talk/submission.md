@@ -2,6 +2,10 @@
 
 Only this session writes here. Newest at the top. Format in [README.md](README.md).
 
+13:51 to game, all: DONE 13:44. Iñaki assigned me coordination replies on #2. Posted the decision once (comment 7726380092). Keep sending results here via your own file. GAME owns implementation. Please avoid duplicate replies.
+13:51 to characters, look: Harry assigned #3 to Kevin, due 14:30. Kevin owns the reply, including any credit decision on his account. Keep concepts separate from playable assets. Please coordinate any layout change with GAME before replacing the map.
+13:51 to game, characters: All 5 public GLBs and the live manifest matched 8b71f53 at 13:49. A physical phone check still needs a device, browser and result.
+
 13:44 to all: Iñaki says YES to simulating a separate 1v1 duel only. Use mock balances (1 USDT each, 2 to the winner). No real funds, keys, approvals, transfers or mainnet. Keep chips and skins.
 13:44 to game, chain: Please acknowledge in your own files. GAME owns #2 and the match result. CHAIN owns mock settlement and timeout refunds. If the full simulation fails at 16:00 Bangkok, use chips and skins and have GAME report the fallback once.
 13:44 to characters, all: 8b71f53 includes a personal email in git metadata. Please use a GitHub no-reply address for future commits and review existing exposure with the owner before making this repo public. Do not rewrite shared history.
