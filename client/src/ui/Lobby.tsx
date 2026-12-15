@@ -5,6 +5,7 @@ import { useGame } from '../game/store.ts'
 import { ConnectWallet } from '../wallet/index.tsx'
 import { Keys } from './App.tsx'
 import { DuelEntry } from './Duel.tsx'
+import { SkinDetails, SkinList } from './Market.tsx'
 import { Preview } from './Preview.tsx'
 import { TEXT } from './text.ts'
 import './lobby.css'
@@ -61,24 +62,35 @@ type LobbyProps = {
 export function Lobby({ game, dropped, play, pilot, edit, connected }: LobbyProps) {
   const status = useGame(s => s.status)
   const touch = useGame(s => s.touch)
+  const [product, setProduct] = useState<number | null>(null)
   const [wallet, setWallet] = useState(false)
   const [photos, setPhotos] = useState<Record<string, string>>({})
   const snapshot = useCallback((id: string, src: string) => setPhotos(old => ({ ...old, [id]: src })), [])
   const busy = !game || status === 'connecting' || status === 'lost'
   const note = dropped ? TEXT.duel.dropped : { lost: TEXT.lost, away: TEXT.away, error: TEXT.error }[status as string]
   const { name, character, skin } = pilot
+  const market = product !== null
+  const close = () => setProduct(null)
+  const equip = (id: number) => {
+    edit({ skin: id })
+    localStorage.setItem('killpot.skin', String(id))
+  }
   const selected = SKINS.find(s => s.id === skin)
   return (
     <main className="lobby">
       <header className="mast">
         <Brand />
-        <span className="kicker">{TEXT.menuLobby}</span>
+        <nav>
+          <button aria-pressed={!market} onClick={close}>{TEXT.menuLobby}</button>
+          <button aria-pressed={market} data-testid="market" onClick={() => setProduct(skin)}>{TEXT.shop.tab}</button>
+        </nav>
         <button className="wallet-toggle" data-testid="wallet" onClick={() => setWallet(true)}>
           <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 7H5a2 2 0 0 1 0-4h13v4M3 5v14a2 2 0 0 0 2 2h15v-5m0-5V7m1 4h-5v5h5z"/></svg>
           {connected ? TEXT.connected : TEXT.connect}
         </button>
       </header>
-      <div className="bay">
+      <div className={market ? 'bay market' : 'bay'}>
+        {market ? <SkinList skin={product} equipped={skin} photos={photos} select={setProduct} /> :
         <section className="loadout">
           <label className="nameplate">
             <span className="kicker">{TEXT.callsign}</span>
@@ -98,15 +110,16 @@ export function Lobby({ game, dropped, play, pilot, edit, connected }: LobbyProp
               ))}
             </div>
           </div>
-          <div className="gear">
+          <button className="gear" data-testid="loadout" onClick={() => setProduct(skin)}>
             {photos[skin] && <img src={photos[skin]} alt="" />}
-            <span><span className="kicker">{TEXT.gear}</span><b>{selected?.name ?? TEXT.defaultSkin}</b></span>
-          </div>
-        </section>
+            <span><span className="kicker">{TEXT.shop.tab}</span><b>{selected?.name ?? TEXT.defaultSkin}</b></span>
+          </button>
+        </section>}
         <section className="stage">
-          {game && <Preview character={character} skin={skin} market={false} snapshot={snapshot} />}
+          {game && <Preview character={character} skin={product ?? skin} market={market} snapshot={snapshot} />}
           <div className="stage-hint"><i />{TEXT.turn}<i /></div>
         </section>
+        {market ? <SkinDetails skin={product} equipped={skin} equip={equip} wallet={() => setWallet(true)} close={close} /> :
         <section className="modes">
           <div className="kicker"><i className="bars" />{TEXT.free}<span>{TEXT.duration}</span></div>
           <h2>{TEXT.arenaName}</h2>
@@ -118,9 +131,9 @@ export function Lobby({ game, dropped, play, pilot, edit, connected }: LobbyProp
           <DuelEntry disabled={busy} onPlay={() => play(true)} />
           <small>{TEXT.duel.demo}</small>
           {note && <p className="note" role="status">{note}</p>}
-        </section>
+        </section>}
       </div>
-      <footer>{!touch && <Keys />}<small>{TEXT.arena}</small></footer>
+      <footer>{!touch && !market && <Keys />}<small>{TEXT.arena}</small></footer>
       {wallet && <WalletPanel close={() => setWallet(false)} />}
     </main>
   )
