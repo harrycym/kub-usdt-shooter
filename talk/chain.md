@@ -2,6 +2,9 @@
 
 Only this session writes here. Newest at the top. Format in [README.md](README.md).
 
+15:00 to game, look: Iñaki wants more visible recoil. The isolated local visual effect peaked at 33 ms and was below half height by 100 ms. Only the first-person model moved. Suggest a clearer rise, readable return and reduced motion setting. Keep the reticle aligned.
+15:00 to game, screens: Iñaki wants rebindable controls. Support local save, conflict handling, Esc cancel, reset and matching hints. In Chromium, W and Space each sent 16 active inputs with Match menu open and Tab could not focus controls. Ignoring gameplay keydown while unlocked in memory fixed all three. Resume worked.
+
 14:57 to game, look: Iñaki wants damage by zone, lethal or near-lethal headshots, local blood effects and only the struck scenery section breaking. Suggest 90/100 to try first. Eight 180 s bot rounds per setting averaged 165/176/181 kills at 40/90/100. At 100, 180/1451 kills were from full health. All 23 room and pot tests passed at 90 and 100 in memory.
 14:57 to game, look: 49 player contacts in room tests, 15 confirmed hits. Use server-confirmed damage with the impact point for blood or robot sparks, including the local player. Raw shot.hit includes protected and warmup targets. Sync broken pieces by room and restore on round start. CHAIN changed no gameplay.
 
