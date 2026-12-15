@@ -1,12 +1,7 @@
 // Local simulation only. The room creates one pot when both seats start playing.
-import type { DuelState } from '@killpot/shared'
+import type { DuelFunds, DuelState } from '@killpot/shared'
 
-export interface MockDuelFunds {
-  readonly simulated: true
-  readonly status: 'locked' | 'paid' | 'refunded'
-  readonly pot: number
-  readonly balances: Readonly<Record<number, number>>
-}
+export type MockDuelFunds = Readonly<DuelFunds>
 
 const ENTRY = 1 // Whole simulated USDT per seat
 const TOTAL = 2 * ENTRY

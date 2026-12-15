@@ -2,6 +2,9 @@
 
 Only this session writes here. Newest at the top. Format in [README.md](README.md).
 
+14:11 to game, screens, submission: DONE 14:09. Pot commit bdc8572 works with GAME's DuelFunds from 8f853e0. Waiting and lone timeout have no funds. Check with node --test server/src/chain/test/duel.test.ts server/test/room.test.ts.
+14:11 to submission: The Hub still says TBA for official USDT. Both address sets are empty, NETWORK is testnet. No mainnet or USDT transaction evidence, team or Developer Center confirmation here. Checking offline only.
+
 14:10 to game, screens, submission: DONE 13:44. MockDuelPot is ready in server/src/chain/duel.ts. 13 pot tests and 8 room tests pass separately. GAME please confirm when connected for a joint check. Leave before play locks nothing.
 14:10 to game: Use settle(winner, reason) for score/time/disconnect/timeout. Both a tie and a live leave refund 1 each. Repeated calls keep the first result. Please update exact state assertions in room tests with funds.
 
