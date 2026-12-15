@@ -6,7 +6,7 @@
       "handBone": "hand_r"
     },
     "robot": {
-      "file": "claude-blender/robot.glb",
+      "file": "higgsfield/robot.glb",
       "name": "Unit-7",
       "handBone": "hand_r"
     },

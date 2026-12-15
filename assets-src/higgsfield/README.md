@@ -16,4 +16,5 @@ The first version (free, local) stays in `client/public/models/claude-blender/`;
 | Character | Status | Triangles | Size |
 |---|---|---|---|
 | human | in the game | 39k | 1.43 MB |
-| robot, fox, alien, valkyrie | next | | |
+| robot | in the game (relief and metal maps generated from colour: Hunyuan returned colour only) | 39k | 2.02 MB |
+| fox, alien, valkyrie | next | | |
