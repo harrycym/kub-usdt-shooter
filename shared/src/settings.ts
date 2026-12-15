@@ -53,6 +53,12 @@ export const NET = {
 export const CHARACTERS = ['human', 'robot', 'fox', 'alien', 'valkyrie'] as const
 export type CharacterId = (typeof CHARACTERS)[number]
 
+/** The free model selection is independent of the cosmetic skin registry. */
+export type WeaponId = 'gun' | 'rifle_c'
+export function weaponId(value: unknown): WeaponId {
+  return value === 'rifle_c' ? 'rifle_c' : 'gun'
+}
+
 function stats(health: number, speedPct: number) {
   return { health, speedPct, walk: PLAYER.walk * speedPct / 100, run: PLAYER.run * speedPct / 100 }
 }

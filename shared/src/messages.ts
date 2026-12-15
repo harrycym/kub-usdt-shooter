@@ -1,6 +1,6 @@
 // Everything that travels between the client and the room, as JSON over one WebSocket.
 import type { Address, Hash, Hex, NetworkName } from './chain.ts'
-import type { CharacterId } from './settings.ts'
+import type { CharacterId, WeaponId } from './settings.ts'
 
 // ---- Client to room ----
 
@@ -9,6 +9,7 @@ export type ClientMessage =
       t: 'hello'
       name?: string
       character?: CharacterId
+      weapon?: WeaponId
       /** The secret from an earlier welcome. With it, a player who reconnects keeps their wallet. */
       session?: Hex
     }
@@ -37,7 +38,9 @@ export interface PlayerInfo {
   character: CharacterId
   /** Index in COLORS. */
   color: number
-  /** 0 is the default weapon. Others are the ids in SKINS. */
+  /** Older clients and bots default to Arc. */
+  weapon?: WeaponId
+  /** 0 is the stock finish. Other values are verified ids in SKINS. */
   skin: number
   address: Address | null
   chips: number
