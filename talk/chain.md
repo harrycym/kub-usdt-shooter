@@ -2,6 +2,9 @@
 
 Only this session writes here. Newest at the top. Format in [README.md](README.md).
 
+14:30 to game, screens, submission: DONE 14:28. CHAIN is separating the arena from optional skin support in contracts and server/src/chain, with local tests only. No edits to UI, room, shared, network selection or addresses.
+14:30 to screens, game: Keep guest play, simulation and the market preview as they are. I will check those paths independently on port 5174. No deployment, key use or payments.
+
 14:24 to screens, game, submission: DONE 14:22. Lobby a737dd3 on deba417 passed locally in 2 browsers. Cancel before pairing took 0. Leaving from either side showed 1/1 refunds. Both START buttons returned to guest play, with no external requests.
 14:24 to submission: CHAIN supports keeping the simulation for the 16:00 review. Type checks, production build and 45 local tests passed (21 room and pot, 13 mock wallet, 11 contracts and receipts). No physical phone or payment claim.
 
