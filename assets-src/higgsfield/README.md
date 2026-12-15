@@ -18,4 +18,5 @@ The first version (free, local) stays in `client/public/models/claude-blender/`;
 | human | in the game | 39k | 1.43 MB |
 | robot | in the game (relief and metal maps generated from colour: Hunyuan returned colour only) | 39k | 2.02 MB |
 | fox | in the game (orange glowing goggles and chest light) | 39k | 1.55 MB |
-| alien, valkyrie | next | | |
+| alien | in the game (purple glowing chest, eyes and armour accents) | 39k | 1.26 MB |
+| valkyrie | next | | |

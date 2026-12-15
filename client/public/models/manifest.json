@@ -16,7 +16,7 @@
       "handBone": "hand_r"
     },
     "alien": {
-      "file": "claude-blender/alien.glb",
+      "file": "higgsfield/alien.glb",
       "name": "Alien",
       "handBone": "hand_r"
     },
