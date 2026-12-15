@@ -6,10 +6,10 @@ At 12:30, each person opens their sessions and pastes the message for their row.
 |---|---|---|---|---|
 | 1 | [The game](1-game.md) | Claude Code | 12:30, the first one | Iñaki |
 | 2 | [The chain](2-chain.md) | Claude Code, another session | 12:30 | Iñaki |
-| 3 | [The look, build](3-look-build.md) | GPT-6.3 Astra in Codex, on Ultra | 12:30 | Kevin |
-| 6 | [The characters](6-characters.md) | Kevin's other AI session, with Higgsfield | 12:30 | Kevin |
+| 3 | [The look, build](3-look-build.md) | GPT-6.3 Astra in Codex, on Ultra | 12:30 | Iñaki |
+| 6 | [The characters](6-characters.md) | Kevin's AI, with Hunyuan3D and Blender | 12:30 | Kevin |
 | 4 | [The screens](4-screens.md) | Claude Code, another session | Around 13:30, once you can play | Iñaki |
-| 5 | [The look, refine](5-look-refine.md) | The same Astra conversation | Around 14:15 | Kevin |
+| 5 | [The look, refine](5-look-refine.md) | The same Astra conversation | Around 14:15 | Iñaki |
 | 7 | [The submission and the pitch](7-submission.md) | One AI session each | Around 15:00 | Both |
 
 ## What to paste

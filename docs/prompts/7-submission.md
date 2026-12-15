@@ -9,7 +9,7 @@ I am Iñaki. Run git pull --rebase and read AGENTS.md, TASKS.md, docs/EVENT.md, 
 
 1. Open the game link on the computer and on my phone, play a match and write what fails in talk/submission.md, addressed to the session that owns it. Do not write anything you have not seen working.
 2. In submission/, following the form fields exactly as docs/EVENT.md lists them: the texts, one answer per field. Clear and concrete, no advertising adjectives and no em dashes. Every fact with its proof: contract address, link to a real kill on KUB Scan, link to the USDT purchase.
-3. What each AI did, from the log in docs/ASSETS.md and the git history: Claude the game and the chain, GPT-6.3 Astra the map, weapon, light and sound, and Higgsfield the characters and the cover. Only what is true at that time.
+3. What each AI did, from the log in docs/ASSETS.md and the git history: Claude the game and the chain, GPT-6.3 Astra the map, weapon, light and sound, and the tools in that log the characters and the cover. Only what is true at that time.
 4. README.md for someone who has never heard of Killpot: what it is, the link to play, a screenshot, what is on chain with its addresses, how to run it and what each AI did.
 5. A pitch script in the order of docs/EVENT.md, to read aloud against a timer. And the five hardest questions, with their honest answers. One will be why this needs a chain, and another, who decides the kills: the server decides them and the chain keeps the public record.
 

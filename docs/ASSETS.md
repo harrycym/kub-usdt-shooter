@@ -1,8 +1,8 @@
 # Assets brief
 
-Kevin makes everything players see: the characters and the cover with Higgsfield and Blender, and the map, weapon, light, effects and sound with GPT-6.3 Astra. The game does not wait for them: while one is missing, a grey dummy of the same size appears.
+Kevin makes the characters, the cover and the video. GPT-6.3 Astra makes the map, weapon, light, effects and sound. The game does not wait for them: while one is missing, a grey dummy of the same size appears.
 
-**Nothing is generated before 12:30.**
+**All the 3D is made from 12:30 on.** The concept sheets of the characters are from before, and the README says so.
 
 ## Before 12:30
 
@@ -20,26 +20,28 @@ npx skills add higgsfield-ai/skills
 4. Check how much a character costs **without generating it**: the plugin shows it on the Generate button, and the CLI with `generate cost` instead of `generate create`. Asking for several variants multiplies the price.
 
 ```bash
-higgsfield generate cost image_to_3d --image human.png --should_texture true --enable_rigging true --enable_animation true
+higgsfield generate cost image_to_3d --image assets-src/views/human_front.png --should_texture true --enable_rigging true --enable_animation true
 ```
-
-5. Decide the style and close the list below.
 
 Keep a third of the credits to repeat what goes wrong.
 
-## One style for everything
+## The characters are already drawn
 
-Every reference image carries the same style sentence. That is what makes it look like a single game. Proposal to get close to [The Forge Arena](GAMES.md), Kevin decides:
+Kevin drew five, and they are the final designs: worn armor plates, hazard stripes and one colored light each. The grey robot was rejected: do not use it.
 
-```text
-sci-fi arena shooter character in full hard-surface armor, clean chunky panels, matte light grey and dark grey metal, one glowing accent color on visor and chest, strong silhouette, full body, arms away from the body, A-pose, front view, plain white background, empty hands
-```
+| Character | Sheet | Colored light |
+|---|---|---|
+| Human | [human.jpg](../assets-src/sheets/human.jpg) | Red |
+| Robot | [robot.jpg](../assets-src/sheets/robot.jpg) | Cyan, on yellow plates |
+| Fox | [fox.jpg](../assets-src/sheets/fox.jpg) | Orange |
+| Alien | [alien.jpg](../assets-src/sheets/alien.jpg) | Purple |
+| Valkyrie | [valkyrie.jpg](../assets-src/sheets/valkyrie.jpg) | Amber |
 
-Warframe, Valorant and Fortnite are references for finish. Their names and characters are not used in the prompts.
+Each one has its front, side and back, alone on white, in `assets-src/views/`.
 
 ## List, in order
 
-**GPT-6.3 Astra makes 2, 3, 4 and 7** with Blender scripts ([its prompt](prompts/3-look-build.md)). **Higgsfield makes 1, 5 and 6**, and then 8 and 9 ([its prompt](prompts/6-characters.md)). The limits in this table apply to both.
+**GPT-6.3 Astra makes 2, 3, 4 and 7** with Blender scripts ([its prompt](prompts/3-look-build.md)). **Kevin makes 1, 5 and 6 on his own computer**, and then 8 and 9 ([its prompt](prompts/6-characters.md)). The limits in this table apply to both.
 
 First the pilot, from start to finish and working inside the game. Until then, no credits go to the others.
 
@@ -53,12 +55,12 @@ First the pilot, from start to finish and working inside the game. Until then, n
 | 6 | `fox.glb` | Humanoid fox, standing on two legs | 15,000 | Yes |
 | 7 | `gun_fp_gold.glb` and `gun_gold.glb` | The skin bought with USDT: 2 and 3 in other colors | same | No |
 | 8 | `alien.glb` | Alien woman | 15,000 | Yes |
-| 9 | `valkyrie.glb` | Valkyrie. No loose wings and no cape: they break the skeleton | 15,000 | Yes |
+| 9 | `valkyrie.glb` | Valkyrie. The skirt must move with the legs, not through them | 15,000 | Yes |
 | 10 | `melee.glb` | Melee weapon | 1,000 to 5,000 | No |
 
 **With the first seven there is a game.** From 8 on, only if there is time left.
 
-- **The map and the weapon use no credits.** Higgsfield credits go to characters and cover.
+- **The map and the weapon use no credits.** Neither do the characters, with the local route. Higgsfield is left for the cover and for emergencies.
 - **Only if the map fails and both agree:** the [Modular Sci-Fi Megakit](https://quaternius.com/packs/modularscifimegakit.html), 190 free pieces with a CC0 license.
 - Number 2 is seen from behind and from very close, so the back is the part that needs care.
 
@@ -66,13 +68,17 @@ Sound is generated with code in the browser, with no files. Astra does it.
 
 ## How to generate a character
 
-1. **Reference image** with the style sentence. A single figure, full body, empty hands, arms away from the body. What the image does not show does not exist in the model.
+**The route we use, free and on Kevin's computer:** Hunyuan3D-2mini turns the front view into a mesh, Blender binds it to the Quaternius universal rig with its CC0 animations, and then it is cleaned and compressed. What matters to the game does not change: the clips are called `idle`, `run` and `shoot`, and everything in "How to deliver" applies.
+
+The steps below are the backup, with Higgsfield, in case the local route fails. They cost credits: ask Kevin first.
+
+1. **Start from its views**, which already exist: do not pay for another reference image. If the tool takes several images of the same character, give it front, side and back. If it takes only one, the front.
 2. **Image to 3D**, with texture, skeleton and animation:
 
 ```bash
 higgsfield preset list animation-action --query idle --json
 
-higgsfield generate create image_to_3d --image human.png \
+higgsfield generate create image_to_3d --image assets-src/views/human_front.png \
   --should_texture true --enable_rigging true --enable_animation true \
   --pose_mode a-pose --animation_action_id 0 --wait --json
 ```
@@ -130,7 +136,7 @@ The form asks what each AI did, so write it down as it happens.
 
 | File | Tool and model | Credits | Status |
 |---|---|---|---|
-| | | | |
+| `assets-src/sheets/` (five characters) | Kevin fills in the tool and model | Kevin fills it in | Final. Drawn before 12:30 |
 
 ## Plan B
 

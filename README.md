@@ -4,7 +4,7 @@ A 3D shooter in the browser. Every kill moves 1 from the victim to the killer, a
 
 **Status:** building starts at 12:30 and submissions close at 17:40. There is no playable link yet.
 
-**What was prepared before the start:** the idea, the plan, the arena measurements and the prompts in this repository. All the code and all the assets are made from 12:30 on.
+**What was prepared before the start:** the idea, the plan, the arena measurements, the prompts in this repository and the concept sheets of the characters (2D drawings, in `assets-src/sheets/`). All the code, the character models, the map, the weapon and the sound are made from 12:30 on. The skeleton and the animations of the characters are free CC0 ones from Quaternius.
 
 | To | Open |
 |---|---|

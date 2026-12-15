@@ -38,7 +38,7 @@ Real USDT is only used to buy skins, which give no advantage. That way we compet
 | Contracts | Solidity, Hardhat 2, OpenZeppelin 5.0.2 | What the event guides use |
 | Wallet | wagmi and viem, with the wallets in the event guide | viem already includes the network: `bitkub` |
 | Map, weapon, light, effects and sound | GPT-6.3 Astra with Blender and Three.js, run by Kevin | The method in [HOLLOW-WAKE.md](HOLLOW-WAKE.md) |
-| Characters and cover | Higgsfield and Blender, run by Kevin | The whole brief is in [ASSETS.md](ASSETS.md) |
+| Characters and cover | Hunyuan3D and Blender on Kevin's computer. Higgsfield only for the cover | The whole brief is in [ASSETS.md](ASSETS.md) |
 
 Versions on December 15: three 0.187.0, vite 8.4.3, wrangler 4.173.1, `@cloudflare/vite-plugin` 2.0.3, `@cloudflare/workers-types` 5.20261211.1, viem 2.58.13, wagmi 3.7.12, typescript 7.0.2, react 19.3.1, hardhat 2.30.0.
 

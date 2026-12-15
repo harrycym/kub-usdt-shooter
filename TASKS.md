@@ -2,7 +2,7 @@
 
 Each person edits only their own section, so git has no conflicts. Tick what is finished with `[x]` and say in one line how to test it.
 
-**No game code is written and no assets are generated before 12:30.**
+**All the game code and all the 3D are made from 12:30 on.** The only art from before is the concept sheets of the characters, and the README says so.
 
 ## Decisions
 
@@ -12,7 +12,7 @@ Each person edits only their own section, so git has no conflicts. Tick what is 
 - [x] Free hosting that also works on phones (Iñaki, Dec 15)
 - [x] Split: Iñaki the code, Kevin everything players see (Iñaki, Dec 15)
 - [ ] Kills move chips with no value, and real USDT is only for buying skins, as `docs/PLAN.md` proposes
-- [ ] The character style in `docs/ASSETS.md`: grey armor with one colored light
+- [x] The characters are the five of Kevin's concept sheets, in `assets-src/sheets/`: human, robot, fox, alien and valkyrie. They were drawn before 12:30 and the README says so (Iñaki, Dec 15)
 - [ ] Do we make the repository public at submission?
 
 ## Before 12:30
@@ -85,8 +85,8 @@ Look, with GPT-6.3 Astra and Blender:
 
 Characters, free and local (Kevin, Dec 15): Hunyuan3D-2mini on the RTX 5080 turns the sheets into meshes, Blender binds them to the Quaternius universal rig and its CC0 animations, then cleans and compresses. No Higgsfield credits. Sheets in `assets-src/sheets/`, cropped views in `assets-src/views/`.
 
-
-- [ ] Pilot: an animated character moving inside the game
+- [x] Concept sheets of five characters, front, side and back
+- [ ] Pilot: the human, animated and moving inside the game
 - [ ] Robot and fox
 - [ ] If there is time left: alien and valkyrie
 

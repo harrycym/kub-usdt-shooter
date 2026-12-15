@@ -2,7 +2,7 @@
 
 Killpot is a 3D browser shooter where every kill moves 1 from the victim to the killer, on KUB Chain. Iñaki and Kevin are building it for the AI ARCADE hackathon in Bangkok on December 15, 2026. **Submissions close at 17:40 that day.**
 
-**No game code is written and no assets are generated before 12:30.**
+**All the game code and all the 3D, textures and sound are made from 12:30 on.** The only art from before is the 2D concept sheets of the characters, in `assets-src/sheets/`, and `README.md` says so. Keep it that way: never claim otherwise.
 
 This file is the only source of rules. `CLAUDE.md` just imports it: change the rules here.
 
