@@ -84,7 +84,11 @@ function WeaponPicker() {
   const availability = useGame(s => s.lancer)
   const busy = useGame(s => s.status === 'connecting' || s.status === 'lost')
   const current = WEAPONS[selected]
-  const disabled = (id: WeaponId) => busy || (id === 'rifle_c' && availability !== 'ready')
+  const status = (id: WeaponId) => {
+    if (id !== 'rifle_c' || availability === 'ready') return null
+    return availability === 'loading' ? 'Loading…' : 'Unavailable'
+  }
+  const disabled = (id: WeaponId) => busy || status(id) !== null
   const choose = (weapon: WeaponId) => {
     setState({ weapon })
     localStorage.setItem('killpot.weapon', weapon)
@@ -98,7 +102,7 @@ function WeaponPicker() {
       return <button key={id} data-testid={'weapon-' + id} aria-pressed={selected === id}
         disabled={disabled(id)} onClick={() => choose(id)}>
         <span><i aria-hidden="true" />{w.name}</span>
-        <small>{w.damage} DMG · {w.shotsPerSecond}/s</small>
+        <small>{status(id) ?? `${w.damage} DMG · ${w.shotsPerSecond}/s`}</small>
       </button>
     })}
     <button className="compare" data-testid="weapon-stats" aria-label="Compare weapons" aria-haspopup="dialog"
@@ -122,7 +126,7 @@ function WeaponPicker() {
         <tfoot><tr><th scope="row">Free choices</th>{loadouts.map(id =>
           <td key={id}><button disabled={disabled(id)} aria-pressed={selected === id}
             aria-label={'Equip ' + WEAPONS[id].name} onClick={() => choose(id)}>
-            {disabled(id) ? 'Unavailable' : selected === id ? 'Equipped' : 'Equip'}
+            {status(id) ?? (selected === id ? 'Equipped' : 'Equip')}
           </button></td>)}</tr></tfoot>
       </table>
     </dialog>
