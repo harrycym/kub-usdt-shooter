@@ -78,12 +78,14 @@ Submission:
 
 Look, with GPT-6.3 Astra and Blender:
 
-- [ ] Map with baked light, inside the game
-- [ ] Weapon with gloves, the same weapon alone, and both in gold
-- [ ] Shot, impacts and pot with its number
-- [ ] The dead dissolve into particles
-- [ ] Sound
+- [x] Map with baked light, inside the game
+- [x] Weapon with gloves, the same weapon alone, and both in gold
+- [x] Shot, impacts and pot with its number
+- [x] The dead dissolve into particles
+- [x] Sound
 - [ ] Second pass, only to improve
+
+Test the look at `/look.html`. Press 1 through 8 for spawns, G for gold, click to fire, R to reload, M to mute and P for mobile.
 
 Characters, free and local (Kevin, Dec 15): Hunyuan3D-2mini on the RTX 5080 turns the sheets into meshes, Blender binds them to the Quaternius universal rig and its CC0 animations, then cleans and compresses. No Higgsfield credits. Sheets in `assets-src/sheets/`, cropped views in `assets-src/views/`.
 
