@@ -12,7 +12,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "check": "tsc --noEmit -p client && tsc --noEmit -p server",
-    "test": "node --test shared/test/ server/test/",
+    "test": "node --test 'shared/test/*.test.ts' 'server/test/*.test.ts' 'server/src/chain/test/*.test.ts'",
     "bot": "node tools/autoplay.mjs"
   },
   "engines": {

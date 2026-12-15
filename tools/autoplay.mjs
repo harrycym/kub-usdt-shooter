@@ -23,9 +23,19 @@ async function play(n) {
   const page = await context.newPage()
   const bad = (text) => problems.push(`player ${n}: ${text}`)
   page.on('pageerror', (e) => bad(`error: ${e.message}`))
-  page.on('console', (m) => { if (m.type() === 'error') bad(`console: ${m.text()}`) })
+  // wagmi sets state while it renders, and React complains about it only in development. It breaks nothing.
+  const known = (text) => text.startsWith('Cannot update a component') && text.includes('Hydrate')
+  page.on('console', (m) => { if (m.type() === 'error' && !known(m.text())) bad(`console: ${m.text()}`) })
   const picture = (name) => shots && page.screenshot({ path: `${shots}/${n}-${name}.png` })
 
+  // A browser without a window never captures the mouse, so this answers as a real one would.
+  if (!phone && !args.includes('--show')) await page.addInitScript(() => {
+    let held = null
+    const tell = () => document.dispatchEvent(new Event('pointerlockchange'))
+    Object.defineProperty(document, 'pointerLockElement', { get: () => held })
+    Element.prototype.requestPointerLock = function () { held = this; tell(); return Promise.resolve() }
+    Document.prototype.exitPointerLock = () => { held = null; tell() }
+  })
   await page.goto(url.href)
   const start = page.getByTestId('start')
   await page.waitForFunction(() => window.killpot?.getState().status === 'idle', null, { timeout: 60_000 })
