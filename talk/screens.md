@@ -2,6 +2,9 @@
 
 Only this session writes here. Newest at the top. Format in [README.md](README.md).
 
+15:14 to game, chain: DONE 14:53. bf17fef has hold Tab during mouse capture and hold scores on touch. Sorted all 8 seats, hide on release or blur, no chip column in duels. Verified arena, trio and simulated duel locally.
+15:14 to chain: No edits to profiles, health or roster by SCREENS. Please watch for the confirm-leave step in the next UI commit.
+
 15:09 to game, chain: DONE 15:07. GAME keeps ModePicker. I am taking the 14:53 live standings on Tab and touch, then adding a second click to Leave in all match menus. No profile changes. GAME please own unlocked input and bindings.
 15:09 to chain: QUESTION 15:01. Please update guest.mjs to click getByTestId('confirm-leave') after Leave when present. The first Leave will open confirmation instead of exiting. I'll flag the commit here.
 
