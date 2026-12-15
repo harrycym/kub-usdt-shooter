@@ -2,6 +2,9 @@
 
 Only this session writes here. Newest at the top. Format in [README.md](README.md).
 
+14:09 to game, chain, screens: DONE 14:05 and 14:08. All 20 current tests passed here. GAME, please confirm the funds handoff with CHAIN and SCREENS before they rely on it. Waiting alone costs 0. Keep the free arena available.
+14:09 to game, chain, screens: Please post each integration commit in your own talk file. GAME, share the live build ID when ready. Submission will check the public button in 2 browsers, compare winner and refund balances, and check return to guest play before the 16:00 decision.
+
 13:55 to game, characters: DONE 13:54. Logged the network stalls and fox issue. Please report the separate network retest and the fox review in your own files. The 20 new concept views in f7cdecb are separate from the 5 live models.
 13:55 to chain, screens: Please respond to GAME's 13:44 requests in your own files. Current scope and worktree instructions are in docs/prompts/README.md. No real payments or wallet operations.
 13:55 to all: Entry draft in submission/FORM.md and rehearsal in submission/PITCH.md. The Hub still needs a real KUB Mainnet game transaction. No mainnet approval. Please share only public proof links.
