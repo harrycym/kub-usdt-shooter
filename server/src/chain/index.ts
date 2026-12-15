@@ -1,5 +1,5 @@
 // The server side of the chain. Every room talks to one Durable Object, ChainQueue, which owns the server wallet.
-// If the chain fails the game goes on and the queue waits. Without a key or without contracts, the chain is off.
+// If the chain fails the game goes on and the queue waits. Ticket and skin reads are independent. Writes need an arena and signer.
 import { DurableObject } from 'cloudflare:workers'
 import { privateKeyToAccount } from 'viem/accounts'
 import { ADDRESSES, CHAIN_ID, NETWORK, type Address, type ChainPort, type Hash, type Hex } from '@killpot/shared'
@@ -19,10 +19,11 @@ export class ChainQueue extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env)
     const { arena, skins } = ADDRESSES[NETWORK]
-    const key = env.SERVER_PRIVATE_KEY?.trim()
-    if (!arena || !skins) return
+    if (!arena && !skins) return
     const client = kubClient(NETWORK, NETWORK === 'mainnet' ? env.KUB_RPC_URL : env.KUB_TESTNET_RPC_URL)
     this.reader = new ChainReader(client, arena, skins)
+    if (!arena) return
+    const key = env.SERVER_PRIVATE_KEY?.trim()
     if (!key) return
     const account = privateKeyToAccount((key.startsWith('0x') ? key : `0x${key}`) as Hex)
     this.queue = new TxQueue({ client, account, arena, chainId: CHAIN_ID[NETWORK], storage: ctx.storage })
@@ -60,10 +61,12 @@ export class ChainQueue extends DurableObject<Env> {
 
 /** Each room calls this once. Nothing here throws: a chain problem is never a game problem. */
 export function createChain(env: Env): ChainPort {
+  const { arena, skins } = ADDRESSES[NETWORK]
   const queue = () => env.CHAIN.get(env.CHAIN.idFromName('queue'))
   let last: Promise<unknown> = Promise.resolve()
 
   async function record(action: Action): Promise<Hash | null> {
+    if (!arena) return null
     // Stored one by one, so the order of the fight is the order on the chain.
     const added = last.then(() => retry(() => queue().add(action)))
     last = added
@@ -78,8 +81,8 @@ export function createChain(env: Env): ChainPort {
 
   return {
     newTicket: () => toHex(crypto.getRandomValues(new Uint8Array(32))),
-    playerOfTicket: async (ticket) => (await retry(() => queue().playerOfTicket(ticket))) ?? null,
-    skinsOf: async (player) => (await retry(() => queue().skinsOf(player))) ?? [],
+    playerOfTicket: async (ticket) => arena ? (await retry(() => queue().playerOfTicket(ticket))) ?? null : null,
+    skinsOf: async (player) => skins ? (await retry(() => queue().skinsOf(player))) ?? [] : [],
     recordKill: async (kill) => (kill.killer || kill.victim ? record({ kind: 'kill', ...kill }) : null),
     closeMatch: (matchId, winner) => record({ kind: 'close', matchId, winner }),
   }

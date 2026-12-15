@@ -19,10 +19,10 @@ export class ChainReader {
   private timer?: ReturnType<typeof setTimeout>
 
   private readonly client: PublicClient
-  private readonly arena: Address
-  private readonly skins: Address
+  private readonly arena: Address | null
+  private readonly skins: Address | null
 
-  constructor(client: PublicClient, arena: Address, skins: Address) {
+  constructor(client: PublicClient, arena: Address | null, skins: Address | null) {
     this.client = client
     this.arena = arena
     this.skins = skins
@@ -30,6 +30,7 @@ export class ChainReader {
 
   /** Which wallet entered with this ticket. It keeps looking for a while, because the entry may have just been signed. */
   async playerOfTicket(ticket: Hex): Promise<Address | null> {
+    if (!this.arena) return null
     for (let i = 0; i < TICKET_TRIES && !this.players.has(ticket); i++) {
       const player = await this.ask({ address: this.arena, abi: arenaAbi, functionName: 'playerOfTicket', args: [ticket] })
       if (player && player !== zeroAddress) this.players.set(ticket, player as Address)
@@ -38,6 +39,7 @@ export class ChainReader {
   }
 
   async skinsOf(player: Address): Promise<number[]> {
+    if (!this.skins) return []
     const ids = await this.ask({ address: this.skins, abi: skinsAbi, functionName: 'skinsOf', args: [player] })
     return ((ids as bigint[] | null) ?? []).map(Number)
   }
