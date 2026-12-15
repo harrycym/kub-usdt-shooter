@@ -1,0 +1,88 @@
+// What the screens can know about the game. The game writes it, React reads it and nothing else is shared.
+import { useSyncExternalStore } from 'react'
+import { GUN, PLAYER, type Hash, type Hex, type PlayerInfo, type Result } from '@killpot/shared'
+
+export interface FeedItem {
+  /** matchId and index, so it never repeats. */
+  key: string
+  killer: PlayerInfo
+  victim: PlayerInfo
+  head: boolean
+  /** I am in it. */
+  mine: boolean
+  /** It goes to the chain. The hash arrives some seconds later, or never. */
+  onChain: boolean
+  hash: Hash | null
+}
+
+export interface GameState {
+  /** idle: start screen. lost: the connection dropped and it is coming back. away: the room freed the seat. */
+  status: 'loading' | 'idle' | 'connecting' | 'playing' | 'lost' | 'away' | 'error'
+  phase: 'play' | 'break'
+  /** Whole seconds left of the match or of the break. */
+  left: number
+  room: string
+  me: number
+  players: PlayerInfo[]
+  pot: number
+  health: number
+  ammo: number
+  reloading: boolean
+  alive: boolean
+  /** Whole seconds until respawn. */
+  respawn: number
+  /** The last kills, newest first. */
+  feed: FeedItem[]
+  /** Every kill of this match with me in it that goes to the chain, newest first. */
+  records: FeedItem[]
+  killedBy: FeedItem | null
+  /** The three of them change `id` every time, to start their animation again. */
+  hit: { id: number; head: boolean; killed: boolean } | null
+  plusOne: { id: number; name: string } | null
+  hurt: { id: number; angle: number }[]
+  results: Result[] | null
+  /** What the player signs to enter with their wallet. */
+  ticket: Hex | null
+  /** The mouse belongs to the game. */
+  locked: boolean
+  touch: boolean
+  onTarget: boolean
+  autoFire: boolean
+  muted: boolean
+  sensitivity: number
+  fps: number
+  ping: number
+}
+
+const initial: GameState = {
+  status: 'loading', phase: 'play', left: 0, room: '', me: -1, players: [], pot: 0,
+  health: PLAYER.health, ammo: GUN.magazine, reloading: false, alive: false, respawn: 0,
+  feed: [], records: [], killedBy: null, hit: null, plusOne: null, hurt: [], results: null, ticket: null,
+  locked: false, touch: matchMedia('(pointer: coarse)').matches, onTarget: false,
+  autoFire: localStorage.getItem('killpot.autoFire') !== 'off',
+  muted: localStorage.getItem('killpot.muted') === 'on',
+  sensitivity: Number(localStorage.getItem('killpot.sensitivity')) || 1,
+  fps: 0, ping: 0,
+}
+
+let state = initial
+const listeners = new Set<() => void>()
+
+export const getState = (): GameState => state
+
+export function setState(patch: Partial<GameState>): void {
+  const keys = Object.keys(patch) as (keyof GameState)[]
+  if (keys.every((k) => Object.is(state[k], patch[k]))) return
+  state = { ...state, ...patch }
+  for (const f of listeners) f()
+}
+
+const subscribe = (f: () => void) => {
+  listeners.add(f)
+  return () => { listeners.delete(f) }
+}
+
+/** Reads one piece of the state. `pick` must return something stored, not a new object. */
+export function useGame<T>(pick: (s: GameState) => T): T {
+  return useSyncExternalStore(subscribe, () => pick(state))
+}
