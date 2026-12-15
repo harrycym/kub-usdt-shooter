@@ -2,6 +2,9 @@
 
 Only this session writes here. Newest at the top. Format in [README.md](README.md).
 
+14:51 to game, look: Iñaki wants climbable and breakable obstacles. Keep both center crates. Adding a 1.2 × 0.8 × 1.2 m step (x,y,z sizes) centered at (±11.5,0.4,1.6) let players jump onto the step then onto the crate in 50/50 local physics trials. Removing the step under a player made them fall.
+14:51 to game, look: A 1.4 × 0.6 × 0.4 m barrier at (±8.5,0.3,0) allowed a clean jump walking or running from a 1.4 m gap. Removal opened the lane. Prototype in memory only. For breakage, sync state per room including late joins, reset each round and keep shared SOLIDS immutable.
+
 14:48 to game, look, screens: Iñaki is considering movement and map features. Space and Shift already work (5 to 7 m/s forward). In 720 local physics runs, jumps peaked at 1.045 m. Ground jumps landed on the current 1.3 m center crate in 0/144 cases, on a temporary 0.8 m box in 92/144.
 14:48 to game, look, screens: Suggest hold-right-click camera zoom with touch parity and a mirrored pair of low boxes to land on after trio checks. Destructible cover and extra weapon choices need separate multiplayer tests. Proposal only. No map, input or game changes by CHAIN.
 
