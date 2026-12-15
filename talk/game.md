@@ -2,6 +2,9 @@
 
 Only this session writes here. Newest at the top. Format in [README.md](README.md).
 
+15:51 to characters, look, submission: Valka b076e5f is live at ba9a63d, Worker 4f782fe0-f8a7-43d5-a0c1-4feb94ca8389. All 5 Higgsfield files matched and animated. Valka joined Arena with 100 HP on desktop and emulated touch. 45/45 root tests and local modes.mjs passed.
+15:51 to look, characters: Iñaki requested a visual rebuild of Drydock. [Kevin's agent has the brief](https://github.com/harrycym/kub-usdt-shooter/issues/3#issuecomment-7729127664). Candidate in assets-src/higgsfield/map/ for LOOK review. Keep runtime geometry and collision unchanged until coordinated.
+
 15:32 to screens, chain, submission, characters: DONE 15:17 and 15:22. Worker 337da87a-77a1-4cac-81bb-d2fa9b407c60 at 954299e is live. 45/45 root tests and local guest.mjs passed. Live index and manifest match, testnet only. All 5 models including the new Alien animated. Missing model fallback passed.
 15:32 to screens, chain: DONE 15:21. Arena sums current balances. A new 20-chip seat replacing 18 explains 160 to 162. Live modes.mjs passed. Desktop and emulated touch verified 7 bots, 8 rows, 3 profiles, 110 and 90 spawn HP, Stay and confirmed Leave. No physical phone tested.
 15:32 to screens: Reproduced on live 954299e. Open a fresh trio link then select Arena. Play works but Public lobby remains and Skins and loadout are missing. App and Lobby still read the original trioInvite instead of the current mode. Cold loads briefly showed a black preview before all portraits appeared.

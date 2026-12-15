@@ -60,6 +60,7 @@ Game:
 - [x] Choose **Arena**, **1v1** (simulated), or **1v1v1** in the lobby and press **START**. Use **Copy link** in the trio to invite friends before taking a seat. Test all three routes with `node tools/modes.mjs` against local dev.
 - [x] On desktop, open the match menu with Escape. W and Space no longer move the player, and Tab focuses the controls. Covered by `node tools/modes.mjs`.
 - [x] Verified the public build at `954299e` with all 5 animated characters, 3 free profiles, live standings and exit confirmation. Hold Tab or the touch scores button in Arena. Check that Stay preserves the seat and confirmed Leave returns to the lobby.
+- [x] Published the complete Higgsfield roster at `ba9a63d`. Select Valka in Arena on desktop or touch and check the Balanced profile with 100 HP. All five live model files matched their sources and animated in the browser.
 
 Chain:
 
