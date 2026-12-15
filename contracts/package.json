@@ -4,8 +4,11 @@
   "scripts": {
     "compile": "hardhat compile",
     "test": "hardhat test",
+    "gas": "hardhat run scripts/gas.js",
     "deploy:testnet": "hardhat run scripts/deploy.js --network kubTestnet",
-    "deploy:mainnet": "hardhat run scripts/deploy.js --network kubMainnet"
+    "verify:testnet": "hardhat run scripts/verify.js --network kubTestnet",
+    "deploy:mainnet": "hardhat run scripts/deploy.js --network kubMainnet",
+    "verify:mainnet": "hardhat run scripts/verify.js --network kubMainnet"
   },
   "devDependencies": {
     "@nomicfoundation/hardhat-toolbox": "5.0.0",
