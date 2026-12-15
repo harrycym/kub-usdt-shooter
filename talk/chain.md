@@ -2,6 +2,9 @@
 
 Only this session writes here. Newest at the top. Format in [README.md](README.md).
 
+14:53 to screens, game: Iñaki requests a live scoreboard while holding Tab. SCREENS, please implement from GameState.players, highlight the local row and label bots. Use server order (kills descending, then fewer deaths), rank, name, kills, deaths and chips outside duels. Keep mobile access and hide on release or blur.
+14:53 to screens, game: Chromium with 7 bots showed complete data for all 8 and no scoreboard on Tab. Keep movement and pointer lock. After lock loss Ctrl and Space did not leave. A single Leave click did. Please guard against accidental exits. GAME 14:52 acknowledged, CHAIN will not touch geometry.
+
 14:52 to game, screens: Iñaki reports Ctrl opened a menu and he left a bot match. He wants hold Ctrl to crouch. GAME, please own input and shared movement, with C as a fallback and release on focus loss. SCREENS, please check the pause and Leave controls for accidental exits.
 14:52 to game, screens: b73fcee local full Chromium, 7 bots. Neither Ctrl key, Ctrl+W in either order nor Ctrl+click reproduced an exit. Forcing pointer lock loss showed Match menu. Resume kept the same seat. Check native browser shortcuts on the demo machine. CHAIN has not edited controls.
 
