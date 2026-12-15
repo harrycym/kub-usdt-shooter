@@ -42,17 +42,8 @@ export async function loadModels(onReady: () => void): Promise<void> {
   }
 }
 
-/** A character whose model has not arrived yet is drawn as the human, and as a grey dummy while there is none. */
-const modelOf = (character: string): [id: string, model: Model] | null => {
-  for (const id of [character, 'human']) {
-    const m = characters.get(id)
-    if (m) return [id, m]
-  }
-  return null
-}
-
 /** The model a character would get now. It changes while files arrive. */
-export const modelName = (character: string): string => modelOf(character)?.[0] ?? 'dummy'
+export const modelName = (character: string): string => characters.has(character) ? character : 'dummy'
 
 /** Some tools export in centimeters. Every character ends up 1.8 m tall with its feet on the floor. */
 function fit(scene: Object3D): Object3D {
@@ -106,7 +97,7 @@ export class Avatar {
 
   constructor(info: PlayerInfo) {
     this.color = COLORS[info.color] ?? COLORS[0]
-    const source = modelOf(info.character)?.[1]
+    const source = characters.get(info.character)
     this.model = modelName(info.character)
     this.body = source ? clone(source.scene) : dummy(this.color)
     // Moving skeletons leave their original box, and Three would hide them by mistake.
@@ -126,7 +117,10 @@ export class Avatar {
   fire(): void {
     this.shooting = 0.25
     const a = this.clips.get('shoot')
-    if (a && !a.isRunning()) a.reset().setEffectiveWeight(1).play()
+    if (a) {
+      if (!a.isRunning()) a.reset().play()
+      a.setEffectiveWeight(1)
+    }
   }
 
   update(dt: number, x: number, y: number, z: number, yaw: number, pitch: number, speed: number): void {
@@ -134,13 +128,15 @@ export class Avatar {
     this.root.rotation.y = yaw + Math.PI
     const target = Math.min(1, speed / 2.5)
     this.moving += (target - this.moving) * Math.min(1, dt * 10)
-    this.shooting = Math.max(0, this.shooting - dt)
     if (this.mixer) {
       const run = this.clips.get('run')
       this.clips.get('idle')?.setEffectiveWeight(1 - this.moving)
       run?.setEffectiveWeight(this.moving).setEffectiveTimeScale(Math.max(0.6, speed / CLIP_SPEED))
-      const shoot = this.clips.get('shoot')
-      if (shoot?.isRunning() && this.shooting === 0) shoot.fadeOut(0.15)
+      // Start the fade once. Restarting it every frame keeps the pose active forever.
+      if (this.shooting > 0) {
+        this.shooting = Math.max(0, this.shooting - dt)
+        if (this.shooting === 0) this.clips.get('shoot')?.fadeOut(0.15)
+      }
       this.mixer.update(dt)
     } else {
       this.phase += dt * speed * 2.2
