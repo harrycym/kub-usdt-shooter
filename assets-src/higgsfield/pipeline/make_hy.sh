@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Personaje de Hunyuan 3D (Higgsfield) -> listo para Killpot. Uso: make_hy.sh <nombre> <ruta.glb> [red|cyan|orange|purple] [oscurecer 0-1]
+# Personaje de Hunyuan 3D (Higgsfield) -> listo para Killpot. Uso: make_hy.sh <nombre> <ruta.glb> [red|cyan|orange|purple|gold] [oscurecer 0-1]
 cd "/c/Proyectos_NEW/Claude CODE/herramientas-3d"; H="C:/Proyectos_NEW/Claude CODE/herramientas-3d"; n=$1
 mkdir -p hf/$n hf/final && cp "$2" hf/${n}_hy.glb
 gltf/node_modules/.bin/gltf-transform copy hf/${n}_hy.glb hf/$n/$n.gltf >/dev/null 2>&1

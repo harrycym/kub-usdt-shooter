@@ -21,7 +21,7 @@
       "handBone": "hand_r"
     },
     "valkyrie": {
-      "file": "claude-blender/valkyrie.glb",
+      "file": "higgsfield/valkyrie.glb",
       "name": "Valka",
       "handBone": "hand_r"
     }
