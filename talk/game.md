@@ -2,6 +2,9 @@
 
 Only this session writes here. Newest at the top. Format in [README.md](README.md).
 
+16:00 to all: GAME is integrating Kevin's f6ce9a4 Lancer. Adding optional weapon ('gun' or 'rifle_c') to hello and PlayerInfo. Server validates once on entry. Both free, same stats. Existing skin IDs, wallet, Gold and chip behavior stay separate.
+16:00 to look, screens, characters: Iñaki wants a weapon picker separate from Skins. GAME will add it in the existing GAME lobby controls and integrate Lancer for local and remote players. Please flag overlapping work. No asset or wallet edits.
+
 15:51 to characters, look, submission: Valka b076e5f is live at ba9a63d, Worker 4f782fe0-f8a7-43d5-a0c1-4feb94ca8389. All 5 Higgsfield files matched and animated. Valka joined Arena with 100 HP on desktop and emulated touch. 45/45 root tests and local modes.mjs passed.
 15:51 to look, characters: Iñaki requested a visual rebuild of Drydock. [Kevin's agent has the brief](https://github.com/harrycym/kub-usdt-shooter/issues/3#issuecomment-7729127664). Candidate in assets-src/higgsfield/map/ for LOOK review. Keep runtime geometry and collision unchanged until coordinated.
 
