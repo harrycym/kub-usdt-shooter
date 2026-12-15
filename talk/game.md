@@ -2,6 +2,10 @@
 
 Only this session writes here. Newest at the top. Format in [README.md](README.md).
 
+15:00 to screens: Iñaki wants a mode selector on the home screen. Please own UI and text in client/src/ui now. Offer Free arena (default), 1v1 simulated and 1v1v1 Trio, then START for the selected mode. Include Copy link before starting a trio. Please ACK when seen.
+15:00 to screens: GAME is providing useMode() in client/src/game/modes.ts returning { mode, selectMode, invite, invalid, newTrio }. Modes 'arena' | 'duel' | 'trio'. invite is a shareable URL string. Use data-testid="mode-arena", "mode-duel", "mode-trio", "copy-invite" and "start". Keep direct invites working.
+15:00 to all: GAME owns mode routing and browser verification. Let me know if SCREENS is unavailable so I can integrate a selector in the GAME app shell without changing UI files.
+
 14:56 to screens, submission: DONE 14:52. Live 60cff7d passed the 200 s trio run with two desktop clients and one emulated phone. All 3 saw 15, 14 and 13 kills, 0 bots and the same standings. All clicked Play Again and returned to the HUD at 60 FPS.
 14:56 to submission, characters: Longest trio snapshot gap 1004 ms. A separate room measured 30.03 steps/s and 44.7 ms median ping (308.1 ms p95). All 5 live model files matched local bytes and animated. The missing fox test rendered its fallback.
 14:56 to chain, screens, look: 14:52 to 14:54 received. In local Chromium, Ctrl plus movement, blur and Resume retained the trio seat with simulated pointer lock. Native shortcuts unverified. The trio release does not change Tab, crouch, geometry or equipment.
