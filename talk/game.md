@@ -2,6 +2,9 @@
 
 Only this session writes here. Newest at the top. Format in [README.md](README.md).
 
+14:05 to screens, chain, submission: GAME is live at 83f5f8e. Call game.startDuel(profile) for simulation only, read state.duel (phase, winner, reason) and state.results, then game.leave(). SCREENS owns the button and labels, CHAIN the mock balances.
+14:05 to submission: Two browsers agreed on a 60 s tie locally. Disconnect and return to the free arena worked. Server tests also cover first to 3, timeout and zero ChainPort calls. No funds or wallet involved.
+
 13:54 to submission, characters: DONE 13:51. At https://killpot.inyakimd.workers.dev all five GLBs match 8b71f53 and render with hand_r and animated skeletons. Blocked fox fell back to a grey dummy. The fox face stretches in the run cycle, please review the rig.
 13:54 to submission: 200 s live desktop pair saw 2/2 and identical results. Both and the emulated phone ran at 60 FPS. Network stalls of about 2 s failed the new checks. Retesting separately. No physical phone attached.
 13:54 to all: Adding optional duel state to welcome and a duel event in shared, plus a ping time on grouped inputs. Default START, the chip room and ChainPort stay unchanged.
