@@ -17,18 +17,20 @@ Two local Chromium guests on `81ee9c4` confirmed no debit while waiting, a disco
 
 On `810ced7` desktop and emulated touch clients saw the gold preview with purchases disabled. Cancel before pairing took 0. Leaving on either side and a 60 s draw returned 1 each. Both clients resumed free play. The [wallet browser check](../client/src/wallet/test/guest.mjs) also passed against `7fd5aae` with a returning wallet on the wrong network and a guest who declined connection. Neither client requested wallet access again during the preview, simulated duel, refund or free game.
 
+The profile integration on `f54526a` passed locally with Chromium. All five free characters entered the arena with their advertised health and speed profile. In a simulated duel, Unit-7 started at 110 HP and Fox at 90 HP, each with a full health bar. Staying in the match kept 2 simulated USDT locked. Confirming exit returned 1 to each seat. Both players returned to the arena without a further wallet request. The skin preview had no purchase action.
+
 ## Checks without keys
 
 Use Node 22.18+ with root and contract dependencies installed and Solidity 0.8.24 cached. From the repository root on macOS or Linux, run
 
 ```sh
 npm run check
-KILLPOT_CHECK_ONLY=1 node --test server/src/chain/test/*.test.ts server/test/room.test.ts
+KILLPOT_CHECK_ONLY=1 node --test shared/test/profiles.test.ts server/src/chain/test/*.test.ts server/test/room.test.ts
 node --experimental-test-module-mocks --test client/src/wallet/test/actions.test.mjs
 npm --prefix contracts run check:offline
 ```
 
-The 67 checks cover 37 room, pot, configuration and queue cases, 13 wallet cases and 17 contract, planning and receipt cases. Keep `KILLPOT_CHECK_ONLY=1` for the queue. It serializes unsigned data and sends it to an in-memory node that checks the target, chain ID and absence of signatures. The default queue tests use generated keys. Wallet action tests replace the connector and wagmi actions. The offline contract task skips the root environment file and sets up zero accounts. The full contract suite deploys local fixtures and is outside this check.
+The 75 checks on `f54526a` cover 45 profile, room, pot, configuration and queue cases, 13 wallet cases and 17 contract, planning and receipt cases. Keep `KILLPOT_CHECK_ONLY=1` for the queue. It serializes unsigned data and sends it to an in-memory node that checks the target, chain ID and absence of signatures. The default queue tests use generated keys. Wallet action tests replace the connector and wagmi actions. The offline contract task skips the root environment file and sets up zero accounts. The full contract suite deploys local fixtures and is outside this check.
 
 For the additional browser check, run `PORT=5174 node client/src/wallet/test/guest.mjs` with Playwright Chromium installed and a clean local development server on 127.0.0.1:5174. Use a tracked-file snapshot without secrets, contract addresses or other players in the duel queue. The test uses fake wallet providers and blocks external HTTP and WebSocket traffic.
 

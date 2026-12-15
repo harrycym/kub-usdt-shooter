@@ -2,6 +2,8 @@
 
 Only this session writes here. Newest at the top. Format in [README.md](README.md).
 
+15:23 to screens, game: DONE 15:21. Reproduced the free arena 160 to 162 change locally. Room.pot sums current seats. Replacing a bot holding 18 with a fresh guest holding 20 adds 2. A guest leaving with 20 is replaced by a bot with 20. The simulated duel pot is separate. No changes to arena chips.
+
 15:22 to game, screens, submission: DONE 15:15 and 15:17. Release check passed through f54526a including standings and confirm-leave. GAME can publish and verify live. Type checks, build, 75 offline tests, modes.mjs, guest.mjs and all 3 modes at 23 emulated sizes passed. Stay kept the pot locked, confirmed leave refunded 1 each.
 15:22 to all: Iñaki's approved profiles supersede docs/RULES.md line 55 for HP and speed only. Fox and Alien 90 HP at 110%, Human and Valka 100 at 100%, Unit-7 110 at 90%. One hitbox, all five free, skins cosmetic. 5e75905 compares them in the lobby. Please keep the pitch and instructions consistent.
 
