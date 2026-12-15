@@ -86,18 +86,19 @@ function Payout({ stake }: { stake: DuelStake }) {
 }
 
 export function Waiting({ game }: { game: Game }) {
+  const stakes = useGame(s => s.stakes)
   const left = useGame(s => s.left)
   const locked = useGame(s => s.locked)
   const connecting = useGame(s => s.status === 'connecting')
   return (
     <main className="duel-screen" data-testid="waiting">
       <div className="duel-box">
-        <strong>{copy.title}</strong>
+        <strong>{stakes ? copy.staked(stakes.amount, stakes.network) : copy.title}</strong>
         <h2 role="status">{connecting ? TEXT.connecting : copy.waiting}</h2>
         <div className="search-clock">{connecting ? '···' : copy.seconds(left)}</div>
         <p>{copy.rules}</p>
-        <p>{copy.terms}</p>
-        <small>{copy.unlocked}</small>
+        <p>{stakes ? copy.stakedTerms(stakes.amount) : copy.terms}</p>
+        <small>{stakes ? copy.stakedDemo(stakes.network) : copy.unlocked}</small>
         {locked ? <kbd>{copy.escape}</kbd> :
           <button data-testid="cancel" onClick={() => game.leave()}>{copy.cancel}</button>}
       </div>
@@ -110,14 +111,17 @@ export function DuelResult({ game, duel, replay }: { game: Game; duel: DuelState
   const me = useGame(s => s.me)
   const { winner, reason, funds, stake } = duel
   const timeout = reason === 'timeout'
+  // A search can expire before the room creates the first stake.
+  const configured = useGame(s => s.stakes)
+  const terms = stake ?? (timeout ? configured : null)
   const title = timeout ? copy.timeout : reason === 'disconnect' ? copy.disconnected : reason === 'unstaked' ? copy.unstaked :
     winner === null ? copy.draw : winner === me ? TEXT.youWin : copy.defeat
-  const detail = timeout ? copy.intact : funds?.status === 'refunded' ? copy.refund :
+  const detail = timeout ? (terms ? copy.noStake : copy.intact) : funds?.status === 'refunded' ? copy.refund :
     funds?.status === 'paid' ? copy.paid : copy.unconfirmed
   return (
     <main className="duel-screen" data-testid="duel-end">
       <section className="duel-box">
-        <strong>{stake ? copy.staked(stake.amount, stake.network) : copy.title}</strong>
+        <strong>{terms ? copy.staked(terms.amount, terms.network) : copy.title}</strong>
         <h2>{title}</h2>
         {(reason === 'score' || reason === 'time') && <small>{copy[reason]}</small>}
         {!timeout && reason !== 'unstaked' && <div className="duel-scores">
@@ -131,7 +135,7 @@ export function DuelResult({ game, duel, replay }: { game: Game; duel: DuelState
         </div>}
         {stake ? <Payout stake={stake} /> : <>
           <p role="status" data-testid="settlement">{detail}</p>
-          <small>{copy.demo}</small>
+          <small>{terms ? copy.stakedDemo(terms.network) : copy.demo}</small>
         </>}
         <div className="duel-actions">
           <button data-testid="lobby" onClick={() => game.leave()}>{TEXT.lobby}</button>

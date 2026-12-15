@@ -8,6 +8,7 @@ import { DuelEntry } from './Duel.tsx'
 import { SkinDetails, SkinList } from './Market.tsx'
 import { Preview } from './Preview.tsx'
 import { TEXT } from './text.ts'
+import { useLobbyMusic } from './lobbyMusic.ts'
 import './lobby.css'
 
 const room = new URLSearchParams(location.search).get('room') ?? ''
@@ -35,6 +36,7 @@ export function Brand() {
 }
 
 export function WalletPanel({ close }: { close: () => void }) {
+  const stakes = useGame(s => s.stakes)
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const dialog = ref.current!
@@ -46,7 +48,7 @@ export function WalletPanel({ close }: { close: () => void }) {
       onClick={e => { if (e.target === e.currentTarget) close() }}>
       <section>
         <h2 id="wallet-title">{TEXT.wallet}</h2>
-        <p>{TEXT.walletHelp}</p>
+        <p>{stakes ? TEXT.walletHelpSolana : TEXT.walletHelp}</p>
         <ConnectWallet />
         <button onClick={close}>{TEXT.close}</button>
       </section>
@@ -107,6 +109,7 @@ export function Lobby({ game, dropped, play, pilot, edit, connected }: LobbyProp
     { full: TEXT.trio.full, lost: TEXT.lost, away: TEXT.away, error: TEXT.error }[status as string]
   const { name, character, skin } = pilot
   const market = product !== null
+  useLobbyMusic(!market && !wallet && status !== 'connecting' && status !== 'lost')
   const close = () => setProduct(null)
   const equip = (id: number) => {
     edit({ skin: id })
@@ -172,10 +175,10 @@ export function Lobby({ game, dropped, play, pilot, edit, connected }: LobbyProp
           <button className="launch primary" disabled={busy || invalidInvite} data-testid="start" onClick={() => play(false)}>
             {!game ? TEXT.loading : busy ? TEXT.connecting : TEXT.start}<i aria-hidden="true" />
           </button>
-          <small className="guest"><span>{trioInvite ? TEXT.trio.rules : TEXT.guest}</span> <span>{TEXT.noValue}</span></small>
+          {trioInvite && <small className="guest"><span>{TEXT.trio.rules}</span> <span>{TEXT.noValue}</span></small>}
           {!trioInvite && <>
             <DuelEntry disabled={busy} onPlay={() => play(true)} />
-            <small>{stakes ? TEXT.duel.stakedDemo(stakes.network) : TEXT.duel.demo}</small>
+            {stakes && <small>{TEXT.duel.stakedDemo(stakes.network)}</small>}
           </>}
           {note && <p className="note" role="status">{note}</p>}
         </section>}

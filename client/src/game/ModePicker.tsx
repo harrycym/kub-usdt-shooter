@@ -51,7 +51,7 @@ export function ModePicker() {
     <div className="mode-tabs" role="group" aria-label="Game mode">
       {options.map(([id, title, label]) =>
         <button key={id} data-testid={'mode-' + id}
-          aria-label={title + ', ' + (id === 'duel' && stakes ? `${stakes.amount} USDT duel` : label)} aria-pressed={mode === id}
+          aria-label={title + ', ' + (id === 'duel' && stakes ? `${stakes.amount} USDT duel, ${TEXT.duel.stakedDemo(stakes.network)}` : label)} aria-pressed={mode === id}
           disabled={busy} onClick={() => selectMode(id)}>{title}</button>
       )}
     </div>
@@ -61,7 +61,7 @@ export function ModePicker() {
         <p>8 players. Bots fill open seats. {TEXT.pitch}</p>
       </>}
       {mode === 'duel' && <>
-        <h2>Duel <span>{stakes ? `${stakes.amount} USDT` : 'Simulated'}</span></h2>
+        <h2>Duel <span>{stakes ? (stakes.network === 'devnet' ? 'Devnet' : 'Solana') : 'Simulated'}</span></h2>
         <p>{TEXT.duel.rules}.<br />{stakes ? TEXT.duel.stakedTerms(stakes.amount) : TEXT.duel.terms}</p>
       </>}
       {mode === 'trio' && <>
@@ -70,7 +70,8 @@ export function ModePicker() {
       </>}
     </div>
     {invite && <Invitation key={invite} url={invite} reset={newTrio} />}
-    <small>{mode === 'duel' ? (stakes ? TEXT.duel.stakedDemo(stakes.network) : TEXT.duel.demo) : mode === 'trio' ? TEXT.trio.rules : TEXT.guest + ' ' + TEXT.noValue}</small>
+    {mode === 'duel' && stakes && <small>{TEXT.duel.stakedDemo(stakes.network)}</small>}
+    {mode === 'trio' && <small>{TEXT.trio.rules}</small>}
   </div>
 }
 

@@ -101,7 +101,7 @@ function Rotate({ game }: { game: Game }) {
   return portrait ? (
     <div className="rotate">
       <i />{TEXT.rotate}
-      {duel && <small>{TEXT.duel.exit}</small>}
+      {duel && <small>{duel.stake ? TEXT.duel.exitStaked : TEXT.duel.exit}</small>}
       <LeaveButton game={game} label={TEXT.lobby} />
     </div>
   ) : null

@@ -20,7 +20,7 @@ export function Pause({ game, onResume }: { game: Game; onResume?: () => void })
         <small>{waiting ? TEXT.trio.wait + ' · ' + TEXT.trio.count(guests) : TEXT.live}</small>
         <Settings game={game} />
         {!onResume && <Keys />}
-        {duel ? <p>{duel.stake ? TEXT.duel.leaveStaking : TEXT.duel.exit}</p> : !guests && <Wallet game={game} />}
+        {duel ? <p>{duel.stake ? TEXT.duel.exitStaked : TEXT.duel.exit}</p> : !guests && <Wallet game={game} />}
         <div className="menu-actions">
           <LeaveButton game={game} />
           <button className="primary" data-testid="resume" onClick={resume}>{TEXT.resume}</button>
@@ -35,7 +35,7 @@ export function LeaveButton({ game, label = TEXT.leave }: { game: Game; label?: 
   const dialog = useRef<HTMLDialogElement>(null)
   const title = useId()
   const message = useId()
-  const duel = useGame(s => !!s.duel)
+  const duel = useGame(s => s.duel)
   const trio = useGame(s => s.room.startsWith('trio-'))
   return <>
     <button aria-haspopup="dialog" onClick={() => dialog.current?.showModal()}>{label}</button>
@@ -45,7 +45,7 @@ export function LeaveButton({ game, label = TEXT.leave }: { game: Game; label?: 
         if (e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault()
       }}>
       <h2 id={title}>{TEXT.exit.title}</h2>
-      <p id={message}>{duel ? TEXT.duel.exit : trio ? TEXT.exit.trio : TEXT.exit.arena}</p>
+      <p id={message}>{duel ? (duel.stake ? TEXT.duel.exitStaked : TEXT.duel.exit) : trio ? TEXT.exit.trio : TEXT.exit.arena}</p>
       <div className="menu-actions">
         <button className="primary" data-testid="stay" onClick={() => dialog.current?.close()}>{TEXT.exit.stay}</button>
         <button className="confirm-exit" data-testid="confirm-leave" onClick={() => game.leave()}>{TEXT.exit.confirm}</button>
