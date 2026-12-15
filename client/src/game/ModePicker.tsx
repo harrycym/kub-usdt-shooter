@@ -89,6 +89,7 @@ export function ModePicker() {
       {mode === 'duel' && <>
         <h2>Duel <span>{stakes ? (stakes.network === 'devnet' ? 'Devnet' : 'Solana') : 'Simulated'}</span></h2>
         <p>{TEXT.duel.rules}.<br />{stakes ? TEXT.duel.stakedTerms(stakes.amount) : TEXT.duel.terms}</p>
+        <a className="watch-entry" data-testid="watch-entry" href="?watch">{TEXT.watch.entry}</a>
       </>}
       {mode === 'trio' && <>
         <h2>{TEXT.trio.title}</h2>

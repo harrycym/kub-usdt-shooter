@@ -1,6 +1,8 @@
 import { NETWORK, txLink, type DuelStake, type DuelState, type StakeSeat } from '@killpot/shared'
 import type { Game } from '../game/game.ts'
 import { useGame } from '../game/store.ts'
+import { watchLink } from '../watch/store.ts'
+import { CopyLink, Qr, shortLink } from './Qr.tsx'
 import { TEXT } from './text.ts'
 import './duel.css'
 
@@ -12,6 +14,23 @@ const solanaTx = (sig: string, network: DuelStake['network']) =>
 /** Opens this page inside the Phantom app (phones have no wallet in the normal browser). */
 const phantomLink = () =>
   `https://phantom.app/ul/browse/${encodeURIComponent(location.href)}?ref=${encodeURIComponent(location.origin)}`
+
+/** The duel's watch link and its code, so others can follow it on a phone or a big screen. */
+export function WatchInvite() {
+  const room = useGame(s => s.status === 'playing' && /^duel-\d+$/.test(s.room) ? s.room : '')
+  if (!room) return null
+  const url = watchLink(room)
+  return (
+    <div className="watch-invite" data-testid="watch-invite">
+      <Qr text={url} label={TEXT.watch.invite} />
+      <div>
+        <small>{TEXT.watch.invite}</small>
+        <b>{shortLink(url)}</b>
+        <CopyLink url={url} />
+      </div>
+    </div>
+  )
+}
 
 export function DuelEntry({ disabled, onPlay }: { disabled: boolean; onPlay: () => void }) {
   const stakes = useGame(s => s.stakes)
@@ -66,6 +85,7 @@ export function Staking({ game, duel }: { game: Game; duel: DuelState }) {
         <p>{copy.stakedTerms(stake.amount)}. {copy.rules}.</p>
         <small>{copy.feePaid} {copy.stakeRules}</small>
         <small>{copy.stakedDemo(stake.network)}</small>
+        <WatchInvite />
         <button data-testid="cancel" onClick={() => game.leave()}>{copy.leaveStaking}</button>
       </div>
     </main>
@@ -99,6 +119,7 @@ export function Waiting({ game }: { game: Game }) {
         <p>{copy.rules}</p>
         <p>{stakes ? copy.stakedTerms(stakes.amount) : copy.terms}</p>
         <small>{stakes ? copy.stakedDemo(stakes.network) : copy.unlocked}</small>
+        <WatchInvite />
         {locked ? <kbd>{copy.escape}</kbd> :
           <button data-testid="cancel" onClick={() => game.leave()}>{copy.cancel}</button>}
       </div>

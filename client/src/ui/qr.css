@@ -1,0 +1,15 @@
+/* A QR code with its link, and the copy button. */
+.qr { display: block; width: 84px; height: 84px; background: #fff; border-radius: 4px; flex: none; }
+#ui .copy-link { min-height: 36px; padding: 0 12px; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; }
+.copy-link svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; }
+
+/* Players' side: the watch link on the duel screens. */
+.watch-invite { display: flex; align-items: center; gap: 12px; padding: 10px; border: 1px solid #ffffff24; text-align: left; }
+.watch-invite > div { display: grid; gap: 4px; justify-items: start; }
+#ui .watch-invite b { color: var(--amber); font-size: 14px; word-break: break-all; }
+/* Short phone screens: one row, the copy button only. */
+@media (max-height: 490px) {
+  .watch-invite { padding: 0 8px; border: 0; }
+  .watch-invite .qr, #ui .watch-invite b { display: none; }
+  .watch-invite > div { display: flex; align-items: center; gap: 10px; }
+}

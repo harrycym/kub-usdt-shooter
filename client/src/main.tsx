@@ -16,8 +16,11 @@ function Screens({ game }: { game: Game | null }) {
   return <>{game && survival ? <SurvivalGame game={game} /> : <App game={game} />}<LobbyModes /></>
 }
 const show = (game: Game | null) => root.render(<StrictMode><WalletProvider><Screens game={game} /></WalletProvider></StrictMode>)
+/** ?watch opens the duel screen for viewers: no wallet, no seat, nothing to press but the camera. Players never load it. */
+const watch = new URLSearchParams(location.search).has('watch') ? await import('./watch/index.tsx') : null
 // The button is there at once. It says it is loading until the arena is in.
-show(null)
+if (watch) root.render(<StrictMode><watch.WatchApp watcher={null} /></StrictMode>)
+else show(null)
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game')!
 const quality = getState().touch || navigator.hardwareConcurrency <= 4 ? 'mobile' : 'high'
@@ -27,15 +30,24 @@ const camera = new PerspectiveCamera(65, 1, 0.05, 200)
 scene.add(camera)
 
 const look = await createLook({ renderer, scene, camera, quality })
-const game = new Game(renderer, scene, camera, look, quality)
-// For the automatic player in tools/autoplay.mjs. It only reads and presses what a person could.
-if (new URLSearchParams(location.search).has('debug')) Object.assign(window, { killpot: { game, getState, look, renderer } })
-
+const debug = new URLSearchParams(location.search).has('debug')
 let last = performance.now()
-renderer.setAnimationLoop((now) => {
+const loop = (frame: (dt: number) => void) => renderer.setAnimationLoop((now) => {
   const dt = Math.min(0.25, Math.max(0, (now - last) / 1000))
   last = now
-  game.frame(dt)
+  frame(dt)
 })
-setState({ status: 'idle' })
-show(game)
+
+if (watch) {
+  const watcher = new watch.Watcher(scene, camera, look, quality)
+  if (debug) Object.assign(window, { killpot: { watcher, getWatch: watch.getWatch, setWatch: watch.setWatch, look, renderer } })
+  loop((dt) => watcher.frame(dt))
+  root.render(<StrictMode><watch.WatchApp watcher={watcher} /></StrictMode>)
+} else {
+  const game = new Game(renderer, scene, camera, look, quality)
+  // For the automatic player in tools/autoplay.mjs. It only reads and presses what a person could.
+  if (debug) Object.assign(window, { killpot: { game, getState, look, renderer } })
+  loop((dt) => game.frame(dt))
+  setState({ status: 'idle' })
+  show(game)
+}
