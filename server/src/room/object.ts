@@ -1,6 +1,6 @@
 // The Cloudflare side of a room: sockets and clock. The rules are in room.ts.
 import { DurableObject } from 'cloudflare:workers'
-import { SEATS, TICK_RATE, type NetworkName } from '@killpot/shared'
+import { SEATS, TICK_RATE } from '@killpot/shared'
 import { createChain } from '../chain/index.ts'
 import type { Env } from '../env.ts'
 import { lobbyOf } from '../places.ts'
@@ -19,11 +19,7 @@ export class RoomObject extends DurableObject<Env> {
 
   async fetch(request: Request): Promise<Response> {
     const name = new URL(request.url).searchParams.get('room')!
-    this.room ??= new Room({
-      name,
-      chain: createChain(this.env),
-      network: (this.env.KUB_NETWORK ?? 'testnet') as NetworkName,
-    })
+    this.room ??= new Room({ name, chain: createChain(this.env) })
     const room = this.room
     if (room.humans >= SEATS) return new Response('Full', { status: 409 })
 

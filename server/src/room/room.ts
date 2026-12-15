@@ -1,23 +1,458 @@
-// The rules of a room. Nothing here knows about Cloudflare, so it also runs on Node.
-import type { ChainPort, NetworkName } from '@killpot/shared'
+// The rules of a room: who is in, who dies and who gets the chip. Nothing here knows about Cloudflare, so it also runs on Node.
+import {
+  CHARACTERS, COLORS, FLAG, GUN, MATCH, MAX_PITCH, NET, NETWORK, PLAYER, SEATS, SKINS, SPAWNS, STEP, STEP_RATE, TICK_RATE,
+  direction, newPlayerState, rayPlayer, raycast, stepPlayer,
+  type Address, type ChainPort, type CharacterId, type ClientMessage, type Command, type Hex, type OwnState, type PlayerInfo,
+  type PlayerState, type Pose, type Result, type RoomEvent, type RoomMessage,
+} from '@killpot/shared'
+import { keccak256 } from 'viem'
+import { Bot } from './bots.ts'
 
 export interface Link { send(text: string): void; close(): void }
-export interface RoomOptions { name: string; chain: ChainPort; network: NetworkName }
+export interface RoomOptions { name: string; chain: ChainPort; random?: () => number }
+
+const STEPS_PER_TICK = STEP_RATE / TICK_RATE
+const HISTORY = Math.ceil(NET.historySeconds * TICK_RATE)
+/** The oldest view of the world a shot can be judged with, in room steps. Beyond this, aiming at the past would be unfair. */
+const MAX_REWIND = 0.5 * TICK_RATE
+/** How many steps a client may be owed after a network hiccup. */
+const MAX_BUDGET = STEP_RATE / 2
+const MAX_QUEUE = STEP_RATE
+const HELLO_SECONDS = 8
+/** Someone who sends nothing, or does not touch anything, leaves the seat to another. */
+const SILENT_SECONDS = 45
+const IDLE_SECONDS = 180
+const MAX_MESSAGE = 4096
+
+const BOT_NAMES = [
+  'Rusty', 'Nova', 'Blink', 'Tuk', 'Echo', 'Mango', 'Vex', 'Pixel', 'Orbit', 'Dash', 'Koi', 'Zap', 'Moss', 'Juno', 'Riff', 'Bolt',
+]
+
+export interface Player {
+  id: number
+  name: string
+  bot: Bot | null
+  character: CharacterId
+  color: number
+  skin: number
+  address: Address | null
+  chips: number
+  kills: number
+  deaths: number
+  startChips: number
+  state: PlayerState
+  health: number
+  alive: boolean
+  respawnAt: number
+  protectedUntil: number
+  spawnStep: number
+  past: { x: number; y: number; z: number }[]
+  link: Link | null
+  ticket: Hex | null
+  asking: boolean
+  queue: { n: number; view: number; command: Command }[]
+  budget: number
+  ack: number
+  queued: number
+  lastHeard: number
+  lastActive: number
+  events: RoomEvent[]
+}
+
+const r2 = (n: number) => Math.round(n * 100) / 100
+const r3 = (n: number) => Math.round(n * 1000) / 1000
+const isNumber = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n)
+
+function randomHex(): Hex {
+  return `0x${Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => b.toString(16).padStart(2, '0')).join('')}`
+}
+
+function cleanName(name: unknown): string {
+  return typeof name === 'string' ? name.replace(/[^\p{L}\p{N} _.-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 14) : ''
+}
 
 export class Room {
-  private links = new Map<number, Link>()
-  private step = 0
-  private next = 1
-  constructor(_: RoomOptions) {}
-  get humans() { return this.links.size }
-  join(link: Link): number { this.links.set(this.next, link); return this.next++ }
-  leave(id: number) { this.links.delete(id) }
-  message(id: number, text: string) {
-    const m = JSON.parse(text)
-    if (m.t === 'ping') this.links.get(id)?.send(JSON.stringify({ t: 'pong', c: m.c }))
+  readonly players: Player[] = []
+  step = 0
+  phase: 'play' | 'break' = 'play'
+  matchId: Hex = randomHex()
+  private readonly name: string
+  private readonly chain: ChainPort
+  private readonly random: () => number
+  private readonly waiting = new Map<number, { link: Link; since: number }>()
+  private phaseEnds = MATCH.seconds * TICK_RATE
+  private killIndex = 0
+  private recorded = false
+  private nextId = 1
+  private shared: RoomEvent[] = []
+
+  constructor({ name, chain, random = Math.random }: RoomOptions) {
+    this.name = name
+    this.chain = chain
+    this.random = random
+    while (this.players.length < SEATS) this.addBot()
+    this.shared = []
   }
-  tick() {
+
+  /** Seconds since the room started. */
+  get time(): number { return this.step / TICK_RATE }
+  get humans(): number { return this.waiting.size + this.players.filter((p) => p.link).length }
+  /** Every chip in the room. The number on the hologram. */
+  get pot(): number { return this.players.reduce((sum, p) => sum + p.chips, 0) }
+
+  // ---- People coming and going ----
+
+  join(link: Link): number {
+    const id = this.nextId++
+    this.waiting.set(id, { link, since: this.time })
+    return id
+  }
+
+  leave(id: number): void {
+    this.waiting.delete(id)
+    const p = this.find(id)
+    if (!p) return
+    this.remove(p)
+    this.addBot()
+  }
+
+  message(id: number, text: string): void {
+    if (text.length > MAX_MESSAGE) return
+    let m: ClientMessage
+    try { m = JSON.parse(text) } catch { return }
+    if (typeof m !== 'object' || m === null) return
+    const waiting = this.waiting.get(id)
+    if (waiting) {
+      if (m.t === 'hello') this.seat(id, waiting.link, m)
+      else if (m.t === 'ping') send(waiting.link, { t: 'pong', c: m.c })
+      return
+    }
+    const p = this.find(id)
+    if (!p?.link) return
+    if (m.t === 'i') this.receive(p, m)
+    else if (m.t === 'ping') send(p.link, { t: 'pong', c: m.c })
+    else if (m.t === 'entered') this.askWallet(p)
+    else if (m.t === 'profile') {
+      p.name = cleanName(m.name) || p.name
+      if (CHARACTERS.includes(m.character!)) p.character = m.character!
+      if (isNumber(m.skin)) this.wear(p, m.skin)
+      this.shared.push({ e: 'player', player: info(p) })
+    }
+  }
+
+  private seat(id: number, link: Link, hello: Extract<ClientMessage, { t: 'hello' }>): void {
+    this.waiting.delete(id)
+    // The bot that is doing worst leaves its seat.
+    const bot = this.players.filter((p) => p.bot).sort((a, b) => a.kills - b.kills || Number(a.alive) - Number(b.alive))[0]
+    if (!bot) { send(link, { t: 'full' }); link.close(); return }
+    this.remove(bot)
+
+    const known = typeof hello.session === 'string' && /^0x[0-9a-f]{64}$/.test(hello.session)
+    const session = known ? hello.session! : this.chain.newTicket()
+    const p = this.create(id, cleanName(hello.name) || `Player ${100 + Math.floor(this.random() * 900)}`, hello.character)
+    p.link = link
+    p.ticket = keccak256(session)
+    this.enter(p)
+    send(link, {
+      t: 'welcome', id, room: this.name, session, ticket: p.ticket, network: NETWORK, tick: this.step,
+      players: this.players.map(info), pot: this.pot, phase: this.phase, matchId: this.matchId, left: this.left,
+    })
+    if (known) this.askWallet(p)
+  }
+
+  private addBot(): void {
+    const used = new Set(this.players.map((p) => p.name))
+    const free = BOT_NAMES.filter((n) => !used.has(n))
+    const p = this.create(this.nextId++, free[Math.floor(this.random() * free.length)])
+    p.bot = new Bot(this.random)
+    this.enter(p)
+  }
+
+  private create(id: number, name: string, character?: CharacterId): Player {
+    const colors = new Set(this.players.map((p) => p.color))
+    const color = COLORS.findIndex((_, i) => !colors.has(i))
+    return {
+      id, name, bot: null, color, skin: 0, address: null,
+      character: character && CHARACTERS.includes(character) ? character : CHARACTERS[color % CHARACTERS.length],
+      chips: MATCH.chips, startChips: MATCH.chips, kills: 0, deaths: 0,
+      state: newPlayerState(), health: PLAYER.health, alive: false, respawnAt: 0, protectedUntil: 0, spawnStep: 0, past: [],
+      link: null, ticket: null, asking: false, queue: [], budget: MAX_BUDGET, ack: 0, queued: 0,
+      lastHeard: this.time, lastActive: this.time, events: [],
+    }
+  }
+
+  private enter(p: Player): void {
+    this.players.push(p)
+    this.shared.push({ e: 'join', player: info(p), pot: this.pot })
+    this.spawn(p)
+  }
+
+  private remove(p: Player): void {
+    this.players.splice(this.players.indexOf(p), 1)
+    this.shared.push({ e: 'leave', id: p.id, pot: this.pot })
+  }
+
+  private find(id: number): Player | undefined { return this.players.find((p) => p.id === id) }
+
+  // ---- Wallets. The chain is slow: nothing here stops the game ----
+
+  private askWallet(p: Player): void {
+    if (p.asking || p.address || !p.ticket) return
+    p.asking = true
+    this.chain.playerOfTicket(p.ticket).then(async (address) => {
+      if (!address || !this.players.includes(p)) return
+      p.address = address
+      this.shared.push({ e: 'player', player: info(p) })
+    }).catch(() => {}).finally(() => { p.asking = false })
+  }
+
+  /** Only skins the wallet owns. The default one needs nothing. */
+  private wear(p: Player, skin: number): void {
+    if (skin === 0) { p.skin = 0; return }
+    if (!p.address || !SKINS.some((s) => s.id === skin)) return
+    this.chain.skinsOf(p.address).then((owned) => {
+      if (!owned.includes(skin) || !this.players.includes(p)) return
+      p.skin = skin
+      this.shared.push({ e: 'player', player: info(p) })
+    }).catch(() => {})
+  }
+
+  // ---- The clock ----
+
+  private get left(): number { return Math.max(0, (this.phaseEnds - this.step) / TICK_RATE) }
+
+  /** One step of the room. Whoever owns the room calls it 30 times per second. */
+  tick(): void {
     this.step++
-    for (const l of this.links.values()) l.send(JSON.stringify({ t: 's', k: this.step }))
+    this.kickSilent()
+    if (this.step >= this.phaseEnds) this.phase === 'play' ? this.endMatch() : this.startMatch()
+
+    for (const p of this.players) if (!p.alive && this.phase === 'play' && this.step >= p.respawnAt) this.spawn(p)
+    for (const p of [...this.players]) {
+      if (p.bot) this.playBot(p)
+      else this.playQueue(p)
+    }
+    for (const p of this.players) {
+      p.past[this.step % HISTORY] = { x: p.state.x, y: p.state.y, z: p.state.z }
+    }
+    this.publish()
+  }
+
+  private kickSilent(): void {
+    for (const [id, w] of this.waiting) {
+      if (this.time - w.since < HELLO_SECONDS) continue
+      this.waiting.delete(id)
+      w.link.close()
+    }
+    for (const p of [...this.players]) {
+      if (!p.link || (this.time - p.lastHeard < SILENT_SECONDS && this.time - p.lastActive < IDLE_SECONDS)) continue
+      p.link.close()
+    }
+  }
+
+  private playBot(p: Player): void {
+    if (!p.alive || this.phase !== 'play') return
+    const world = { time: this.time, players: this.players, random: this.random }
+    for (let i = 0; i < STEPS_PER_TICK && p.alive; i++) {
+      this.run(p, p.bot!.command(world, STEP), this.step)
+    }
+  }
+
+  /** Runs the steps a client sent, but never faster than the clock: that is what stops speed cheats. */
+  private playQueue(p: Player): void {
+    p.budget = Math.min(MAX_BUDGET, p.budget + STEPS_PER_TICK * 1.03)
+    let item
+    while (p.budget >= 1 && (item = p.queue.shift())) {
+      p.budget--
+      p.ack = item.n
+      if (p.alive && this.phase === 'play') this.run(p, item.command, item.view)
+    }
+  }
+
+  private run(p: Player, command: Command, view: number): void {
+    const { fired } = stepPlayer(p.state, command, STEP)
+    if (fired) this.shoot(p, view)
+  }
+
+  private receive(p: Player, m: Extract<ClientMessage, { t: 'i' }>): void {
+    p.lastHeard = this.time
+    if (!isNumber(m.s) || !isNumber(m.v) || !Array.isArray(m.c)) return
+    const list = m.c.slice(-MAX_QUEUE)
+    const first = m.s + m.c.length - list.length
+    for (const [i, c] of list.entries()) {
+      const n = first + i
+      if (n <= p.queued || !Array.isArray(c) || c.length !== 5 || !c.every(isNumber)) continue
+      const command: Command = {
+        keys: c[0] & 15,
+        right: Math.max(-100, Math.min(100, c[1])),
+        forward: Math.max(-100, Math.min(100, c[2])),
+        yaw: c[3],
+        pitch: Math.max(-MAX_PITCH, Math.min(MAX_PITCH, c[4])),
+      }
+      if (command.keys || command.right || command.forward || command.yaw !== p.state.yaw) p.lastActive = this.time
+      p.queued = n
+      p.queue.push({ n, view: m.v - (list.length - 1 - i) / STEPS_PER_TICK, command })
+    }
+    if (p.queue.length > MAX_QUEUE) p.queue.splice(0, p.queue.length - MAX_QUEUE)
+  }
+
+  // ---- Shots, deaths and respawns ----
+
+  private shoot(p: Player, view: number): void {
+    p.protectedUntil = 0
+    const { x, y, z, yaw, pitch } = p.state
+    const oy = y + PLAYER.eyes
+    const [dx, dy, dz] = direction(yaw, pitch)
+    const wall = raycast(x, oy, z, dx, dy, dz, GUN.range)
+    let reach = wall?.distance ?? GUN.range
+    let victim: Player | null = null
+    let head = false
+    for (const q of this.players) {
+      if (q === p || !q.alive) continue
+      const at = this.where(q, view)
+      const hit = at && rayPlayer(x, oy, z, dx, dy, dz, at.x, at.y, at.z)
+      if (!hit || hit.distance >= reach) continue
+      reach = hit.distance
+      head = hit.head
+      victim = q
+    }
+    this.shared.push({
+      e: 'shot', by: p.id, from: [r2(x), r2(oy), r2(z)], to: [r2(x + dx * reach), r2(oy + dy * reach), r2(z + dz * reach)],
+      hit: victim?.id ?? -1, ...(!victim && wall ? { n: [wall.nx, wall.ny, wall.nz] as [number, number, number] } : {}),
+    })
+    for (const q of this.players) if (q.bot && q !== p && q !== victim && q.alive) q.bot.hear(p, this.time)
+    if (victim && this.time >= victim.protectedUntil) this.damage(p, victim, head)
+  }
+
+  /** Where the shooter was seeing that player. null if they had not respawned yet. */
+  private where(q: Player, view: number): { x: number; y: number; z: number } | null {
+    const t = Math.max(this.step - MAX_REWIND, Math.min(this.step, view))
+    if (t >= this.step - 1 + 1e-6) return t < q.spawnStep ? null : q.state
+    if (t < q.spawnStep) return null
+    const low = Math.floor(t)
+    const a = q.past[low % HISTORY] ?? q.state
+    const b = low + 1 >= this.step ? q.state : q.past[(low + 1) % HISTORY] ?? q.state
+    const k = t - low
+    return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, z: a.z + (b.z - a.z) * k }
+  }
+
+  private damage(by: Player, victim: Player, head: boolean): void {
+    const damage = head ? GUN.headDamage : GUN.damage
+    victim.health = Math.max(0, victim.health - damage)
+    const killed = victim.health === 0
+    by.events.push({ e: 'hit', target: victim.id, damage, head, killed })
+    victim.events.push({
+      e: 'hurt', by: by.id, damage, health: victim.health, from: [r2(by.state.x), r2(by.state.y + PLAYER.eyes), r2(by.state.z)],
+    })
+    if (killed) this.kill(by, victim, head)
+    else victim.bot?.hurt(by, this.time)
+  }
+
+  private kill(killer: Player, victim: Player, head: boolean): void {
+    victim.alive = false
+    victim.respawnAt = this.step + MATCH.respawn * TICK_RATE
+    victim.deaths++
+    killer.kills++
+    const moved = victim.chips > 0 ? 1 : 0
+    victim.chips -= moved
+    killer.chips += moved
+
+    // A kill between bots or guests still has its number, but the chain never hears about it.
+    const index = ++this.killIndex
+    const { matchId } = this
+    const onChain = killer.address !== null || victim.address !== null
+    this.shared.push({ e: 'kill', index, matchId, killer: killer.id, victim: victim.id, head, pot: this.pot, moved, onChain })
+    if (!onChain) return
+    this.recorded = true
+    this.chain.recordKill({ matchId, killIndex: index, killer: killer.address, victim: victim.address })
+      .then((hash) => { if (hash) this.shared.push({ e: 'tx', matchId, index, hash }) })
+      .catch(() => {})
+  }
+
+  private spawn(p: Player): void {
+    // The place farthest from whoever is alive. A little chance, so it cannot be predicted.
+    let best = SPAWNS[0]
+    let most = -Infinity
+    for (const s of SPAWNS) {
+      let near = 40
+      for (const q of this.players) {
+        if (q !== p && q.alive) near = Math.min(near, Math.hypot(q.state.x - s.x, (q.state.y - s.y) * 2, q.state.z - s.z))
+      }
+      const score = near + this.random() * 4
+      if (score > most) { most = score; best = s }
+    }
+    Object.assign(p.state, newPlayerState(), { x: best.x, y: best.y, z: best.z, yaw: best.yaw })
+    p.health = PLAYER.health
+    p.alive = true
+    p.protectedUntil = this.time + MATCH.protection
+    p.spawnStep = this.step
+    p.past = []
+    p.bot?.spawned(p)
+    this.shared.push({ e: 'spawn', id: p.id, x: best.x, y: best.y, z: best.z, yaw: r3(best.yaw) })
+  }
+
+  // ---- Matches ----
+
+  private endMatch(): void {
+    this.phase = 'break'
+    this.phaseEnds = this.step + MATCH.breakSeconds * TICK_RATE
+    const order = [...this.players].sort((a, b) => b.kills - a.kills || a.deaths - b.deaths)
+    const results: Result[] = order.map((p) => ({
+      id: p.id, name: p.name, bot: p.bot !== null, kills: p.kills, deaths: p.deaths, chips: p.chips, change: p.chips - p.startChips,
+    }))
+    this.shared.push({ e: 'end', matchId: this.matchId, results, seconds: MATCH.breakSeconds })
+    if (this.recorded) this.chain.closeMatch(this.matchId, order[0].address).catch(() => {})
+  }
+
+  private startMatch(): void {
+    this.phase = 'play'
+    this.phaseEnds = this.step + MATCH.seconds * TICK_RATE
+    this.matchId = randomHex()
+    this.killIndex = 0
+    this.recorded = false
+    for (const p of this.players) {
+      p.kills = p.deaths = 0
+      p.alive = false
+      // A bot with an empty pocket is no fun to hunt.
+      if (p.bot) p.chips = MATCH.chips
+      p.startChips = p.chips
+    }
+    this.shared.push({ e: 'start', matchId: this.matchId, seconds: MATCH.seconds })
+    for (const p of this.players) this.shared.push({ e: 'player', player: info(p) })
+  }
+
+  // ---- What everyone sees ----
+
+  private publish(): void {
+    const poses = this.players.map((p): Pose => [
+      p.id, r3(p.state.x), r3(p.state.y), r3(p.state.z), r3(p.state.yaw), r3(p.state.pitch),
+      (p.alive ? FLAG.alive : 0) | (p.state.running ? FLAG.running : 0) | (this.time < p.protectedUntil ? FLAG.protected : 0)
+        | (p.state.reload > 0 ? FLAG.reloading : 0) | (p.state.ground ? FLAG.ground : 0),
+    ])
+    // The common part is written once. Only what is private to each player is added.
+    const common = `"k":${this.step},"l":${r2(this.left)},"p":${JSON.stringify(poses)}`
+    const events = this.shared.map((e) => JSON.stringify(e)).join(',')
+    this.shared = []
+    for (const p of [...this.players]) {
+      if (p.link) {
+        const s = p.state
+        const own: OwnState = [s.x, s.y, s.z, s.vx, s.vy, s.vz, s.ground ? 1 : 0, s.cooldown, s.ammo, s.reload, p.health]
+        const mine = p.events.map((e) => JSON.stringify(e)).join(',')
+        const ev = events && mine ? `${events},${mine}` : events || mine
+        p.link.send(`{"t":"s",${common},"a":${p.ack},"y":${JSON.stringify(own)}${ev ? `,"ev":[${ev}]` : ''}}`)
+      }
+      p.events = []
+    }
+  }
+}
+
+function send(link: Link, m: RoomMessage): void {
+  link.send(JSON.stringify(m))
+}
+
+function info(p: Player): PlayerInfo {
+  return {
+    id: p.id, name: p.name, bot: p.bot !== null, character: p.character, color: p.color, skin: p.skin,
+    address: p.address, chips: p.chips, kills: p.kills, deaths: p.deaths,
   }
 }
