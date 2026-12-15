@@ -54,7 +54,7 @@ Game:
 
 Chain:
 
-- [ ] Match and chip contract, with its tests
+- [x] Match, chip and skin contracts, with their tests. Try it: `cd contracts && npm ci && npm test`
 - [ ] Real gas measured on testnet, before spending anything
 - [ ] Deployed and verified on mainnet, with the address in `shared/`
 - [ ] Kills sent from the server, in order
