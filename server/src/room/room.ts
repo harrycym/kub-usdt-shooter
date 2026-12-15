@@ -293,8 +293,11 @@ export class Room {
       this.waiting.delete(id)
       w.link.close()
     }
+    // The idle limit equals a full round. Removing the third guest on the
+    // final tick would put everyone back in warmup instead of showing results.
+    const trioResults = this.trio && (this.phase === 'break' || this.step >= this.phaseEnds)
     for (const p of [...this.players]) {
-      if (!p.link || (this.time - p.lastHeard < SILENT_SECONDS && this.time - p.lastActive < IDLE_SECONDS)) continue
+      if (!p.link || (this.time - p.lastHeard < SILENT_SECONDS && (trioResults || this.time - p.lastActive < IDLE_SECONDS))) continue
       p.link.close()
     }
   }

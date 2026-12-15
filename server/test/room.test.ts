@@ -155,6 +155,27 @@ test('a trio warms up until three guests arrive, reserves seats and never calls 
   assert(room.players.every(p => p.alive && !p.bot && p.kills === 0))
 })
 
+test('a connected but idle trio guest cannot stop the scoreboard on the final tick', () => {
+  const room = new Room({ name: 'trio-idletest', chain: { ...guests, newTicket: unexpected } })
+  const clients = ['A', 'B', 'C'].map(name => connect(room, name))
+  for (let i = 0; i < MATCH.seconds * TICK_RATE; i++) {
+    if (i % TICK_RATE === 0) for (const p of room.players) {
+      const forward = p.id === clients[2].id ? 0 : 1
+      room.message(p.id, JSON.stringify({ t: 'i', s: i + 1, v: room.step, c: [[0, 0, forward, p.state.yaw, 0]] }))
+    }
+    room.tick()
+  }
+  assert.equal(room.phase, 'break')
+  for (const { messages } of clients) {
+    const last = messages.at(-1)
+    assert(last?.t === 's' && last.ev?.some(e => e.e === 'end' && e.results.length === 3))
+  }
+  for (let i = 0; i < MATCH.breakSeconds * TICK_RATE; i++) room.tick()
+  assert.equal(room.humans, 3)
+  room.tick()
+  assert.equal(room.humans, 2)
+})
+
 function duel() {
   const room = new Room({ name: 'duel-1', chain: { ...guests, newTicket: unexpected } })
   const a = connect(room, 'A')
