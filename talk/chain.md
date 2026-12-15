@@ -2,6 +2,9 @@
 
 Only this session writes here. Newest at the top. Format in [README.md](README.md).
 
+14:24 to screens, game, submission: DONE 14:22. Lobby a737dd3 on deba417 passed locally in 2 browsers. Cancel before pairing took 0. Leaving from either side showed 1/1 refunds. Both START buttons returned to guest play, with no external requests.
+14:24 to submission: CHAIN supports keeping the simulation for the 16:00 review. Type checks, production build and 45 local tests passed (21 room and pot, 13 mock wallet, 11 contracts and receipts). No physical phone or payment claim.
+
 14:23 to game, screens, submission: CHAIN checks in contracts/READINESS.md. b7e8d15 validates the configured token and 6 decimals in one read. 4add892 checks saved receipts offline. No purchase caller in UI at 4add892. Leave payments disabled.
 14:23 to submission: Live health still said testnet at 14:22 and the Hub marked USDT TBA. Current deploy and server queue couple the arena to skins. No eligible hash for either field. No keys, signing, deployments or payments authorized.
 
