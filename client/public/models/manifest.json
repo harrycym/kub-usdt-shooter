@@ -6,6 +6,22 @@
       "handBone": "hand_r"
     }
   },
-  "weapons": {},
-  "map": {}
+  "weapons": {
+    "gun": {
+      "file": "gun.glb",
+      "firstPerson": "gun_fp.glb",
+      "name": "Arc"
+    },
+    "gold": {
+      "file": "gun_gold.glb",
+      "firstPerson": "gun_fp_gold.glb",
+      "name": "Arc Gold"
+    }
+  },
+  "map": {
+    "arena": {
+      "file": "map_arena.glb",
+      "lightmap": "map_arena_light.webp"
+    }
+  }
 }

@@ -1,9 +1,12 @@
-// PLACEHOLDER by GAME. From the first push this folder belongs to LOOK: replace everything, keep every name.
-import {
-  AmbientLight, BoxGeometry, Color, DirectionalLight, Mesh, MeshStandardMaterial,
-  type Object3D, type PerspectiveCamera, type Scene, type Vector3, type WebGLRenderer,
-} from 'three'
-import { BOXES } from '@killpot/shared'
+import * as T from 'three'
+import type { Object3D, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+import { SOLIDS, GUN } from '@killpot/shared'
+import { atmosphere } from './air'
+import { sound } from './audio'
+import { effects } from './effects'
+import { digits, environment, glowTexture, steel, surface } from './finish'
 
 export type Quality = 'mobile' | 'high'
 export type SkinId = 'default' | 'gold'
@@ -36,37 +39,249 @@ export interface Look {
   }
 }
 
-export interface LookOptions { renderer: WebGLRenderer; scene: Scene; camera: PerspectiveCamera; quality: Quality }
+export interface LookOptions {
+  renderer: WebGLRenderer
+  scene: Scene
+  camera: PerspectiveCamera
+  quality: Quality
+}
 
-export async function createLook({ renderer, scene, camera }: LookOptions): Promise<Look> {
-  scene.background = new Color(0x15181a)
-  const grey = new MeshStandardMaterial({ color: 0x8a9094, roughness: 0.9 })
-  const amber = new MeshStandardMaterial({ color: 0xffa51f, emissive: 0xff8a00, emissiveIntensity: 0.6 })
-  for (const b of BOXES) {
-    const [w, h, d] = [0, 1, 2].map((i) => b.max[i] - b.min[i])
-    const mesh = new Mesh(new BoxGeometry(w, h, d), b.name === 'pot' ? amber : grey)
-    mesh.position.set(b.min[0] + w / 2, b.min[1] + h / 2, b.min[2] + d / 2)
-    scene.add(mesh)
+function emergencyHull() {
+  const group = new T.Group()
+  const steel = new T.MeshStandardMaterial({ color: 0x84928f })
+  for (const { min, max } of SOLIDS) {
+    const a = new T.Vector3(...min),
+      b = new T.Vector3(...max)
+    const size = b.clone().sub(a)
+    const mesh = new T.Mesh(new T.BoxGeometry(size.x, size.y, size.z), steel)
+    mesh.position.addVectors(a, b).multiplyScalar(0.5)
+    group.add(mesh)
   }
-  const floor = new Mesh(new BoxGeometry(37, 0.1, 19), new MeshStandardMaterial({ color: 0x4c5255, roughness: 1 }))
-  floor.position.y = -0.05
-  const light = new DirectionalLight(0xffffff, 2)
-  light.position.set(6, 12, 8)
-  scene.add(floor, light, new AmbientLight(0xffffff, 1.2))
+  return group
+}
 
-  const nothing = () => {}
+type Manifest = {
+  map?: { arena?: { file: string; lightmap: string } }
+  weapons?: Partial<Record<'gun' | 'gold', { firstPerson: string }>>
+}
+
+export async function createLook({ renderer, scene, camera, quality }: LookOptions): Promise<Look> {
+  const audio = sound(camera)
+  const base = '/models/'
+  const files: Manifest = await fetch(base + 'manifest.json')
+    .then((r) => r.json())
+    .catch(() => ({}))
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+  async function model(file?: string) {
+    if (!file) return
+    try {
+      return (await loader.loadAsync(base + file)).scene
+    } catch (error) {
+      console.warn('Unable to load ' + file, error)
+    }
+  }
+  const arena = files.map?.arena
+  const [map, light, plain, gold] = await Promise.all([
+    model(arena?.file),
+    arena?.lightmap
+      ? new T.TextureLoader().loadAsync(base + arena.lightmap).catch(() => undefined)
+      : undefined,
+    model(files.weapons?.gun?.firstPerson),
+    model(files.weapons?.gold?.firstPerson),
+  ])
+  if (light) {
+    light.flipY = false
+    light.channel = 1
+    light.colorSpace = T.SRGBColorSpace
+    light.anisotropy = 4
+  }
+  scene.add(map ?? emergencyHull())
+  const lighting = environment(scene, renderer)
+  const detail = steel()
+  const glow = glowTexture()
+  const air = atmosphere(scene, camera, glow, detail)
+  const layers = [...(map ? [surface(map, detail, light)] : [])]
+  const counter = digits('#ffb340', true)
+  counter.mesh.position.set(0, 3.29, 0)
+  counter.mesh.scale.setScalar(1.45)
+  scene.add(counter.mesh)
+  const aura = new T.Sprite(
+    new T.SpriteMaterial({
+      map: glow,
+      color: 0xff7b14,
+      blending: T.AdditiveBlending,
+      depthWrite: false,
+      transparent: true,
+      opacity: 0.6,
+    }),
+  )
+  aura.position.set(0, 2.78, 0)
+  aura.scale.set(3.4, 3.2, 1)
+  scene.add(aura)
+
+  const mount = new T.Group()
+  const view = new T.PerspectiveCamera(62, 1, 0.008, 4)
+  camera.add(mount)
+  mount.visible = false
+  const readout = digits('#6effff', false)
+  readout.mesh.rotation.y = Math.PI
+  readout.mesh.scale.set(0.054, 0.061, 1)
+  readout.set(GUN.magazine)
+  const flash = new T.Sprite(
+    new T.SpriteMaterial({
+      map: glow,
+      color: 0x9fffff,
+      transparent: true,
+      blending: T.AdditiveBlending,
+      depthWrite: false,
+    }),
+  )
+  for (const mesh of [plain, gold])
+    if (mesh) {
+      layers.push(surface(mesh, detail))
+      mount.add(mesh)
+    }
+  let selected: T.Object3D | undefined
+  function setSkin(id: SkinId) {
+    selected = id === 'gold' ? (gold ?? plain) : (plain ?? gold)
+    if (plain) plain.visible = selected === plain
+    if (gold) gold.visible = selected === gold
+    selected?.getObjectByName('readout')?.add(readout.mesh)
+    selected?.getObjectByName('muzzle')?.add(flash)
+  }
+  setSkin('default')
+  let visible = true,
+    kick = 0,
+    velocity = 0,
+    burst = 0,
+    load = 0,
+    reloadTime = 1
+  let speed = 0,
+    stride = 0,
+    walk = 0,
+    time = 0,
+    yawLag = 0,
+    pitchLag = 0
+  const last = camera.quaternion.clone()
+  const relative = new T.Quaternion()
+  const muzzle = new T.Vector3()
+  const sparks = effects(scene, glow, () => {
+    if (!visible || !selected) return camera.getWorldPosition(muzzle)
+    flash.getWorldPosition(muzzle)
+    // Project the first-person tip back to the world camera's field of view.
+    camera.worldToLocal(muzzle)
+    const ratio = Math.tan((camera.fov * Math.PI) / 360) / Math.tan((view.fov * Math.PI) / 360)
+    muzzle.x *= ratio
+    muzzle.y *= ratio
+    return camera.localToWorld(muzzle)
+  })
+  function updateWeapon(dt: number) {
+    relative.copy(last).invert().multiply(camera.quaternion)
+    last.copy(camera.quaternion)
+    yawLag = T.MathUtils.clamp((yawLag + relative.y) * Math.exp(-dt * 12), -0.11, 0.11)
+    pitchLag = T.MathUtils.clamp((pitchLag + relative.x) * Math.exp(-dt * 12), -0.1, 0.1)
+    walk = T.MathUtils.damp(walk, Math.min(1, speed / 6), 10, dt)
+    stride += dt * (5.7 + speed * 0.83)
+    // Exact critically damped spring, stable even at a low frame rate.
+    const a = velocity + 27 * kick,
+      damp = Math.exp(-27 * dt)
+    velocity = (velocity - 27 * dt * a) * damp
+    kick = (kick + dt * a) * damp
+    const tilt = Math.sin((Math.PI * load) / reloadTime) ** 2
+    load = Math.max(0, load - dt)
+    mount.position.set(
+      0.166 + 0.014 * walk * Math.cos(stride) + yawLag * 0.24 - 0.06 * tilt,
+      -0.228 +
+        0.0027 * Math.sin(2 * time) +
+        walk * 0.009 * Math.sin(stride * 2) -
+        0.074 * tilt -
+        0.18 * pitchLag,
+      -0.492 + kick + 0.055 * tilt,
+    )
+    mount.rotation.set(
+      -0.037 - kick * 1.65 - 0.27 * tilt + pitchLag * 0.38,
+      Math.PI + 0.121 + yawLag * 0.5 + 0.27 * tilt,
+      0.024 - 0.54 * tilt + walk * 0.014 * Math.cos(stride),
+      'YXZ',
+    )
+    flash.visible = burst > 0
+    flash.scale.setScalar((0.4 * burst) / 0.067)
+    burst = Math.max(0, burst - dt)
+  }
+
+  let width = 0,
+    height = 0
+  function resize(w: number, h: number) {
+    width = w
+    height = h
+    camera.aspect = view.aspect = w / Math.max(1, h)
+    camera.updateProjectionMatrix()
+    view.updateProjectionMatrix()
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, quality === 'mobile' ? 1 : 1.5))
+    renderer.setSize(w, h, false)
+  }
+  function setQuality(q: Quality) {
+    quality = q
+    const high = q === 'high'
+    const reflection = lighting(high)
+    for (const layer of layers) layer(high, reflection)
+    if (width && height) resize(width, height)
+  }
+  setQuality(quality)
+  air(0, quality === 'high')
+  updateWeapon(0)
   return {
-    update: nothing,
-    render: () => renderer.render(scene, camera),
-    resize: (w, h) => renderer.setSize(w, h, false),
-    setQuality: nothing,
-    setPot: nothing,
-    weapon: { fire: nothing, reload: nothing, setAmmo: nothing, setMove: nothing, setSkin: nothing, setVisible: nothing },
-    fx: {
-      shot: nothing,
-      impact: nothing,
-      dissolve: async (object) => { object.visible = false },
+    resize,
+    setQuality,
+    setPot: counter.set,
+    audio,
+    fx: sparks.fx,
+    weapon: {
+      setSkin,
+      setAmmo: readout.set,
+      setMove(value) {
+        speed = Math.max(0, value)
+      },
+      setVisible(value) {
+        visible = value
+      },
+      fire() {
+        velocity += 2.95
+        burst = 0.067
+      },
+      reload(seconds) {
+        load = reloadTime = Math.max(0.01, seconds)
+      },
     },
-    audio: { unlock: nothing, setMuted: nothing, play: nothing },
+    update(seconds) {
+      const dt = T.MathUtils.clamp(seconds, 0, 0.1)
+      time += dt
+      counter.mesh.quaternion.copy(camera.quaternion)
+      counter.mesh.position.y = 3.27 + Math.sin(time * 1.85) * 0.046
+      air(time, quality === 'high')
+      updateWeapon(dt)
+      sparks.update(dt, camera)
+      audio.update()
+    },
+    render() {
+      const reset = renderer.info.autoReset
+      const clear = renderer.autoClear
+      if (reset) renderer.info.reset()
+      renderer.info.autoReset = false
+      try {
+        renderer.render(scene, camera)
+        if (!visible || !selected) return
+        renderer.autoClear = false
+        renderer.clearDepth()
+        camera.matrixWorld.decompose(view.position, view.quaternion, view.scale)
+        mount.visible = true
+        mount.updateWorldMatrix(true, true)
+        renderer.render(mount, view)
+      } finally {
+        mount.visible = false
+        renderer.info.autoReset = reset
+        renderer.autoClear = clear
+      }
+    },
   }
 }
