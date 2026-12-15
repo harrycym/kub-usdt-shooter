@@ -1,6 +1,6 @@
 // What is on the screen while playing. Nothing that does not help to survive the next two seconds.
 import { useRef } from 'react'
-import { NETWORK, txLink } from '@killpot/shared'
+import { NETWORK, profileFor, txLink } from '@killpot/shared'
 import { useGame, type FeedItem } from '../game/store.ts'
 import { cssColor } from './App.tsx'
 import { TEXT } from './text.ts'
@@ -77,12 +77,17 @@ function Crosshair() {
 
 function Body() {
   const health = useGame((s) => s.health)
+  const character = useGame(s => s.players.find(p => p.id === s.me)?.character ?? 'human')
+  const maxHealth = profileFor(character).health
   const ammo = useGame((s) => s.ammo)
   const reloading = useGame((s) => s.reloading)
   return (
     <>
       <div className={`health${health <= 40 ? ' low' : ''}`} data-testid="health">
-        <b aria-label={TEXT.health}>{health}</b><span><i style={{ width: `${health}%` }} /></span>
+        <b>{health}</b>
+        <span role="meter" aria-label={TEXT.health} aria-valuemin={0} aria-valuemax={maxHealth} aria-valuenow={health}>
+          <i style={{ width: `${Math.min(100, health * 100 / maxHealth)}%` }} />
+        </span>
       </div>
       <div className={`ammo${ammo <= 6 ? ' low' : ''}`} data-testid="ammo">
         {reloading ? <small>{TEXT.reloading}</small> : <b aria-label={TEXT.ammo}>{ammo}</b>}

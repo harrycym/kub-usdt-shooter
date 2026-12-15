@@ -1,7 +1,7 @@
 // The rules of a room: who is in, who dies and who gets the chip. Nothing here knows about Cloudflare, so it also runs on Node.
 import {
   CHARACTERS, COLORS, FLAG, GUN, MATCH, MAX_PITCH, NET, NETWORK, PLAYER, SEATS, SKINS, SPAWNS, STEP, STEP_RATE, TICK_RATE,
-  direction, newPlayerState, rayPlayer, raycast, stepPlayer,
+  direction, newPlayerState, profileFor, rayPlayer, raycast, stepPlayer,
   type Address, type ChainPort, type CharacterId, type ClientMessage, type Command, type Hex, type OwnState, type PlayerInfo,
   type DuelState, type PlayerState, type Pose, type Result, type RoomEvent, type RoomMessage,
 } from '@killpot/shared'
@@ -36,7 +36,7 @@ export interface Player {
   id: number
   name: string
   bot: Bot | null
-  character: CharacterId
+  readonly character: CharacterId
   color: number
   skin: number
   address: Address | null
@@ -152,7 +152,7 @@ export class Room {
     else if (m.t === 'entered' && !this.guestOnly) this.askWallet(p)
     else if (m.t === 'profile') {
       p.name = cleanName(m.name) || p.name
-      if (CHARACTERS.includes(m.character!)) p.character = m.character!
+      // Character stats are fixed when the player joins. Only cosmetics and name can change here.
       if (!this.guestOnly && isNumber(m.skin)) this.wear(p, m.skin)
       this.shared.push({ e: 'player', player: info(p) })
     }
@@ -190,14 +190,14 @@ export class Room {
     this.enter(p)
   }
 
-  private create(id: number, name: string, character?: CharacterId): Player {
+  private create(id: number, name: string, requested?: CharacterId): Player {
     const colors = new Set(this.players.map((p) => p.color))
     const color = COLORS.findIndex((_, i) => !colors.has(i))
+    const character = requested && CHARACTERS.includes(requested) ? requested : CHARACTERS[color % CHARACTERS.length]
     return {
-      id, name, bot: null, color, skin: 0, address: null,
-      character: character && CHARACTERS.includes(character) ? character : CHARACTERS[color % CHARACTERS.length],
+      id, name, bot: null, color, character, skin: 0, address: null,
       chips: MATCH.chips, startChips: MATCH.chips, kills: 0, deaths: 0,
-      state: newPlayerState(), health: PLAYER.health, alive: false, respawnAt: 0, protectedUntil: 0, spawnStep: 0, past: [],
+      state: newPlayerState(character), health: profileFor(character).health, alive: false, respawnAt: 0, protectedUntil: 0, spawnStep: 0, past: [],
       link: null, ticket: null, asking: false, queue: [], budget: MAX_BUDGET, ack: 0, queued: 0,
       lastHeard: this.time, lastActive: this.time, events: [],
     }
@@ -435,8 +435,8 @@ export class Room {
       const score = near + this.random() * 4
       if (score > most) { most = score; best = s }
     }
-    Object.assign(p.state, newPlayerState(), { x: best.x, y: best.y, z: best.z, yaw: best.yaw })
-    p.health = PLAYER.health
+    Object.assign(p.state, newPlayerState(p.character), { x: best.x, y: best.y, z: best.z, yaw: best.yaw })
+    p.health = profileFor(p.character).health
     p.alive = true
     p.protectedUntil = this.time + MATCH.protection
     p.spawnStep = this.step

@@ -1,7 +1,7 @@
 // The match as this player lives it: it joins the keys, the socket, the prediction, the others and the look.
 import { MathUtils, Matrix4, Quaternion, Vector3, type PerspectiveCamera, type Scene, type WebGLRenderer } from 'three'
 import {
-  FLAG, GUN, MATCH, NET, PLAYER, SKINS, TICK_RATE, direction, raycast,
+  FLAG, GUN, MATCH, NET, PLAYER, SKINS, TICK_RATE, direction, profileFor, raycast,
   type CharacterId, type Hex, type PlayerInfo, type RoomEvent, type RoomMessage, type StepResult,
 } from '@killpot/shared'
 import type { Look, Quality } from '../look/index.ts'
@@ -114,7 +114,7 @@ export class Game {
     this.input.lock()
   }
 
-  setProfile(profile: Profile): void {
+  setProfile(profile: Pick<Profile, 'name' | 'skin'>): void {
     this.profile = { ...this.profile, ...profile }
     this.net.send({ t: 'profile', ...profile })
   }
@@ -293,14 +293,15 @@ export class Game {
 
   private spawned(e: Extract<RoomEvent, { e: 'spawn' }>): void {
     this.alive = true
-    this.health = PLAYER.health
-    this.self.place(e.x, e.y, e.z)
+    const character = this.me!.character
+    this.health = profileFor(character).health
+    this.self.place(e.x, e.y, e.z, character)
     this.input.yaw = e.yaw
     this.input.pitch = 0
     this.jolt = 0
     this.look.weapon.setVisible(true)
     this.look.weapon.setAmmo(GUN.magazine)
-    setState({ alive: true, health: PLAYER.health, ammo: GUN.magazine, reloading: false, killedBy: null, hurt: [], respawn: 0 })
+    setState({ alive: true, health: this.health, ammo: GUN.magazine, reloading: false, killedBy: null, hurt: [], respawn: 0 })
   }
 
   /** My own body, which I never see, turns into particles in front of the camera. */

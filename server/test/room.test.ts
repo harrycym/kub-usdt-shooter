@@ -4,8 +4,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  CHARACTERS, KEY, MATCH, PLAYER, SEATS, SEND_RATE, STEP, STEP_RATE, TICK_RATE,
-  type ChainPort, type DuelState, type RoomMessage,
+  CHARACTERS, KEY, MATCH, SEATS, SEND_RATE, STEP, STEP_RATE, TICK_RATE, profileFor,
+  type ChainPort, type CharacterId, type DuelState, type RoomMessage,
 } from '@killpot/shared'
 import { Predictor } from '../../client/src/game/predict.ts'
 import { Room } from '../src/room/room.ts'
@@ -15,12 +15,47 @@ const guests: ChainPort = {
   newTicket: () => '0x12', playerOfTicket: unexpected, recordKill: unexpected, closeMatch: unexpected, skinsOf: unexpected,
 }
 
-function connect(room: Room, name: string, session?: string) {
+function connect(room: Room, name: string, session?: string, character?: CharacterId) {
   const messages: RoomMessage[] = []
   const id = room.join({ send: (text) => messages.push(JSON.parse(text)), close: () => room.leave(id) })
-  room.message(id, JSON.stringify({ t: 'hello', name, session }))
+  room.message(id, JSON.stringify({ t: 'hello', name, session, character }))
   return { id, messages }
 }
+
+test('the room locks each free profile, matches client prediction and restores it on respawn', () => {
+  for (const character of CHARACTERS) {
+    const room = new Room({ name: 'trio-profiles', chain: { ...guests, newTicket: unexpected } })
+    const { id, messages } = connect(room, 'A', undefined, character)
+    const [p] = room.players
+    const stats = profileFor(character)
+    assert.equal(p.health, stats.health)
+    p.health -= 10
+    room.message(id, JSON.stringify({ t: 'profile', name: 'B', character: character === 'robot' ? 'fox' : 'robot' }))
+    assert.equal(p.character, character)
+    assert.equal(p.name, 'B')
+    assert.equal(p.health, stats.health - 10)
+    p.alive = false
+    p.respawnAt = room.step + 1
+    room.tick()
+    assert.ok(p.alive)
+    assert.equal(p.health, stats.health)
+    const client = new Predictor()
+    Object.assign(p.state, { x: -12, y: 0, z: -8 })
+    client.place(-12, 0, -8, character)
+    const read = () => ({ keys: KEY.run, right: 0, forward: 100, yaw: -Math.PI / 2, pitch: 0 })
+    for (let i = 0; i < 3; i++) client.advance(STEP, read, false, () => {})
+    room.message(id, JSON.stringify({ t: 'i', ...client.take(), v: room.step }))
+    room.tick()
+    assert.ok(p.state.x > -12)
+    assert.equal(p.state.x, client.state.x)
+    const snapshot = messages.at(-1)
+    assert(snapshot?.t === 's' && snapshot.y[10] === stats.health)
+    client.advance(STEP, read, false, () => {})
+    const predicted = client.state.x
+    client.correct(snapshot.a, snapshot.y, false)
+    assert.equal(client.state.x, predicted)
+  }
+})
 
 test('prediction batches inputs, measures ping in-band and drops old buttons at spawn', () => {
   const room = new Room({ name: 'room-1', chain: guests })
@@ -76,7 +111,7 @@ test('server decides damage, scores, protection and timed respawn from grouped i
     room.tick()
   }
   fire()
-  assert.equal(b.health, PLAYER.health)
+  assert.equal(b.health, profileFor(b.character).health)
   room.message(a.id, JSON.stringify({ t: 'kill', victim: b.id }))
   while (room.time < MATCH.protection) room.tick()
   assert.equal(a.kills, 0)
@@ -94,7 +129,7 @@ test('server decides damage, scores, protection and timed respawn from grouped i
   assert.equal(b.alive, false)
   room.tick()
   assert.equal(b.alive, true)
-  assert.equal(b.health, PLAYER.health)
+  assert.equal(b.health, profileFor(b.character).health)
 })
 
 test('a trio warms up until three guests arrive, reserves seats and never calls the chain', () => {
@@ -117,7 +152,7 @@ test('a trio warms up until three guests arrive, reserves seats and never calls 
   }
   const warmup = b.messages.at(-1)
   assert(warmup?.t === 's' && warmup.l === MATCH.seconds)
-  assert.equal(two.health, PLAYER.health)
+  assert.equal(two.health, profileFor(two.character).health)
   assert.equal(one.kills, 0)
   const pending = room.join({ send: unexpected, close: unexpected })
   assert.equal(room.accepting, false)
