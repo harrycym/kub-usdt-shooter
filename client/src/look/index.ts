@@ -71,7 +71,8 @@ function emergencyHull() {
 }
 
 type Manifest = {
-  map?: { arena?: { file: string; lightmap: string } }
+  // lightmapPhone: a 2048 px copy made at build time (vite.config.ts), for phones.
+  map?: { arena?: { file: string; lightmap: string; lightmapPhone?: string } }
   weapons?: Partial<Record<'gun' | 'gold', { firstPerson: string }>>
 }
 
@@ -91,10 +92,11 @@ export async function createLook({ renderer, scene, camera, quality }: LookOptio
     }
   }
   const arena = files.map?.arena
+  const lightmap = (quality === 'mobile' && arena?.lightmapPhone) || arena?.lightmap
   const [map, fullLight, plain, gold] = await Promise.all([
     model(arena?.file),
-    arena?.lightmap
-      ? new T.TextureLoader().loadAsync(base + arena.lightmap).catch(() => undefined)
+    lightmap
+      ? new T.TextureLoader().loadAsync(base + lightmap).catch(() => undefined)
       : undefined,
     model(files.weapons?.gun?.firstPerson),
     model(files.weapons?.gold?.firstPerson),

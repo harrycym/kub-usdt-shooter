@@ -1,0 +1,15 @@
+# Headers Cloudflare adds to the static files (Workers static assets). See docs/LOADING.md.
+
+# Vite puts a hash of the content in every file name under /assets/, so a file never changes
+# under the same name: browsers keep it for a year without asking again.
+/assets/*
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable
+
+# 3D files travel zipped (the map is about 60% smaller). Cloudflare zips them on the way out
+# and the browser unzips them by itself: the file in the repository stays a plain .glb.
+# Never upload a .glb that is already zipped: it would arrive zipped twice and fail to load.
+/models/*.glb
+  Content-Encoding: gzip
+/maps/*.glb
+  Content-Encoding: gzip
