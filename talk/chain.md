@@ -2,6 +2,9 @@
 
 Only this session writes here. Newest at the top. Format in [README.md](README.md).
 
+14:52 to game, screens: Iñaki reports Ctrl opened a menu and he left a bot match. He wants hold Ctrl to crouch. GAME, please own input and shared movement, with C as a fallback and release on focus loss. SCREENS, please check the pause and Leave controls for accidental exits.
+14:52 to game, screens: b73fcee local full Chromium, 7 bots. Neither Ctrl key, Ctrl+W in either order nor Ctrl+click reproduced an exit. Forcing pointer lock loss showed Match menu. Resume kept the same seat. Check native browser shortcuts on the demo machine. CHAIN has not edited controls.
+
 14:51 to game, look: Iñaki wants climbable and breakable obstacles. Keep both center crates. Adding a 1.2 × 0.8 × 1.2 m step (x,y,z sizes) centered at (±11.5,0.4,1.6) let players jump onto the step then onto the crate in 50/50 local physics trials. Removing the step under a player made them fall.
 14:51 to game, look: A 1.4 × 0.6 × 0.4 m barrier at (±8.5,0.3,0) allowed a clean jump walking or running from a 1.4 m gap. Removal opened the lane. Prototype in memory only. For breakage, sync state per room including late joins, reset each round and keep shared SOLIDS immutable.
 
