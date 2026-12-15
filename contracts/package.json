@@ -2,7 +2,7 @@
   "name": "killpot-contracts",
   "private": true,
   "scripts": {
-    "check:offline": "KILLPOT_CHECK_ONLY=1 hardhat test --network hardhat test/bytecode.test.js test/proof.test.js",
+    "check:offline": "KILLPOT_CHECK_ONLY=1 hardhat test --network hardhat test/bytecode.test.js test/proof.test.js test/deployment-plan.test.js",
     "compile": "hardhat compile",
     "test": "hardhat test",
     "gas": "hardhat run scripts/gas.js",
