@@ -1,7 +1,7 @@
 // Two scripted guests who play simulated 1v1 duels against each other, so the watch screen has a real match to show.
 // They connect like any browser (/ws?mode=duel) and aim with the same brain as the arena bots. No wallet, no stakes.
-// Usage: node tools/duelists.ts [url] [--rounds 1] [--names Nova,Rusty] [--gap 2] [--map foundry|tilt]  (gap: seconds before the rival joins)
-import { FLAG, MAPS, PLAYER, TICK_RATE, mapId, newPlayerState, type Command, type RoomMessage, type RoomEvent } from '@killpot/shared'
+// Usage: node tools/duelists.ts [url] [--rounds 1] [--names Nova,Rusty] [--gap 2] [--map foundry|tilt|rift|drydock]  (gap: seconds before the rival joins)
+import { FLAG, MAPS, PLAYER, TICK_RATE, drydockMap, mapId, newPlayerState, type Command, type RoomMessage, type RoomEvent } from '@killpot/shared'
 import { Predictor } from '../client/src/game/predict.ts'
 import { Bot } from '../server/src/room/bots.ts'
 import type { Player } from '../server/src/room/room.ts'
@@ -40,6 +40,7 @@ function duelist(name: string, character: (typeof characters)[number]): Promise<
     let clock = 0
     let room = ''
     let result = ''
+    let panels = -1
     // How steady the room's snapshots are for this player: viewers must never slow them down.
     const snaps = { count: 0, first: 0, last: 0, gap: 0, at: 0 }
     const world = () => ({ time: tick / TICK_RATE, players: [me!, ...others.values()], random: Math.random })
@@ -96,6 +97,12 @@ function duelist(name: string, character: (typeof characters)[number]): Promise<
         snaps.last = now
         snaps.count++
         tick = Math.abs(msg.k - tick) > 10 ? msg.k : tick + (msg.k - tick) * 0.06
+        // Drydock walls break: move and aim on the map as it is now.
+        if (msg.panels !== undefined && msg.panels !== panels) {
+          panels = msg.panels
+          self.map = drydockMap(panels)
+          bot.setMap(self.map)
+        }
         for (const e of msg.ev ?? []) happened(e)
         for (const pose of msg.p) {
           const p = others.get(pose[0])

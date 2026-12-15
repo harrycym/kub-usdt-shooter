@@ -2,7 +2,7 @@
 // It never sends input. Nothing here changes how the players' own game works.
 import { MathUtils, Vector3, type PerspectiveCamera, type Scene } from 'three'
 import {
-  MAPS, NET, PLAYER, TICK_RATE, clearLine, direction, raycast,
+  INTACT, MAPS, NET, PLAYER, TICK_RATE, clearLine, direction, drydockMap, raycast,
   type ArenaMap, type LiveDuel, type MapId, type RoomEvent, type TiltFrame, type WatchMessage,
 } from '@killpot/shared'
 import type { Look, Quality } from '../look/index.ts'
@@ -24,28 +24,45 @@ const SIGHT = 78
 const HOLD_MS = 1100
 type Spot = [number, number, number]
 /**
- * Places high up where a camera can see a whole hall. Foundry: the four corners of each hall, the middle of its long walls
- * and of its end wall (over the bridge the hull is too low). Tilt: under the roof, over the corners, the sides and the ends.
+ * Places high up where a camera can see a whole hall. Foundry and Drydock: the four corners of each hall, the middle of its
+ * long walls and of its end wall (over the bridge the hull is too low). Tilt: under the roof, over the corners, the sides
+ * and the ends. Rift: see below.
  */
+const FOUNDRY_SPOTS: Spot[] = [-1, 1].flatMap((side) => [
+  [side * 17.4, 6.2, -8.5], [side * 17.4, 6.2, 8.5], [side * 11, 6.4, -8.6], [side * 11, 6.4, 8.6], [side * 17.6, 6.2, 0],
+] as Spot[])
 const SPOTS: Record<MapId, Spot[]> = {
-  foundry: [-1, 1].flatMap((side) => [
-    [side * 17.4, 6.2, -8.5], [side * 17.4, 6.2, 8.5], [side * 11, 6.4, -8.6], [side * 11, 6.4, 8.6], [side * 17.6, 6.2, 0],
-  ] as Spot[]),
+  foundry: FOUNDRY_SPOTS,
+  // The Drydock is the Foundry's hull with other cover inside.
+  drydock: FOUNDRY_SPOTS,
   tilt: [
     ...[-1, 1].flatMap((side) => [
       [side * 17.5, 7, -10.5], [side * 17.5, 7, 10.5], [side * 9, 7.2, -11], [side * 9, 7.2, 11], [side * 18, 7, 0],
     ] as Spot[]),
     [0, 7.5, -11], [0, 7.5, 11],
   ],
+  // Rift: the middle of the long walls and over the ends; the corners are often behind a tank or a post.
+  rift: [
+    ...[-1, 1].flatMap((side) => [
+      [side * 8, 7.2, -11.3], [side * 8, 7.2, 11.3], [side * 15.3, 7, 5], [side * 15.3, 7, -5], [side * 15, 7, side * 11],
+    ] as Spot[]),
+    [0, 7.5, -11.3], [0, 7.5, 11.3],
+  ],
 }
 /** While nobody is in play: high places and what they look at, each held for a few seconds. Every line of sight is clear. */
+const FOUNDRY_TOUR: [Spot, Spot][] = [
+  [[17.4, 6.2, -8.5], [9, 0.8, 0]], [[-11, 6.4, -8.6], [-11, 0.8, 3]], [[17.6, 6.2, 0], [5, 1, 0]],
+  [[-17.4, 6.2, 8.5], [-9, 0.8, 0]], [[11, 6.4, -8.6], [11, 0.8, 3]], [[-17.6, 6.2, 0], [-5, 1, 0]],
+]
 const TOUR: Record<MapId, [Spot, Spot][]> = {
-  foundry: [
-    [[17.4, 6.2, -8.5], [9, 0.8, 0]], [[-11, 6.4, -8.6], [-11, 0.8, 3]], [[17.6, 6.2, 0], [5, 1, 0]],
-    [[-17.4, 6.2, 8.5], [-9, 0.8, 0]], [[11, 6.4, -8.6], [11, 0.8, 3]], [[-17.6, 6.2, 0], [-5, 1, 0]],
-  ],
+  foundry: FOUNDRY_TOUR,
+  drydock: FOUNDRY_TOUR,
   tilt: [
     [[17.5, 7, -10.5], [0, 2.6, 0]], [[0, 7.5, 11], [0, 2.6, -2]], [[-17.5, 7, 10.5], [0, 2.6, 0]], [[-18, 7, 0], [0, 2.6, 0]],
+  ],
+  rift: [
+    [[8, 7.2, 11.3], [0, 2.6, 0]], [[-15.3, 7, -5], [0, 2.6, 0]], [[0, 7.5, -11.3], [0, 2.6, 0]], [[15.3, 7, 5], [0, 2.6, 0]],
+    [[-8, 7.2, -11.3], [0, 2.6, 0]],
   ],
 }
 const TOUR_SECONDS = 8
@@ -74,6 +91,9 @@ export class Watcher {
   /** Events and health wait here until the step they belong to is on screen. */
   private pending: { k: number; e: RoomEvent }[] = []
   private healths: { k: number; h: Record<number, number> }[] = []
+  /** Drydock: which wall panels stand, by step, so they break when the shot that breaks them is on screen. */
+  private docks: { k: number; panels: number; cracked: number }[] = []
+  private dockMask = INTACT
   private looking = 0
   private next = 0
   private tries = 0
@@ -257,6 +277,7 @@ export class Watcher {
     this.remotes.clear()
     this.pending = []
     this.healths = []
+    this.docks = []
     this.down = this.killer = -1
     this.look.setPot(0)
     setWatch({ players: [], health: {}, duel: null, results: null, feed: [], banner: null, follow: -1, viewers: 0 })
@@ -275,6 +296,7 @@ export class Watcher {
       // A room from before the arenas came in has no map: it is the Foundry.
       this.map = MAPS[m.map ?? 'foundry'] ?? MAPS.foundry
       this.look.selectMap(this.map.id)
+      if (this.map.id === 'drydock') this.dock(m.panels, m.cracked, m.tick, true)
       this.tick = m.tick
       for (const p of m.players) this.remotes.add(p)
       this.look.setPot(m.pot)
@@ -295,6 +317,7 @@ export class Watcher {
         else this.pending.push({ k, e })
       }
       if (m.tilt && this.map.id === 'tilt') this.table(m.k, m.tilt)
+      if (m.panels !== undefined && this.map.id === 'drydock') this.docks.push({ k: m.k, panels: m.panels, cracked: m.cracked ?? 0 })
       this.remotes.push(m.k, m.p)
       this.healths.push({ k: m.k, h: Object.fromEntries(m.p.map((p, i) => [p[0], m.h[i]])) })
       setWatch({ left: Math.ceil(m.l), viewers: m.n })
@@ -312,7 +335,15 @@ export class Watcher {
         name = p.name
       }
     }
-    this.look.pinball(k - TABLE_SHIFT, frame, high ? name + '   ' + high + ' PTS' : '')
+    this.look.pinball(k - TABLE_SHIFT, frame, high ? name + '   ' + high + ' PTS' : '', 0)
+  }
+
+  /** The Drydock's walls as of step `k`. The cameras see through panels that are down. */
+  private dock(panels: number | undefined, cracked: number | undefined, k: number, reset = false): void {
+    const mask = this.look.dockState(panels, cracked, k, reset)
+    if (!reset && mask === this.dockMask) return
+    this.dockMask = mask
+    this.map = drydockMap(mask)
   }
 
   /** Plays what happened up to the step on screen. */
@@ -320,6 +351,10 @@ export class Watcher {
     let done = 0
     while (done < this.pending.length && this.pending[done].k <= view) this.happened(this.pending[done++].e)
     if (done) this.pending.splice(0, done)
+    while (this.docks.length && this.docks[0].k <= view) {
+      const d = this.docks.shift()!
+      this.dock(d.panels, d.cracked, d.k)
+    }
     let h: Record<number, number> | null = null
     while (this.healths.length && this.healths[0].k <= view) h = this.healths.shift()!.h
     if (h) setWatch({ health: { ...getWatch().health, ...h } })

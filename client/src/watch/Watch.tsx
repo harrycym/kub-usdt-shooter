@@ -256,7 +256,7 @@ function Idle({ watcher }: { watcher: Watcher | null }) {
   const duels = useWatch((s) => s.duels)
   const loading = !watcher
   const text = loading ? copy.loading : status === 'connecting' ? copy.connecting : status === 'full' ? copy.full :
-    wanted ? copy.lookingFor(wanted, map) : copy.looking
+    wanted ? copy.lookingFor(wanted, map === 'foundry' ? '' : copy.arena[map]) : copy.looking
   const others = duels.filter((d) => d.room !== wanted || d.map !== map)
   return (
     <section className="idle" data-testid="idle">

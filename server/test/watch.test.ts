@@ -228,3 +228,19 @@ test('a duel on the pinball table tells viewers its arena and sends them the tab
   room.leave(a.id)
   room.leave(b.id)
 })
+
+test('viewers of a Drydock duel get the wall panels in the welcome and in every snapshot', () => {
+  const room = new Room({ name: 'duel-1', map: 'drydock', chain: guests })
+  const a = connect(room, 'A')
+  room.tick()
+  const b = connect(room, 'B')
+  const v = viewer(room)
+  const welcome = v.messages[0]
+  assert.ok(welcome.t === 'watch' && welcome.map === 'drydock' && typeof welcome.panels === 'number')
+  for (let i = 0; i < VIEW_EVERY * 2; i++) room.tick()
+  const { snapshots } = seen(v.messages)
+  assert.ok(snapshots.length >= 2)
+  for (const s of snapshots) assert.ok(s.t === 'w' && typeof s.panels === 'number' && typeof s.cracked === 'number')
+  room.leave(a.id)
+  room.leave(b.id)
+})
