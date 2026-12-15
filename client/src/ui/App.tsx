@@ -9,7 +9,7 @@ import { EndScreen } from './EndScreen.tsx'
 import { Lobby, savedPilot, trioInvite, type Pilot } from './Lobby.tsx'
 import { Hud } from './Hud.tsx'
 import { LiveStandings } from './Standings.tsx'
-import { Pause } from './Pause.tsx'
+import { LeaveButton, Pause } from './Pause.tsx'
 import { TouchControls } from './TouchControls.tsx'
 import { TEXT } from './text.ts'
 import './ui.css'
@@ -95,7 +95,7 @@ function Rotate({ game }: { game: Game }) {
     <div className="rotate">
       <i />{TEXT.rotate}
       {duel && <small>{TEXT.duel.exit}</small>}
-      <button onClick={() => game.leave()}>{TEXT.lobby}</button>
+      <LeaveButton game={game} label={TEXT.lobby} />
     </div>
   ) : null
 }

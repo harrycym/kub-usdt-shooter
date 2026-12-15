@@ -159,3 +159,16 @@
   .rotate i { animation: none; rotate: -90deg; }
   .health i { transition: none; }
 }
+
+.exit-check {
+  width: min(420px, calc(100% - 32px)); box-sizing: border-box; padding: 24px 16px;
+  border: solid var(--line); border-width: 2px 0 1px; border-top-color: var(--amber);
+  background: linear-gradient(115deg, #1a2936, #071019); color: var(--ink);
+  font: 500 15px/1.45 system-ui, sans-serif; text-align: center; pointer-events: auto;
+}
+.exit-check::backdrop { background: #03080fde; }
+#ui .exit-check h2 { font-size: 24px; text-transform: uppercase; font-weight: 900; }
+#ui .exit-check p { margin: 8px auto 20px; max-width: 34ch; color: var(--dim); }
+.exit-check .menu-actions { justify-content: center; }
+#ui .exit-check button { flex: 1; max-width: 164px; padding-inline: 6px; }
+#ui .exit-check .confirm-exit { border-color: #f584737a; color: #ffb6aa; background: #472124; }

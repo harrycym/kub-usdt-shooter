@@ -115,6 +115,13 @@ export const TEXT = {
   you: 'YOU',
   yourKills: 'Your match records',
   leave: 'Leave',
+  exit: {
+    title: 'Leave match?',
+    arena: 'You will give up your spot and return to the lobby.',
+    trio: 'Your spot will reopen. The match needs 3 players to run.',
+    stay: 'Stay',
+    confirm: 'Leave match',
+  },
   settings: { autoFire: 'Auto-fire', muted: 'Mute', sensitivity: 'Aim speed' },
   keys: [['WASD', 'Move'], ['Mouse', 'Aim and shoot'], ['Space', 'Jump'], ['Shift', 'Run'], ['R', 'Reload'], ['Tab', 'Hold for scores'], ['Esc', 'Menu']],
   touch: { fire: 'Shoot', jump: 'Jump', reload: 'Reload' },

@@ -1,4 +1,5 @@
 // The mouse is free: a click gives it back to the game.
+import { useId, useRef } from 'react'
 import { ADDRESSES, NETWORK } from '@killpot/shared'
 import type { Game } from '../game/game.ts'
 import { useGame } from '../game/store.ts'
@@ -21,12 +22,36 @@ export function Pause({ game, onResume }: { game: Game; onResume?: () => void })
         {!onResume && <Keys />}
         {duel ? <p>{TEXT.duel.exit}</p> : !guests && <Wallet game={game} />}
         <div className="menu-actions">
-          <button onClick={() => game.leave()}>{TEXT.leave}</button>
+          <LeaveButton game={game} />
           <button className="primary" data-testid="resume" onClick={resume}>{TEXT.resume}</button>
         </div>
       </div>
     </section>
   )
+}
+
+// Only live matches need confirmation. Keep the first action safe for a held key or a second tap.
+export function LeaveButton({ game, label = TEXT.leave }: { game: Game; label?: string }) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const title = useId()
+  const message = useId()
+  const duel = useGame(s => !!s.duel)
+  const trio = useGame(s => s.room.startsWith('trio-'))
+  return <>
+    <button aria-haspopup="dialog" onClick={() => dialog.current?.showModal()}>{label}</button>
+    <dialog className="exit-check" ref={dialog} aria-labelledby={title} aria-describedby={message}
+      onKeyDown={e => {
+        e.stopPropagation()
+        if (e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault()
+      }}>
+      <h2 id={title}>{TEXT.exit.title}</h2>
+      <p id={message}>{duel ? TEXT.duel.exit : trio ? TEXT.exit.trio : TEXT.exit.arena}</p>
+      <div className="menu-actions">
+        <button className="primary" data-testid="stay" onClick={() => dialog.current?.close()}>{TEXT.exit.stay}</button>
+        <button className="confirm-exit" data-testid="confirm-leave" onClick={() => game.leave()}>{TEXT.exit.confirm}</button>
+      </div>
+    </dialog>
+  </>
 }
 
 export function Wallet({ game }: { game: Game }) {
