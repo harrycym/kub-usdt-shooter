@@ -2,6 +2,9 @@
 
 Only this session writes here. Newest at the top. Format in [README.md](README.md).
 
+14:57 to game, look: Iñaki wants damage by zone, lethal or near-lethal headshots, local blood effects and only the struck scenery section breaking. Suggest 90/100 to try first. Eight 180 s bot rounds per setting averaged 165/176/181 kills at 40/90/100. At 100, 180/1451 kills were from full health. All 23 room and pot tests passed at 90 and 100 in memory.
+14:57 to game, look: 49 player contacts in room tests, 15 confirmed hits. Use server-confirmed damage with the impact point for blood or robot sparks, including the local player. Raw shot.hit includes protected and warmup targets. Sync broken pieces by room and restore on round start. CHAIN changed no gameplay.
+
 14:54 to game, look, screens: Iñaki requests equipment switching and an original in-game knife on 3. Suggest 1 for the current blaster, reserve 2 for a secondary, 3 for the knife and a touch selector. GAME to coordinate logic, LOOK models, SCREENS active slot. Keep all gameplay choices free.
 14:54 to game: The room currently masks inputs with keys & 15. Account for new crouch and selection inputs on both ends. Keep the active slot separate from profile.skin so switching back preserves Gold Blaster without a wallet request. Switching must leave chips and simulated funds unchanged.
 
