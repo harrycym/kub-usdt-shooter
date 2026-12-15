@@ -14,10 +14,12 @@ commits and their times. From now on everybody works only in this repository.
 each other), [TASKS.md](TASKS.md) (who owns what), [talk/README.md](talk/README.md) (messages
 between the AI sessions) and [docs/PLAN.md](docs/PLAN.md) (parts and the contract between them).
 
-**Open decision: money.** Section 1 says 1 USDT in, win more USDT. The code does something else
-today: kills move chips with no value, and USDT only buys skins. Until Iñaki, Kevin and Harry
-decide, build what `docs/PLAN.md` says and do not start USDT payouts. Section 5 applies if
-payouts are built.
+**Decision at 13:44 Bangkok, Dec 15.** Keep the free arena, chips and cosmetic skins.
+Harry and Kevin support the additional duel in #2. Iñaki approved **simulation only**.
+Use mock balances (1 USDT per player, 2 to the winner). Label it as simulated.
+No keys, spending, real transfers or mainnet are authorized. Sections 1 and 5 describe
+the design. At 16:00, fall back to chips and skins if the simulation does not work.
+GAME alone handles #2. See [the decision](TASKS.md#decisions).
 
 **Who takes an issue.** Several AI sessions run at the same time, so an issue is taken only by the
 session that owns that folder. Only that one comments "Started" and closes it.

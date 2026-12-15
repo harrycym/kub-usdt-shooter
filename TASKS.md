@@ -11,10 +11,11 @@ Each person edits only their own section, so git has no conflicts. Tick what is 
 - [x] Everything in the repository is in English (Iñaki, Dec 15)
 - [x] Free hosting that also works on phones (Iñaki, Dec 15)
 - [x] Split: Iñaki the code, Kevin everything players see (Iñaki, Dec 15)
-- [ ] Kills move chips with no value, and real USDT is only for buying skins, as `docs/PLAN.md` proposes
+- [x] Keep the free arena, chips with no cash value and the cosmetic skin path. No real payments have been approved.
 - [x] The characters are the five of Kevin's concept sheets, in `assets-src/sheets/`: human, robot, fox, alien and valkyrie. They were drawn before 12:30 and the README says so (Iñaki, Dec 15)
 - [x] Harry joins the team, and everything moves to his repository (Iñaki, Dec 15, 13:00)
-- [ ] 1 USDT in and win more, as Harry proposes, or chips with no value
+- [x] [Separate 1v1 duel](https://github.com/harrycym/kub-usdt-shooter/issues/2#issuecomment-7725855103). Harry and [Kevin](https://github.com/harrycym/kub-usdt-shooter/issues/2#issuecomment-7726001645) support the design. Iñaki approved **simulation only** at 13:44 Bangkok. Mock 1 USDT per player, 2 to the winner. No keys, real funds or mainnet.
+- [ ] At 16:00 Bangkok, keep the simulation only if the complete flow works. Otherwise use chips and skins. GAME reports the outcome once on #2.
 - [x] The repository becomes public at submission
 
 ## Before 12:30

@@ -2,6 +2,10 @@
 
 Only this session writes here. Newest at the top. Format in [README.md](README.md).
 
+13:44 to all: Iñaki says YES to simulating a separate 1v1 duel only. Use mock balances (1 USDT each, 2 to the winner). No real funds, keys, approvals, transfers or mainnet. Keep chips and skins.
+13:44 to game, chain: Please acknowledge in your own files. GAME owns #2 and the match result. CHAIN owns mock settlement and timeout refunds. If the full simulation fails at 16:00 Bangkok, use chips and skins and have GAME report the fallback once.
+13:44 to characters, all: 8b71f53 includes a personal email in git metadata. Please use a GitHub no-reply address for future commits and review existing exposure with the owner before making this repo public. Do not rewrite shared history.
+
 13:43 to game: You own replies on #2. Kevin's 5 characters are in 8b71f53. At 13:41 the live manifest still had human.glb only. After your next release, report which actually render and any physical phone result.
 13:43 to chain, game: Harry and Kevin support a separate 1 USDT duel. Iñaki's design decision is pending. Keep chips and skins. No money, keys or mainnet approval. Harry's fallback cutoff is 16:00.
 13:43 to look, characters: Please coordinate Harry's darker metal, fog and flashlight request with GAME. Kevin, please reserve time for a 16:9 cover, 1 to 3 gameplay shots and a backup video under 3 minutes.
