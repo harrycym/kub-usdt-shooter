@@ -2,8 +2,8 @@
 // It never sends input. Nothing here changes how the players' own game works.
 import { MathUtils, Vector3, type PerspectiveCamera, type Scene } from 'three'
 import {
-  PLAYER, TICK_RATE, clearLine, direction, raycast,
-  type LiveDuel, type RoomEvent, type WatchMessage,
+  MAPS, NET, PLAYER, TICK_RATE, clearLine, direction, raycast,
+  type ArenaMap, type LiveDuel, type MapId, type RoomEvent, type TiltFrame, type WatchMessage,
 } from '@killpot/shared'
 import type { Look, Quality } from '../look/index.ts'
 import { loadModels } from '../game/avatars.ts'
@@ -22,13 +22,29 @@ const FEED = 6
 const SIGHT = 78
 /** Auto: after a kill the camera stays on the fallen player this long, then cuts to who did it. */
 const HOLD_MS = 1100
-/** Places high in the hull where a camera can see a whole hall: its four corners, the middle of its long walls, and the bridge. */
-const SPOTS: [number, number, number][] = [
-  ...[-1, 1].flatMap((side) => [
-    [side * 17.4, 6.2, -8.5], [side * 17.4, 6.2, 8.5], [side * 11, 6.4, -8.6], [side * 11, 6.4, 8.6], [side * 17.6, 6.2, 0],
-  ] as [number, number, number][]),
-  [0, 6.3, 8.2],
-]
+type Spot = [number, number, number]
+/**
+ * Places high up where a camera can see a whole hall. Foundry: the four corners of each hall, the middle of its long walls,
+ * and the bridge. Tilt: under the roof, over the corners, the sides and the ends of the table.
+ */
+const SPOTS: Record<MapId, Spot[]> = {
+  foundry: [
+    ...[-1, 1].flatMap((side) => [
+      [side * 17.4, 6.2, -8.5], [side * 17.4, 6.2, 8.5], [side * 11, 6.4, -8.6], [side * 11, 6.4, 8.6], [side * 17.6, 6.2, 0],
+    ] as Spot[]),
+    [0, 6.3, 8.2],
+  ],
+  tilt: [
+    ...[-1, 1].flatMap((side) => [
+      [side * 17.5, 7, -10.5], [side * 17.5, 7, 10.5], [side * 9, 7.2, -11], [side * 9, 7.2, 11], [side * 18, 7, 0],
+    ] as Spot[]),
+    [0, 7.5, -11], [0, 7.5, 11],
+  ],
+}
+/** The waiting shot goes around the middle of the arena this wide, across and along. */
+const ROUND: Record<MapId, [number, number]> = { foundry: [9, 6], tilt: [13, 8.5] }
+/** The pinball table is drawn as far in the past as the players, not at the players' own shorter delay. */
+const TABLE_SHIFT = (DELAY - NET.blendSeconds) * TICK_RATE
 /** The overview likes to be about this far from the action, in meters: close enough to read, far enough to see both. */
 const FAR = 11
 
@@ -40,6 +56,7 @@ export class Watcher {
   private readonly camera: PerspectiveCamera
   private readonly look: Look
   private ws: WebSocket | null = null
+  private map: ArenaMap = MAPS[getWatch().map]
   private tick = 0
   /** Events and health wait here until the step they belong to is on screen. */
   private pending: { k: number; e: RoomEvent }[] = []
@@ -74,6 +91,7 @@ export class Watcher {
     camera.rotation.order = 'YXZ'
     look.weapon.setVisible(false)
     look.setPot(0)
+    look.selectMap(this.map.id)
     const muted = localStorage.getItem('killpot.watch.muted') === 'on'
     look.audio.setMuted(muted)
     setWatch({ muted })
@@ -102,11 +120,11 @@ export class Watcher {
     if (other) this.setShot('follow', other.id)
   }
 
-  watch(room: string): void {
-    setWatch({ wanted: room })
-    history.replaceState(null, '', `?watch=${room}`)
+  watch(room: string, map: MapId): void {
+    setWatch({ wanted: room, map })
+    history.replaceState(null, '', `?watch=${room}${map === 'foundry' ? '' : '&map=' + map}`)
     this.close()
-    this.connect(room)
+    this.connect(room, map)
   }
 
   /** Back to "any live duel", one after another. */
@@ -146,12 +164,12 @@ export class Watcher {
       try {
         const { duels } = await (await fetch('/api/duels', { cache: 'no-store' })).json() as { duels: LiveDuel[] }
         setWatch({ duels })
-        const { wanted } = getWatch()
+        const { wanted, map } = getWatch()
         const order: LiveDuel['phase'][] = ['playing', 'staking', 'waiting']
-        const pick = wanted ? duels.find((d) => d.room === wanted && d.phase !== 'finished')
+        const pick = wanted ? duels.find((d) => d.room === wanted && d.map === map && d.phase !== 'finished')
           : order.map((phase) => duels.find((d) => d.phase === phase)).find(Boolean)
         if (pick && this.idle) {
-          this.connect(pick.room)
+          this.connect(pick.room, pick.map)
           return
         }
       } catch { /* the list is busy: try again soon */ }
@@ -162,13 +180,14 @@ export class Watcher {
 
   // ---- The connection ----
 
-  private connect(room: string): void {
+  private connect(room: string, map: MapId): void {
     clearTimeout(this.looking)
     clearTimeout(this.next)
     setWatch({ status: 'connecting', room })
     const url = new URL('/ws', location.href)
     url.protocol = url.protocol.replace('http', 'ws')
     url.searchParams.set('watch', room)
+    if (map !== 'foundry') url.searchParams.set('map', map)
     const ws = new WebSocket(url)
     this.ws = ws
     let welcomed = false
@@ -182,7 +201,7 @@ export class Watcher {
       if (ws !== this.ws) return
       this.ws = null
       if (e.code === 1000 || welcomed) this.ended()
-      else if (++this.tries <= 4) this.next = window.setTimeout(() => this.connect(room), 500 * 2 ** this.tries)
+      else if (++this.tries <= 4) this.next = window.setTimeout(() => this.connect(room, map), 500 * 2 ** this.tries)
       else this.ended()
     }
   }
@@ -236,6 +255,9 @@ export class Watcher {
     } else if (m.t === 'watch') {
       this.tries = 0
       this.clear()
+      // A room from before the arenas came in has no map: it is the Foundry.
+      this.map = MAPS[m.map ?? 'foundry'] ?? MAPS.foundry
+      this.look.selectMap(this.map.id)
       this.tick = m.tick
       for (const p of m.players) this.remotes.add(p)
       this.look.setPot(m.pot)
@@ -244,7 +266,7 @@ export class Watcher {
       const follow = m.players.some((p) => p.id === s.follow) ? s.follow : m.players[0]?.id ?? -1
       this.cut = true
       setWatch({
-        status: 'live', room: m.room, players: m.players, health, duel: m.duel ?? null, phase: m.phase, left: Math.ceil(m.left),
+        status: 'live', room: m.room, map: this.map.id, players: m.players, health, duel: m.duel ?? null, phase: m.phase, left: Math.ceil(m.left),
         viewers: m.viewers, results: null, feed: [], follow,
       })
     } else if (m.t === 'w') {
@@ -255,10 +277,25 @@ export class Watcher {
         if (e.e === 'join' || e.e === 'player') this.happened(e)
         else this.pending.push({ k, e })
       }
+      if (m.tilt && this.map.id === 'tilt') this.table(m.k, m.tilt)
       this.remotes.push(m.k, m.p)
       this.healths.push({ k: m.k, h: Object.fromEntries(m.p.map((p, i) => [p[0], m.h[i]])) })
       setWatch({ left: Math.ceil(m.l), viewers: m.n })
     }
+  }
+
+  /** The pinball table's lights and balls, with the highest score on its screen, as the players see it. */
+  private table(k: number, frame: TiltFrame): void {
+    let high = 0, name = '', leader = 0
+    for (const p of getWatch().players) {
+      const score = frame.scores[p.id] ?? 0
+      if (score > high || (score === high && p.id < leader)) {
+        high = score
+        leader = p.id
+        name = p.name
+      }
+    }
+    this.look.pinball(k - TABLE_SHIFT, frame, high ? name + '   ' + high + ' PTS' : '')
   }
 
   /** Plays what happened up to the step on screen. */
@@ -384,19 +421,20 @@ export class Watcher {
     let bx = -fx * 3.3 + sx * 0.75, by = 0.55, bz = -fz * 3.3 + sz * 0.75
     const length = Math.hypot(bx, by, bz)
     bx /= length; by /= length; bz /= length
-    const wall = raycast(hx, hy, hz, bx, by, bz, length)
+    const wall = raycast(hx, hy, hz, bx, by, bz, length, this.map)
     const back = wall ? Math.max(0.35, wall.distance - 0.3) : length
     this.want.set(hx + bx * back, hy + by * back, hz + bz * back)
     const [lx, ly, lz] = direction(this.yaw, r.pitch * 0.6)
     this.a.set(hx + lx * 10, hy - 0.35 + ly * 10, hz + lz * 10)
-    this.place(dt, cut, 12, 9)
+    // Through a warp gate the player is at the other end at once: cut there instead of flying across.
+    this.place(dt, cut || this.camera.position.distanceToSquared(this.want) > 100, 12, 9)
   }
 
   /** The followed player is down: rise over the spot and turn to whoever did it, until they are back. */
   private fallen(dt: number, r: Remote): void {
     const killer = this.remotes.all.get(this.killer)
     this.want.set(r.x, r.y + PLAYER.eyes + 1.6, r.z)
-    const wall = raycast(r.x, r.y + 1, r.z, 0, 1, 0, 2.4)
+    const wall = raycast(r.x, r.y + 1, r.z, 0, 1, 0, 2.4, this.map)
     if (wall) this.want.y = r.y + 1 + Math.max(0.2, wall.distance - 0.3)
     if (killer?.alive) this.a.set(killer.x, killer.y + 1.2, killer.z)
     else this.a.set(r.x, r.y + 0.6, r.z)
@@ -410,24 +448,25 @@ export class Watcher {
     for (const r of alive) mid.add(this.n.set(r.x, r.y + 1.1, r.z))
     mid.divideScalar(alive.length)
     const now = performance.now()
+    const spots = SPOTS[this.map.id]
     let cut = this.cut
     if (this.spot < 0 || now - this.spotAt > 500) {
       this.spotAt = now
       const score = (i: number) => {
-        const [x, y, z] = SPOTS[i]
+        const [x, y, z] = spots[i]
         let seen = 0
-        for (const r of alive) if (clearLine(x, y, z, r.x, r.y + 1.1, r.z)) seen++
+        for (const r of alive) if (clearLine(x, y, z, r.x, r.y + 1.1, r.z, this.map)) seen++
         return seen * 10 - Math.abs(Math.hypot(x - mid.x, z - mid.z) - FAR) * 0.3
       }
       let best = 0
-      for (let i = 1; i < SPOTS.length; i++) if (score(i) > score(best)) best = i
+      for (let i = 1; i < spots.length; i++) if (score(i) > score(best)) best = i
       if (this.spot < 0 || score(best) > score(this.spot) + 4) {
         cut ||= best !== this.spot
         this.spot = best
       }
     }
     this.cut = false
-    this.want.set(...SPOTS[this.spot])
+    this.want.set(...spots[this.spot])
     this.a.copy(mid)
     this.place(dt, cut, 3, 5)
   }
@@ -436,7 +475,8 @@ export class Watcher {
   private circle(dt: number): void {
     this.tour += dt
     const angle = this.tour * 0.08
-    this.camera.position.set(Math.cos(angle) * 9, 4.6, Math.sin(angle) * 6)
+    const [across, along] = ROUND[this.map.id]
+    this.camera.position.set(Math.cos(angle) * across, 4.6, Math.sin(angle) * along)
     this.camera.lookAt(0, 1.8, 0)
     this.aim.set(0, 1.8, 0)
     this.cut = true

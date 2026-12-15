@@ -18,8 +18,9 @@ const phantomLink = () =>
 /** The duel's watch link and its code, so others can follow it on a phone or a big screen. */
 export function WatchInvite() {
   const room = useGame(s => s.status === 'playing' && /^duel-\d+$/.test(s.room) ? s.room : '')
+  const map = useGame(s => s.map)
   if (!room) return null
-  const url = watchLink(room)
+  const url = watchLink(room, map)
   return (
     <div className="watch-invite" data-testid="watch-invite">
       <Qr text={url} label={TEXT.watch.invite} />

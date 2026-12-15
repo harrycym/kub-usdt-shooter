@@ -1,7 +1,7 @@
 // Two scripted guests who play simulated 1v1 duels against each other, so the watch screen has a real match to show.
 // They connect like any browser (/ws?mode=duel) and aim with the same brain as the arena bots. No wallet, no stakes.
-// Usage: node tools/duelists.ts [url] [--rounds 1] [--names Nova,Rusty] [--gap 2]  (seconds before the rival joins)
-import { FLAG, PLAYER, TICK_RATE, newPlayerState, type Command, type RoomMessage, type RoomEvent } from '@killpot/shared'
+// Usage: node tools/duelists.ts [url] [--rounds 1] [--names Nova,Rusty] [--gap 2] [--map foundry|tilt]  (gap: seconds before the rival joins)
+import { FLAG, MAPS, PLAYER, TICK_RATE, mapId, newPlayerState, type Command, type RoomMessage, type RoomEvent } from '@killpot/shared'
 import { Predictor } from '../client/src/game/predict.ts'
 import { Bot } from '../server/src/room/bots.ts'
 import type { Player } from '../server/src/room/room.ts'
@@ -12,12 +12,13 @@ const base = new URL(args.find((a) => a.startsWith('http')) ?? `http://localhost
 const rounds = Number(option('rounds', '1'))
 const names = option('names', 'Nova,Rusty').split(',')
 const gap = Number(option('gap', '2')) * 1000
+const map = MAPS[mapId(option('map', 'foundry'))]
 const characters = ['fox', 'robot'] as const
 
 /** What the bot needs to know about a player. Only position, life and health are kept up to date. */
 function body(id: number): Player {
   return {
-    id, name: '', bot: null, character: 'human', weapon: 'gun', color: 0, skin: 0, address: null, chips: 0, kills: 0, deaths: 0,
+    id, name: '', bot: null, character: 'human', weapon: 'gun', reserve: {}, color: 0, skin: 0, address: null, chips: 0, kills: 0, deaths: 0,
     startChips: 0, state: newPlayerState(), health: PLAYER.health, alive: false, respawnAt: 0, protectedUntil: 0, spawnStep: 0,
     past: [], link: null, ticket: null, asking: false, queue: [], budget: 0, ack: 0, queued: 0, lastHeard: 0, lastActive: 0, events: [],
   }
@@ -28,9 +29,11 @@ function duelist(name: string, character: (typeof characters)[number]): Promise<
     const url = new URL('/ws', base)
     url.protocol = url.protocol.replace('http', 'ws')
     url.searchParams.set('mode', 'duel')
+    if (map.id !== 'foundry') url.searchParams.set('map', map.id)
     const ws = new WebSocket(url)
     const self = new Predictor()
-    const bot = new Bot(Math.random)
+    self.map = map
+    const bot = new Bot(Math.random, map)
     let me: Player | null = null
     const others = new Map<number, Player>()
     let tick = 0
@@ -99,8 +102,10 @@ function duelist(name: string, character: (typeof characters)[number]): Promise<
           if (!p) continue
           ;[, p.state.x, p.state.y, p.state.z, p.state.yaw, p.state.pitch] = pose
           p.alive = (pose[6] & FLAG.alive) !== 0
+          p.state.crouched = (pose[6] & FLAG.crouched) !== 0
         }
-        if (me.alive) self.correct(msg.a, msg.y, false)
+        const mine = msg.p.find((pose) => pose[0] === me!.id)
+        if (me.alive) self.correct(msg.a, msg.y, false, !!mine && (mine[6] & FLAG.crouched) !== 0)
       } else if (msg.t === 'full') fail(new Error(`${name}: every duel is full`))
     }
     ws.onclose = () => {

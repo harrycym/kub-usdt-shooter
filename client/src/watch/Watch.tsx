@@ -1,7 +1,7 @@
 // The watch screen: big names, health, score and kills over the 3D, made to read from the back of a room.
 // No touch controls: a tap switches the player the camera follows.
 import { useEffect, useRef, useState } from 'react'
-import { COLORS, NETWORK, profileFor, txLink, type DuelStake, type PlayerInfo } from '@killpot/shared'
+import { COLORS, NETWORK, profileFor, txLink, type DuelStake, type MapId, type PlayerInfo } from '@killpot/shared'
 import { TEXT } from '../ui/text.ts'
 import { Qr, shortLink } from '../ui/Qr.tsx'
 import { getWatch, setWatch, useWatch, watchLink } from './store.ts'
@@ -14,7 +14,8 @@ const color = (index: number) => `#${(COLORS[index] ?? COLORS[0]).toString(16).p
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 const solanaTx = (sig: string, network: DuelStake['network']) =>
   `https://explorer.solana.com/tx/${sig}${network === 'devnet' ? '?cluster=devnet' : ''}`
-const home = () => new URL('/', location.href).href
+/** The game itself, on the arena of the duel on screen so whoever scans it can pick 1v1 and meet the waiting player. */
+const home = (map: MapId = 'foundry') => new URL(map === 'foundry' ? '/' : '/?map=' + map, location.href).href
 const touch = matchMedia('(pointer: coarse)').matches
 
 export function WatchApp({ watcher }: { watcher: Watcher | null }) {
@@ -185,14 +186,15 @@ function Stage() {
   const duel = useWatch((s) => s.duel)!
   const players = useWatch((s) => s.players)
   const left = useWatch((s) => s.left)
+  const map = useWatch((s) => s.map)
   const stake = duel.stake
   return (
     <section className="stage-card" data-testid="stage">
       {duel.phase === 'waiting' ? <>
         <h2>{copy.waitingRival(players[0]?.name ?? '···')}</h2>
         <div className="scan">
-          <Qr text={home()} label={copy.playScan} />
-          <span><small>{copy.playScan}</small><b>{shortLink(home())}</b></span>
+          <Qr text={home(map)} label={copy.playScan} />
+          <span><small>{copy.playScan}</small><b>{shortLink(home(map))}</b></span>
         </div>
       </> : stake && <>
         <h2>{copy.staking(stake.amount)}</h2>
@@ -250,11 +252,12 @@ function StakeResult({ stake }: { stake: DuelStake }) {
 function Idle({ watcher }: { watcher: Watcher | null }) {
   const status = useWatch((s) => s.status)
   const wanted = useWatch((s) => s.wanted)
+  const map = useWatch((s) => s.map)
   const duels = useWatch((s) => s.duels)
   const loading = !watcher
   const text = loading ? copy.loading : status === 'connecting' ? copy.connecting : status === 'full' ? copy.full :
-    wanted ? copy.lookingFor(wanted) : copy.looking
-  const others = duels.filter((d) => d.room !== wanted)
+    wanted ? copy.lookingFor(wanted, map) : copy.looking
+  const others = duels.filter((d) => d.room !== wanted || d.map !== map)
   return (
     <section className="idle" data-testid="idle">
       <h1>{copy.title}</h1>
@@ -267,9 +270,9 @@ function Idle({ watcher }: { watcher: Watcher | null }) {
       {watcher && (others.length > 0 || wanted) && <div className="duel-list">
         {others.length > 0 && <small>{copy.liveDuels}</small>}
         {others.map((d) => (
-          <button key={d.room} onClick={() => watcher.watch(d.room)}>
+          <button key={d.map + '/' + d.room} onClick={() => watcher.watch(d.room, d.map)}>
             <span>{d.players.map((p) => p.name).join(' vs ') || '···'}</span>
-            <small>{copy.phase[d.phase]}{d.players.length === 2 ? ` · ${d.players[0].kills} : ${d.players[1].kills}` : ''}</small>
+            <small>{copy.phase[d.phase]} · {copy.arena[d.map]}{d.players.length === 2 ? ` · ${d.players[0].kills} : ${d.players[1].kills}` : ''}</small>
           </button>
         ))}
         {wanted && <button onClick={() => watcher.watchAny()}>{copy.any}</button>}
@@ -303,8 +306,9 @@ function Controls({ watcher }: { watcher: Watcher }) {
 /** In a corner of the big screen: the code to watch the same duel on a phone. */
 function PhoneLink() {
   const room = useWatch((s) => s.room)
+  const map = useWatch((s) => s.map)
   if (!room) return null
-  const url = watchLink(room)
+  const url = watchLink(room, map)
   return (
     <aside className="phone-link" data-testid="phone-link">
       <Qr text={url} label={copy.phoneScan} />

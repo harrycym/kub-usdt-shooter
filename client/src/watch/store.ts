@@ -1,6 +1,6 @@
 // What the watch screens can know. The watcher writes it, React reads it. Separate from the player's store.
 import { useSyncExternalStore } from 'react'
-import type { DuelState, LiveDuel, PlayerInfo, Result } from '@killpot/shared'
+import { mapId, type DuelState, type LiveDuel, type MapId, type PlayerInfo, type Result } from '@killpot/shared'
 import type { FeedItem } from '../game/store.ts'
 
 /** follow: behind one player. overview: high up, both in sight. auto: follows whoever made the last kill. */
@@ -11,6 +11,8 @@ export interface WatchState {
   status: 'looking' | 'connecting' | 'live' | 'ended' | 'full'
   /** The duel asked for in the link. Empty: any live duel, one after another. */
   wanted: string
+  /** The arena of the duel asked for, or of the duel on screen. */
+  map: MapId
   room: string
   duels: LiveDuel[]
   players: PlayerInfo[]
@@ -32,12 +34,13 @@ export interface WatchState {
   clean: boolean
 }
 
-const wanted = (new URLSearchParams(location.search).get('watch') ?? '').toLowerCase()
+const params = new URLSearchParams(location.search)
+const wanted = (params.get('watch') ?? '').toLowerCase()
 
 let state: WatchState = {
-  status: 'looking', wanted: /^duel-\d{1,3}$/.test(wanted) ? wanted : '', room: '', duels: [], players: [], health: {}, duel: null,
+  status: 'looking', wanted: /^duel-\d{1,3}$/.test(wanted) ? wanted : '', map: mapId(params.get('map')), room: '', duels: [], players: [], health: {}, duel: null,
   phase: 'play', left: 0, feed: [], results: null, viewers: 0, shot: 'auto', follow: -1, banner: null,
-  muted: true, clean: new URLSearchParams(location.search).has('clean'),
+  muted: true, clean: params.has('clean'),
 }
 const listeners = new Set<() => void>()
 
@@ -60,9 +63,10 @@ export function useWatch<T>(pick: (s: WatchState) => T): T {
   return useSyncExternalStore(subscribe, () => pick(state))
 }
 
-/** The link that opens this duel for a viewer, on this same site. */
-export function watchLink(room: string): string {
+/** The link that opens this duel for a viewer, on this same site. Each arena has its own duel-1, so the link names it. */
+export function watchLink(room: string, map: MapId): string {
   const url = new URL('/', location.href)
   url.searchParams.set('watch', room)
+  if (map !== 'foundry') url.searchParams.set('map', map)
   return url.href
 }

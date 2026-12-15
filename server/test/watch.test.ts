@@ -211,3 +211,20 @@ test('a payout transaction for the players is not passed on to viewers', () => {
   room.leave(a.id)
   room.leave(b.id)
 })
+
+test('a duel on the pinball table tells viewers its arena and sends them the table with every snapshot', () => {
+  const room = new Room({ name: 'duel-1', map: 'tilt', chain: guests })
+  const a = connect(room, 'A')
+  room.tick()
+  const b = connect(room, 'B')
+  const v = viewer(room)
+  const welcome = v.messages[0]
+  assert.equal(welcome.t === 'watch' && welcome.map, 'tilt')
+  for (let i = 0; i < VIEW_EVERY * 4; i++) room.tick()
+  const { snapshots } = seen(v.messages)
+  assert.ok(snapshots.length >= 4)
+  for (const s of snapshots) assert.ok(s.t === 'w' && s.tilt && Array.isArray(s.tilt.balls))
+  assert.equal(room.live()?.map, 'tilt')
+  room.leave(a.id)
+  room.leave(b.id)
+})
