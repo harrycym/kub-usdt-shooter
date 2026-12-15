@@ -30,7 +30,7 @@ export interface ChainPort {
 export type NetworkName = 'mainnet' | 'testnet'
 
 /** The network the whole game uses, server and client. CHAIN changes it, here and only here. */
-export const NETWORK: NetworkName = 'testnet'
+export const NETWORK: NetworkName = 'mainnet'
 
 export const CHAIN_ID = { testnet: 25925, mainnet: 96 } as const satisfies Record<NetworkName, number>
 
@@ -39,7 +39,11 @@ export interface Addresses { arena: Address | null; skins: Address | null; usdt:
 /** Filled in by CHAIN after each deployment. */
 export const ADDRESSES: Record<NetworkName, Addresses> = {
   testnet: { arena: null, skins: null, usdt: null },
-  mainnet: { arena: null, skins: null, usdt: null },
+  mainnet: {
+    arena: '0x94d83c8FD4786461A1C3c09A9E75712A7E153112',
+    skins: '0x15180176153Cd009E714ac16AB3f8150681a1019',
+    usdt: '0x21CdC3706B8C7B1836Df0E533Dd884069521350B',
+  },
 }
 
 export const EXPLORER: Record<NetworkName, string> = {
