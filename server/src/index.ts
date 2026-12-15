@@ -2,6 +2,7 @@
 import { SEATS } from '@killpot/shared'
 import type { Env } from './env.ts'
 import { lobbyOf, roomOf } from './places.ts'
+import { createStakes } from './chain/stakes.ts'
 
 export { ChainQueue } from './chain/index.ts'
 export { LobbyObject } from './lobby.ts'
@@ -37,7 +38,10 @@ export default {
   async fetch(request, env) {
     const { pathname } = new URL(request.url)
     if (pathname === '/ws') return play(request, env)
-    if (pathname === '/api/health') return Response.json({ ok: true, seats: SEATS, network: env.KUB_NETWORK })
+    if (pathname === '/api/health') {
+      const stakes = createStakes(env)
+      return Response.json({ ok: true, seats: SEATS, network: env.KUB_NETWORK, stakes: stakes && { network: stakes.network, amount: stakes.amount } })
+    }
     return new Response('Not found', { status: 404 })
   },
 } satisfies ExportedHandler<Env>

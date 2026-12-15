@@ -43,13 +43,15 @@ function Invitation({ url, reset }: { url: string; reset: () => void }) {
 export function ModePicker() {
   const { mode, selectMode, invite, invalid, newTrio } = useMode()
   const status = useGame(s => s.status)
+  const stakes = useGame(s => s.stakes)
   const busy = status === 'connecting' || status === 'lost'
   if (invalid) return null
   return <div className="mode-picker" data-mode={mode}>
     <div className="kicker"><i className="bars" />Game mode<span>{mode === 'duel' ? '60 SEC' : TEXT.duration}</span></div>
     <div className="mode-tabs" role="group" aria-label="Game mode">
       {options.map(([id, title, label]) =>
-        <button key={id} data-testid={'mode-' + id} aria-label={title + ', ' + label} aria-pressed={mode === id}
+        <button key={id} data-testid={'mode-' + id}
+          aria-label={title + ', ' + (id === 'duel' && stakes ? `${stakes.amount} USDT duel` : label)} aria-pressed={mode === id}
           disabled={busy} onClick={() => selectMode(id)}>{title}</button>
       )}
     </div>
@@ -59,8 +61,8 @@ export function ModePicker() {
         <p>8 players. Bots fill open seats. {TEXT.pitch}</p>
       </>}
       {mode === 'duel' && <>
-        <h2>Duel <span>Simulated</span></h2>
-        <p>{TEXT.duel.rules}.<br />{TEXT.duel.terms}</p>
+        <h2>Duel <span>{stakes ? `${stakes.amount} USDT` : 'Simulated'}</span></h2>
+        <p>{TEXT.duel.rules}.<br />{stakes ? TEXT.duel.stakedTerms(stakes.amount) : TEXT.duel.terms}</p>
       </>}
       {mode === 'trio' && <>
         <h2>{TEXT.trio.title}</h2>
@@ -68,7 +70,7 @@ export function ModePicker() {
       </>}
     </div>
     {invite && <Invitation key={invite} url={invite} reset={newTrio} />}
-    <small>{mode === 'duel' ? TEXT.duel.demo : mode === 'trio' ? TEXT.trio.rules : TEXT.guest + ' ' + TEXT.noValue}</small>
+    <small>{mode === 'duel' ? (stakes ? TEXT.duel.stakedDemo(stakes.network) : TEXT.duel.demo) : mode === 'trio' ? TEXT.trio.rules : TEXT.guest + ' ' + TEXT.noValue}</small>
   </div>
 }
 

@@ -25,6 +25,23 @@ export interface ChainPort {
   recordKill(k: KillRecord): Promise<Hash | null>
   closeMatch(matchId: Hex, winner: Address | null): Promise<Hash | null>
   skinsOf(player: Address): Promise<number[]>
+  /** Staked duels: writes the KUB record of a duel paid on Solana (KillpotSolanaLedger). Never throws. */
+  recordSolanaDuel?(record: SolanaDuelRecord): Promise<Hash | null>
+}
+
+/** The KUB record of one duel staked and paid on Solana. */
+export interface SolanaDuelRecord {
+  /** The same id as the duel in the Solana escrow program. */
+  duelId: Hex
+  /** 0: seat A won, 1: seat B won, 2: both refunded. */
+  outcome: 0 | 1 | 2
+  /** The winner's Solana address, empty for a refund. */
+  winner: string
+  /** In USDT's smallest unit (6 decimals), as a decimal string. */
+  pot: string
+  /** The Solana payout transaction (base58). */
+  solanaTx: string
+  network: 'devnet' | 'mainnet'
 }
 
 export type NetworkName = 'mainnet' | 'testnet'
@@ -34,15 +51,22 @@ export const NETWORK: NetworkName = 'mainnet'
 
 export const CHAIN_ID = { testnet: 25925, mainnet: 96 } as const satisfies Record<NetworkName, number>
 
-export interface Addresses { arena: Address | null; skins: Address | null; usdt: Address | null }
+export interface Addresses {
+  arena: Address | null
+  skins: Address | null
+  usdt: Address | null
+  /** KillpotSolanaLedger: the KUB record of duels staked on Solana. */
+  solanaLedger: Address | null
+}
 
 /** Filled in by CHAIN after each deployment. */
 export const ADDRESSES: Record<NetworkName, Addresses> = {
-  testnet: { arena: null, skins: null, usdt: null },
+  testnet: { arena: null, skins: null, usdt: null, solanaLedger: null },
   mainnet: {
     arena: '0x94d83c8FD4786461A1C3c09A9E75712A7E153112',
     skins: '0x15180176153Cd009E714ac16AB3f8150681a1019',
     usdt: '0x21CdC3706B8C7B1836Df0E533Dd884069521350B',
+    solanaLedger: null,
   },
 }
 

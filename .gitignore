@@ -171,3 +171,6 @@ contracts/broadcast/
 .wrangler/
 .dev.vars
 .cloudflare/
+
+# Solana program build
+solana/program/target/

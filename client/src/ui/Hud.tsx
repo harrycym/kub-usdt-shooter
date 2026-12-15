@@ -33,7 +33,7 @@ function Top() {
   if (duel) return (
     <header className="top duel-top">
       <div><small>{TEXT.duel.scoreboard}</small><b>{me?.kills ?? 0} : {rival?.kills ?? 0}</b></div>
-      <div className="pot"><small>{TEXT.duel.live}</small><b>{clock(left)}</b></div>
+      <div className="pot"><small>{duel.stake ? TEXT.duel.stakedLive(duel.stake.amount) : TEXT.duel.live}</small><b>{clock(left)}</b></div>
       {duel.funds && <div><small>{TEXT.duel.goal}</small><b>{TEXT.duel.balance(duel.funds.pot)}</b></div>}
     </header>
   )

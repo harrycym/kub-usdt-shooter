@@ -60,6 +60,10 @@ export interface GameState {
   sensitivity: number
   fps: number
   ping: number
+  /** Real 1v1 stakes on Solana, from /api/health. null: the duel is simulated. */
+  stakes: { network: 'devnet' | 'mainnet'; amount: string } | null
+  /** The player's side of staking: waiting on the wallet, the last error, the connected wallet. */
+  staking: { busy: boolean; error: string | null; noWallet: boolean; wallet: string | null }
 }
 
 const requested = new URLSearchParams(location.search).get('room') ?? ''
@@ -75,6 +79,7 @@ const initial: GameState = {
   muted: localStorage.getItem('killpot.muted') === 'on',
   sensitivity: Number(localStorage.getItem('killpot.sensitivity')) || 1,
   fps: 0, ping: 0,
+  stakes: null, staking: { busy: false, error: null, noWallet: false, wallet: null },
 }
 
 let state = initial

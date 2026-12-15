@@ -18,7 +18,7 @@ export class ChainQueue extends DurableObject<Env> {
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env)
-    const { arena, skins } = ADDRESSES[NETWORK]
+    const { arena, skins, solanaLedger } = ADDRESSES[NETWORK]
     if (!arena && !skins) return
     const client = kubClient(NETWORK, NETWORK === 'mainnet' ? env.KUB_RPC_URL : env.KUB_TESTNET_RPC_URL)
     this.reader = new ChainReader(client, arena, skins)
@@ -26,7 +26,7 @@ export class ChainQueue extends DurableObject<Env> {
     const key = env.SERVER_PRIVATE_KEY?.trim()
     if (!key) return
     const account = privateKeyToAccount((key.startsWith('0x') ? key : `0x${key}`) as Hex)
-    this.queue = new TxQueue({ client, account, arena, chainId: CHAIN_ID[NETWORK], storage: ctx.storage })
+    this.queue = new TxQueue({ client, account, arena, ledger: solanaLedger, chainId: CHAIN_ID[NETWORK], storage: ctx.storage })
   }
 
   /** Stores the action. Returns false when it will never be on the chain. */
@@ -61,7 +61,7 @@ export class ChainQueue extends DurableObject<Env> {
 
 /** Each room calls this once. Nothing here throws: a chain problem is never a game problem. */
 export function createChain(env: Env): ChainPort {
-  const { arena, skins } = ADDRESSES[NETWORK]
+  const { arena, skins, solanaLedger } = ADDRESSES[NETWORK]
   const queue = () => env.CHAIN.get(env.CHAIN.idFromName('queue'))
   let last: Promise<unknown> = Promise.resolve()
 
@@ -85,6 +85,7 @@ export function createChain(env: Env): ChainPort {
     skinsOf: async (player) => skins ? (await retry(() => queue().skinsOf(player))) ?? [] : [],
     recordKill: async (kill) => (kill.killer || kill.victim ? record({ kind: 'kill', ...kill }) : null),
     closeMatch: (matchId, winner) => record({ kind: 'close', matchId, winner }),
+    recordSolanaDuel: async ({ duelId, ...rest }) => (solanaLedger ? record({ kind: 'solana', matchId: duelId, ...rest }) : null),
   }
 }
 

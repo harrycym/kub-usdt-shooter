@@ -97,6 +97,7 @@ function ProfileComparison({ character, edit }: Pick<LobbyProps, 'edit'> & Pick<
 export function Lobby({ game, dropped, play, pilot, edit, connected }: LobbyProps) {
   const status = useGame(s => s.status)
   const touch = useGame(s => s.touch)
+  const stakes = useGame(s => s.stakes)
   const [product, setProduct] = useState<number | null>(null)
   const [wallet, setWallet] = useState(false)
   const [photos, setPhotos] = useState<Record<string, string>>({})
@@ -174,7 +175,7 @@ export function Lobby({ game, dropped, play, pilot, edit, connected }: LobbyProp
           <small className="guest"><span>{trioInvite ? TEXT.trio.rules : TEXT.guest}</span> <span>{TEXT.noValue}</span></small>
           {!trioInvite && <>
             <DuelEntry disabled={busy} onPlay={() => play(true)} />
-            <small>{TEXT.duel.demo}</small>
+            <small>{stakes ? TEXT.duel.stakedDemo(stakes.network) : TEXT.duel.demo}</small>
           </>}
           {note && <p className="note" role="status">{note}</p>}
         </section>}

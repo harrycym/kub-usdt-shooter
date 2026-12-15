@@ -25,6 +25,7 @@
 .duel-scores b { font-size: 38px; line-height: 1; }
 .duel-scores strong { font-size: 18px; color: #77ffab; margin-top: 6px; }
 .duel-scores .won { background: #ffb02e16; color: var(--amber); }
+#ui .stake-seats a { justify-self: center; font-size: 14px; }
 .duel-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
 #ui .duel-actions button.primary { font-size: 16px; min-height: 46px; padding: 0 20px; }
 #ui button.touch-menu { position: absolute; right: var(--r); top: var(--t); background: #0b1118da; padding: 0 14px; }

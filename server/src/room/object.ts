@@ -2,6 +2,7 @@
 import { DurableObject } from 'cloudflare:workers'
 import { TICK_RATE } from '@killpot/shared'
 import { createChain } from '../chain/index.ts'
+import { createStakes } from '../chain/stakes.ts'
 import type { Env } from '../env.ts'
 import { lobbyOf } from '../places.ts'
 import { Room } from './room.ts'
@@ -21,7 +22,7 @@ export class RoomObject extends DurableObject<Env> {
     const name = new URL(request.url).searchParams.get('room')!
     // The lobby can reuse an empty room before the next tick clears it.
     // A rematch must never hit the previous duel's closed seats.
-    if (!this.room?.humans) this.room = new Room({ name, chain: createChain(this.env) })
+    if (!this.room?.humans) this.room = new Room({ name, chain: createChain(this.env), stakes: name.startsWith('duel-') ? createStakes(this.env) : null })
     const room = this.room
     // Public rooms can retry via the lobby. An invited guest needs the actual reason.
     if (!room.accepting && !name.startsWith('trio-')) return new Response('Full', { status: 409 })

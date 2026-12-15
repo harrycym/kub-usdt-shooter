@@ -2,9 +2,9 @@
 import { useEffect, useState } from 'react'
 import { COLORS } from '@killpot/shared'
 import type { Game } from '../game/game.ts'
-import { useGame } from '../game/store.ts'
+import { setState, useGame } from '../game/store.ts'
 import { useWallet } from '../wallet/index.tsx'
-import { DuelResult, Waiting } from './Duel.tsx'
+import { DuelResult, Staking, Waiting } from './Duel.tsx'
 import { EndScreen } from './EndScreen.tsx'
 import { Lobby, savedPilot, trioInvite, type Pilot } from './Lobby.tsx'
 import { Hud } from './Hud.tsx'
@@ -38,6 +38,12 @@ export function App({ game }: { game: Game | null }) {
   useEffect(() => {
     if (game && !duel && entered && entered.toLowerCase() === address?.toLowerCase()) game.setProfile({ skin })
   }, [address, entered, game, skin, duel])
+  // Whether duels use real Solana stakes is the server's choice.
+  useEffect(() => {
+    fetch('/api/health').then(r => r.json()).then((h: { stakes?: { network: 'devnet' | 'mainnet'; amount: string } | null }) => {
+      setState({ stakes: h.stakes ?? null })
+    }).catch(() => {})
+  }, [])
   const edit = (change: Partial<Pilot>) => setPilot(p => ({ ...p, ...change }))
   const play = (simulation: boolean) => {
     if (!game) return
@@ -53,6 +59,7 @@ export function App({ game }: { game: Game | null }) {
   }
 
   if (game && duel?.phase === 'waiting') return <Waiting game={game} />
+  if (game && duel?.phase === 'staking' && duel.stake) return <Staking game={game} duel={duel} />
   if (!game || status !== 'playing') return <Lobby game={game} pilot={{ ...pilot, skin }} edit={edit} connected={!!address} dropped={duelMode && status === 'away'} play={play} />
   if (duel?.phase === 'finished') return <DuelResult game={game} duel={duel} replay={() => play(true)} />
   if (phase === 'break') return <EndScreen game={game} />

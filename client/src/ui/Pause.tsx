@@ -15,12 +15,12 @@ export function Pause({ game, onResume }: { game: Game; onResume?: () => void })
   return (
     <section className="pause" onClick={(e) => { if (e.target === e.currentTarget) resume() }}>
       <div className="console">
-        <div className="kicker"><i className="bars" />{duel ? TEXT.duel.title : guests ? TEXT.trio.title : TEXT.free}</div>
+        <div className="kicker"><i className="bars" />{duel ? (duel.stake ? TEXT.duel.staked(duel.stake.amount, duel.stake.network) : TEXT.duel.title) : guests ? TEXT.trio.title : TEXT.free}</div>
         <h2>{TEXT.matchMenu}</h2>
         <small>{waiting ? TEXT.trio.wait + ' · ' + TEXT.trio.count(guests) : TEXT.live}</small>
         <Settings game={game} />
         {!onResume && <Keys />}
-        {duel ? <p>{TEXT.duel.exit}</p> : !guests && <Wallet game={game} />}
+        {duel ? <p>{duel.stake ? TEXT.duel.leaveStaking : TEXT.duel.exit}</p> : !guests && <Wallet game={game} />}
         <div className="menu-actions">
           <LeaveButton game={game} />
           <button className="primary" data-testid="resume" onClick={resume}>{TEXT.resume}</button>

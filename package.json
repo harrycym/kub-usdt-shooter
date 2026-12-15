@@ -5,14 +5,16 @@
   "workspaces": [
     "client",
     "server",
-    "shared"
+    "shared",
+    "solana"
   ],
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
     "check": "tsc --noEmit -p client && tsc --noEmit -p server",
-    "test": "node --test 'shared/test/*.test.ts' 'server/test/*.test.ts' 'server/src/chain/test/*.test.ts'",
+    "test": "node --test 'shared/test/*.test.ts' 'server/test/*.test.ts' 'server/src/chain/test/*.test.ts' 'solana/test/wallet.test.ts'",
+    "test:solana": "node --test --test-timeout=600000 solana/test/escrow.test.ts",
     "bot": "node tools/autoplay.mjs"
   },
   "engines": {

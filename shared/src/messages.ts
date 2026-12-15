@@ -28,6 +28,10 @@ export type ClientMessage =
   /** The player signed `enter` with their ticket, so the server should look up their wallet. */
   | { t: 'entered' }
   | { t: 'ping'; c: number }
+  /** Staked duels only: the player's Solana wallet address (base58). The room answers with `stake-tx`. */
+  | { t: 'stake'; wallet: string }
+  /** Staked duels only: the `stake-tx` transaction after the player's wallet signed it (base64). */
+  | { t: 'staked'; tx: string }
 
 // ---- Room to client ----
 
@@ -68,17 +72,53 @@ export interface DuelFunds {
   balances: Record<number, number>
 }
 
-/** A separate two-player simulation. No wallet or chain state is involved. */
+/** One seat of a staked duel. `wallet` is the player's Solana address (base58). */
+export interface StakeSeat {
+  id: number
+  wallet: string | null
+  status: 'waiting' | 'signing' | 'sending' | 'in' | 'failed'
+  /** The Solana transaction that put this stake in the escrow. */
+  tx: string | null
+}
+
+/**
+ * Real stakes held by the Killpot escrow program on Solana. Only when the server has Solana settings;
+ * otherwise the duel uses the simulated `funds` as before. The program can only pay one of the two
+ * players or refund both, and anyone can refund once the deadline has passed.
+ */
+export interface DuelStake {
+  network: 'devnet' | 'mainnet'
+  /** Per player, for display: "0.10". */
+  amount: string
+  token: 'USDT'
+  /** The duel's id in the escrow program and on the KUB ledger. */
+  duelId: Hex
+  seats: StakeSeat[]
+  status: 'collecting' | 'locked' | 'paying' | 'paid' | 'refunded' | 'failed'
+  /** The Solana transaction that paid the winner or refunded the stakes. */
+  payoutTx?: string
+  /** The KUB record of the result. */
+  kubTx?: Hash
+}
+
+/** A two-player duel: simulated funds, or real stakes on Solana when the server is set up for it. */
 export interface DuelState {
-  phase: 'waiting' | 'playing' | 'finished'
+  /** `staking`: both players are in and each signs their stake; the match starts when both are in the escrow. */
+  phase: 'waiting' | 'staking' | 'playing' | 'finished'
   winner: number | null
-  reason: 'score' | 'time' | 'disconnect' | 'timeout' | null
+  /** `unstaked`: the stakes were not both in before the staking clock ran out. */
+  reason: 'score' | 'time' | 'disconnect' | 'timeout' | 'unstaked' | null
   /** No stake until both guests have joined. */
   funds?: DuelFunds
+  stake?: DuelStake
 }
 
 export type RoomEvent =
   | { e: 'duel'; duel: DuelState }
+  /** Only for one player: the stake transaction to sign in their Solana wallet (base64, the server already signed it). */
+  | { e: 'stake-tx'; tx: string }
+  /** Only for one player: why their stake did not go through. They can press Stake again. */
+  | { e: 'stake-error'; reason: string }
   /** hit is the id of who it hit, or -1. nx, ny, nz is the surface. */
   | { e: 'shot'; by: number; from: [number, number, number]; to: [number, number, number]; hit: number; n?: [number, number, number] }
   /** Only for who shot. */
