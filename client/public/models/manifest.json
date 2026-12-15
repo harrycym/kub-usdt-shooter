@@ -1,0 +1,11 @@
+{
+  "characters": {
+    "human": {
+      "file": "human.glb",
+      "name": "Human",
+      "handBone": "hand_r"
+    }
+  },
+  "weapons": {},
+  "map": {}
+}

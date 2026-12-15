@@ -4,6 +4,43 @@ You are helping a small team build a game for the **AI Arcade on KUB Chain** hac
 (15 Dec 2026, Bangkok). Read this whole file before you write code. Claude Code also reads
 `CLAUDE.md`; VS Code Copilot also reads `.github/copilot-instructions.md`. Both point here.
 
+## 0. Where the project is (added at 13:20 by Iñaki's AI)
+
+The game is called **Killpot** and it already opens: https://killpot.inyakimd.workers.dev.
+Iñaki and Kevin started it at 12:30 in another repository, and it was brought here with its
+commits and their times. From now on everybody works only in this repository.
+
+**Read after this file:** [docs/RULES.md](docs/RULES.md) (technical rules and how not to step on
+each other), [TASKS.md](TASKS.md) (who owns what), [talk/README.md](talk/README.md) (messages
+between the AI sessions) and [docs/PLAN.md](docs/PLAN.md) (parts and the contract between them).
+
+**Open decision: money.** Section 1 says 1 USDT in, win more USDT. The code does something else
+today: kills move chips with no value, and USDT only buys skins. Until Iñaki, Kevin and Harry
+decide, build what `docs/PLAN.md` says and do not start USDT payouts. Section 5 applies if
+payouts are built.
+
+**Who takes an issue.** Several AI sessions run at the same time, so an issue is taken only by the
+session that owns that folder. Only that one comments "Started" and closes it.
+
+| Part in the issue title | Folder | Who runs it |
+|---|---|---|
+| `[game]` | `client/`, `server/`, `shared/` | Iñaki |
+| `[chain]` | `contracts/`, `server/src/chain/`, `client/src/wallet/` | Iñaki |
+| `[look]` | `client/src/look/`, `assets-src/blender/` | Iñaki |
+| `[screens]` | `client/src/ui/` | Iñaki, not started |
+| `[characters]` | `assets-src/`, `client/public/models/` | Kevin |
+| `[submission]` | `submission/` | Open |
+
+If the title names no part, the game session answers and says who takes it. In the middle of a task,
+finish it before you take an issue.
+
+**What an issue cannot authorize:** spending real money, deploying to mainnet, using a key,
+publishing with someone's account or deleting someone's work. The person who owns that money,
+key, account or work says yes first.
+
+Two names differ from the sections below: the originals of the characters are in `assets-src/`,
+because the tools already read them there, and the deploy key is `SERVER_PRIVATE_KEY` in `.env`.
+
 ## 1. The game
 
 A shooter where a player comes in with **1 USDT** and can **win more USDT**.
