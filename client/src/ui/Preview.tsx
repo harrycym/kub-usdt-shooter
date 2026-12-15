@@ -44,11 +44,13 @@ function disposeProduct(product: Group) {
   })
 }
 
+type PreviewStatus = 'loading' | 'ready' | 'missing'
+
 export function Preview({ character, skin, market, snapshot }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const choice = useRef<Choice>({ character, skin, market })
   const turn = useRef({ x: 0, offset: 0, held: false })
-  const [status, setStatus] = useState<'loading' | 'ready' | 'missing'>('loading')
+  const [status, setStatus] = useState<PreviewStatus>('loading')
   useEffect(() => {
     choice.current = { character, skin, market }
     turn.current.offset = 0
@@ -69,9 +71,9 @@ export function Preview({ character, skin, market, snapshot }: Props) {
     edge.position.set(4, 0.5, 1)
     scene.add(key, rim, edge, new HemisphereLight(0xe4f4ff, 0x657897, 1.35))
 
-    function draw(model: Group, width: number, height: number, y: number, span: number) {
+    function draw(model: Group, width: number, height: number, y: number, span: number, x = 0) {
       const half = span / 2
-      camera.position.set(0, y, 6)
+      camera.position.set(x, y, 6)
       camera.top = half
       camera.bottom = -half
       camera.right = half * width / height
@@ -92,11 +94,13 @@ export function Preview({ character, skin, market, snapshot }: Props) {
     const photos = new Set<string>()
     function thumbnail() {
       for (const id of CHARACTERS) {
-        if (photos.has(id) || modelName(id) === 'dummy') continue
+        // Refresh early portraits once the complete loadout is available.
+        const key = id + gunsReady()
+        if (photos.has(key) || modelName(id) === 'dummy') continue
         const portrait = actor(id)
         portrait.update(0, 0, 0, 0, Math.PI - 0.46, -0.45, 0)
         draw(portrait.root, 164, 164, 1.49, 0.71)
-        photos.add(id)
+        photos.add(key)
         snapshot(id, el.toDataURL())
         return
       }
@@ -110,12 +114,20 @@ export function Preview({ character, skin, market, snapshot }: Props) {
       }
     }
 
+    const edgePoint = new Vector3()
     let avatar: Avatar | undefined
     let lastActor = ''
     let last = 0
     let time = 0
     const start = performance.now()
     const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+    let currentStatus: PreviewStatus | undefined
+    function report(next: PreviewStatus) {
+      if (next === currentStatus) return
+      currentStatus = next
+      setStatus(next)
+    }
+
     let frame: number
     function render(now: number) {
       frame = requestAnimationFrame(render)
@@ -135,13 +147,17 @@ export function Preview({ character, skin, market, snapshot }: Props) {
         const id = character + skin + gunsReady()
         if (lastActor !== id) { avatar = actor(character, skin); lastActor = id }
         avatar!.update(reduced.matches ? 0 : dt, 0, 0, 0, turn.current.offset - 0.55 + Math.sin(time * 0.7) * 0.23 - Math.PI, -0.42, 0)
-        draw(avatar!.root, w, h, 0.9, Math.max(2.04, 1.19 * h / w))
+        // Keep the entire silhouette in frame at side angles without zooming during a drag.
+        const span = Math.max(2.04, 1.84 * h / w)
+        const edgeX = avatar!.muzzle(edgePoint).x
+        const pan = Math.sign(edgeX) * Math.max(0, Math.abs(edgeX) + 0.24 - span * w / h / 2)
+        draw(avatar!.root, w, h, 0.9, span, pan)
       } else {
         renderer.clear()
-        setStatus(now - start < 8500 ? 'loading' : 'missing')
+        report(now - start < 8500 ? 'loading' : 'missing')
         return
       }
-      setStatus('ready')
+      report('ready')
     }
     frame = requestAnimationFrame(render)
     return () => {

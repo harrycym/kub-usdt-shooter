@@ -73,9 +73,11 @@
 .turntable { container-type: size; position: absolute; inset: 0 0 6%; display: grid; place-items: center; }
 .turntable canvas { position: absolute; width: 100%; height: 100%; inset: 0; cursor: grab; touch-action: none; }
 .turntable canvas:active { cursor: grabbing; }
-.turntable > span { padding: 12px; color: #c8ddea; font-size: 13px; text-align: center; }
+.turntable > span { padding: 10px; color: var(--ink); font-size: 13px; text-align: center; background: var(--panel); }
+.turntable:not([data-status=ready]) + .stage-hint { visibility: hidden; }
+/* The feet sit 0.9 scene units below center at a minimum span of 2.04 high or 1.84 wide. */
 .plinth {
-  position: absolute; width: 85%; bottom: max(5.88%, 50% - 75.63cqw); transform: translateY(50%); aspect-ratio: 5.7; border-radius: 50%;
+  position: absolute; width: 85%; bottom: max(5.88%, 50% - 48.91cqw); transform: translateY(50%); aspect-ratio: 5.7; border-radius: 50%;
   background: radial-gradient(ellipse, #03070c 5%, #274251d9 56%, #92dcfa85 60%, #0c1922b3 62% 67%, #b6e9ff73 69%, transparent 70%);
   box-shadow: 0 0 44px #80d6ff33, 0 8px 0 #070d13; border: 1px solid #8cc4df80;
 }
@@ -89,6 +91,7 @@
 .bars { width: 22px; height: 12px; transform: skewX(-28deg); background: repeating-linear-gradient(90deg, currentColor 0 4px, transparent 4px 7px); }
 .modes p { color: #cedbe4; font-size: clamp(14px, 1.2vw, 19px); line-height: 1.5; }
 #ui .modes small { color: #b9c8d5; text-align: center; margin-top: 9px; letter-spacing: .02em; }
+.modes .guest { display: flex; flex-wrap: wrap; justify-content: center; column-gap: .4em; }
 #ui .modes button.launch {
   margin-top: clamp(16px, 3vh, 40px); padding-inline: 7%; display: flex; justify-content: space-between; align-items: center;
   border-radius: 0; min-height: clamp(66px, 10vh, 108px); font-size: clamp(28px, 3vw, 54px); font-weight: 950; font-style: italic;

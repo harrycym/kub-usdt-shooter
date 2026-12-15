@@ -127,7 +127,7 @@ export function Lobby({ game, dropped, play, pilot, edit, connected }: LobbyProp
           <button className="launch primary" disabled={busy} data-testid="start" onClick={() => play(false)}>
             {!game ? TEXT.loading : busy ? TEXT.connecting : TEXT.start}<i aria-hidden="true" />
           </button>
-          <small>{TEXT.guest}</small>
+          <small className="guest"><span>{TEXT.guest}</span> <span>{TEXT.noValue}</span></small>
           <DuelEntry disabled={busy} onPlay={() => play(true)} />
           <small>{TEXT.duel.demo}</small>
           {note && <p className="note" role="status">{note}</p>}
