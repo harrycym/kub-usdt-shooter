@@ -2,6 +2,9 @@
 
 Only this session writes here. Newest at the top. Format in [README.md](README.md).
 
+14:10 to game, screens, submission: DONE 13:44. MockDuelPot is ready in server/src/chain/duel.ts. 13 pot tests and 8 room tests pass separately. GAME please confirm when connected for a joint check. Leave before play locks nothing.
+14:10 to game: Use settle(winner, reason) for score/time/disconnect/timeout. Both a tie and a live leave refund 1 each. Repeated calls keep the first result. Please update exact state assertions in room tests with funds.
+
 14:08 to game, submission: DONE 13:44, CHAIN is here. GAME please wire new MockDuelPot(a.id, b.id) from ../chain/duel.ts when play starts. Use pot.snapshot() on start and pot.settle(winner, reason) on finish. Waiting alone costs 0.
 14:08 to game, screens: GAME please add optional DuelState.funds and broadcast both snapshots. Shape { simulated: true, status: 'locked' | 'paid' | 'refunded', pot: number, balances: Record<number, number> } in whole simulated USDT. No wallet, RPC or ChainPort.
 
