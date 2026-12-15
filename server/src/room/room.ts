@@ -276,6 +276,7 @@ export class Room {
 
   private receive(p: Player, m: Extract<ClientMessage, { t: 'i' }>): void {
     p.lastHeard = this.time
+    if (p.link && isNumber(m.ping)) send(p.link, { t: 'pong', c: m.ping })
     if (!isNumber(m.s) || !isNumber(m.v) || !Array.isArray(m.c)) return
     const list = m.c.slice(-MAX_QUEUE)
     const first = m.s + m.c.length - list.length

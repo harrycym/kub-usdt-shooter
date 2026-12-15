@@ -1,8 +1,8 @@
 // My own player, moved at once and corrected with what the room says.
-import { STEP, STEP_RATE, newPlayerState, stepPlayer, type Command, type OwnState, type PlayerState, type StepResult } from '@killpot/shared'
+import { SEND_RATE, STEP, STEP_RATE, newPlayerState, stepPlayer, type Command, type OwnState, type PlayerState, type StepResult } from '@killpot/shared'
 
 /** Commands per message. 60 steps per second in groups of 3 are 20 messages per second. */
-const GROUP = 3
+const GROUP = Math.ceil(STEP_RATE / SEND_RATE)
 /** Standing still, it sends less often: the free plan counts messages. */
 const IDLE_GROUP = 12
 const SNAP = 2
@@ -33,6 +33,7 @@ export class Predictor {
   place(x: number, y: number, z: number): void {
     Object.assign(this.state, newPlayerState(), { x, y, z })
     this.pending = []
+    this.unsent = []
     this.before = { x, y, z }
     this.slip = { x: 0, y: 0, z: 0 }
     Object.assign(this.at, this.before)
@@ -43,7 +44,9 @@ export class Predictor {
     this.owed = Math.min(0.25, this.owed + dt)
     while (this.owed >= STEP) {
       this.owed -= STEP
-      const c = read()
+      // Commands queued while dead or on the scoreboard can arrive after a
+      // respawn on a slow link. Never replay those buttons in the new life.
+      const c = frozen ? { keys: 0, right: 0, forward: 0, yaw: this.state.yaw, pitch: this.state.pitch } : read()
       const { x, y, z } = this.state
       this.before = { x, y, z }
       this.pending.push({ n: this.next++, c })

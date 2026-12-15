@@ -6,7 +6,7 @@ const PING_MS = 2000
 export class Net {
   ping = 0
   private ws: WebSocket | null = null
-  private timer = 0
+  private nextPing = 0
 
   /** onClose gets true when it was the room that let us go, and false when the connection dropped. */
   open(room: string, hello: ClientMessage, onMessage: (m: RoomMessage) => void, onClose: (byRoom: boolean) => void): void {
@@ -17,8 +17,9 @@ export class Net {
     const ws = new WebSocket(url)
     this.ws = ws
     ws.onopen = () => {
+      if (ws !== this.ws) return
+      this.nextPing = this.ping = 0
       this.send(hello)
-      this.timer = window.setInterval(() => this.send({ t: 'ping', c: Math.round(performance.now()) }), PING_MS)
     }
     ws.onmessage = (e) => {
       if (ws !== this.ws) return
@@ -34,11 +35,15 @@ export class Net {
   }
 
   send(m: ClientMessage): void {
-    if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(m))
+    if (this.ws?.readyState !== WebSocket.OPEN) return
+    if (m.t === 'i' && performance.now() >= this.nextPing) {
+      m.ping = Math.round(performance.now())
+      this.nextPing = m.ping + PING_MS
+    }
+    this.ws.send(JSON.stringify(m))
   }
 
   close(): void {
-    clearInterval(this.timer)
     const ws = this.ws
     this.ws = null
     ws?.close()

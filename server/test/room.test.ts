@@ -3,7 +3,8 @@
 // Process: send only client messages, then check the published state and room outcomes.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { CHARACTERS, KEY, MATCH, PLAYER, SEATS, TICK_RATE, type ChainPort, type RoomMessage } from '@killpot/shared'
+import { CHARACTERS, KEY, MATCH, PLAYER, SEATS, SEND_RATE, STEP, STEP_RATE, TICK_RATE, type ChainPort, type RoomMessage } from '@killpot/shared'
+import { Predictor } from '../../client/src/game/predict.ts'
 import { Room } from '../src/room/room.ts'
 
 const unexpected = (): never => assert.fail('Guest play must not use the chain')
@@ -17,6 +18,27 @@ function connect(room: Room, name: string) {
   room.message(id, JSON.stringify({ t: 'hello', name }))
   return { id, messages }
 }
+
+test('prediction batches inputs, measures ping in-band and drops old buttons at spawn', () => {
+  const room = new Room({ name: 'room-1', chain: guests })
+  const { id, messages } = connect(room, 'A')
+  const client = new Predictor()
+  const read = () => ({ keys: KEY.run, right: 0, forward: 100, yaw: 0, pitch: 0 })
+  let sent = 0
+  for (let frame = 0; frame < STEP_RATE; frame++) {
+    client.advance(STEP, read, false, () => {})
+    const packet = client.take()
+    if (!packet) continue
+    room.message(id, JSON.stringify({ t: 'i', ...packet, v: frame / 2, ping: sent++ === 0 ? 42 : undefined }))
+  }
+  assert.equal(sent, SEND_RATE)
+  assert.deepEqual(messages.filter((m) => m.t === 'pong'), [{ t: 'pong', c: 42 }])
+  client.advance(STEP, read, false, () => {})
+  client.place(1, 0, 2)
+  for (let i = 0; i < 12; i++) client.advance(STEP, read, true, unexpected)
+  const idle = client.take()
+  assert(idle && idle.c.every(([keys, right, forward]) => !keys && !right && !forward))
+})
 
 test('guests replace bots and their departure is visible to the remaining player', () => {
   const room = new Room({ name: 'room-1', chain: guests, random: () => 0.5 })
