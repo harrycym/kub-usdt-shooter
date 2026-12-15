@@ -24,16 +24,13 @@ const SIGHT = 78
 const HOLD_MS = 1100
 type Spot = [number, number, number]
 /**
- * Places high up where a camera can see a whole hall. Foundry: the four corners of each hall, the middle of its long walls,
- * and the bridge. Tilt: under the roof, over the corners, the sides and the ends of the table.
+ * Places high up where a camera can see a whole hall. Foundry: the four corners of each hall, the middle of its long walls
+ * and of its end wall (over the bridge the hull is too low). Tilt: under the roof, over the corners, the sides and the ends.
  */
 const SPOTS: Record<MapId, Spot[]> = {
-  foundry: [
-    ...[-1, 1].flatMap((side) => [
-      [side * 17.4, 6.2, -8.5], [side * 17.4, 6.2, 8.5], [side * 11, 6.4, -8.6], [side * 11, 6.4, 8.6], [side * 17.6, 6.2, 0],
-    ] as Spot[]),
-    [0, 6.3, 8.2],
-  ],
+  foundry: [-1, 1].flatMap((side) => [
+    [side * 17.4, 6.2, -8.5], [side * 17.4, 6.2, 8.5], [side * 11, 6.4, -8.6], [side * 11, 6.4, 8.6], [side * 17.6, 6.2, 0],
+  ] as Spot[]),
   tilt: [
     ...[-1, 1].flatMap((side) => [
       [side * 17.5, 7, -10.5], [side * 17.5, 7, 10.5], [side * 9, 7.2, -11], [side * 9, 7.2, 11], [side * 18, 7, 0],
@@ -41,8 +38,24 @@ const SPOTS: Record<MapId, Spot[]> = {
     [0, 7.5, -11], [0, 7.5, 11],
   ],
 }
-/** The waiting shot goes around the middle of the arena this wide, across and along. */
-const ROUND: Record<MapId, [number, number]> = { foundry: [9, 6], tilt: [13, 8.5] }
+/** While nobody is in play: high places and what they look at, each held for a few seconds. Every line of sight is clear. */
+const TOUR: Record<MapId, [Spot, Spot][]> = {
+  foundry: [
+    [[17.4, 6.2, -8.5], [9, 0.8, 0]], [[-11, 6.4, -8.6], [-11, 0.8, 3]], [[17.6, 6.2, 0], [5, 1, 0]],
+    [[-17.4, 6.2, 8.5], [-9, 0.8, 0]], [[11, 6.4, -8.6], [11, 0.8, 3]], [[-17.6, 6.2, 0], [-5, 1, 0]],
+  ],
+  tilt: [
+    [[17.5, 7, -10.5], [0, 2.6, 0]], [[0, 7.5, 11], [0, 2.6, -2]], [[-17.5, 7, 10.5], [0, 2.6, 0]], [[-18, 7, 0], [0, 2.6, 0]],
+  ],
+}
+const TOUR_SECONDS = 8
+/**
+ * Where the chase camera can sit, as a turn away from straight behind and a height. With a wall right behind the player,
+ * straight behind would be inside their head: it swings to a side or goes up instead.
+ */
+const BOOMS: [number, number][] = [[0, 0.55], [0.55, 0.7], [-0.55, 0.7], [1.1, 0.9], [-1.1, 0.9], [0, 2.4]]
+/** Closer than this, the camera looks for a better place around the player. */
+const ROOM = 2.2
 /** The pinball table is drawn as far in the past as the players, not at the players' own shorter delay. */
 const TABLE_SHIFT = (DELAY - NET.blendSeconds) * TICK_RATE
 /** The overview likes to be about this far from the action, in meters: close enough to read, far enough to see both. */
@@ -68,9 +81,12 @@ export class Watcher {
   private switchAt = 0
   private switchTo = -1
   private killer = -1
+  /** The last player killed: only they get the fallen shot. A player who is about to spawn for the first time does not. */
+  private down = -1
   private cut = true
   private yaw = 0
   private spot = -1
+  private boom = 0
   private spotAt = 0
   private tour = 0
   private readonly aim = new Vector3()
@@ -241,6 +257,7 @@ export class Watcher {
     this.remotes.clear()
     this.pending = []
     this.healths = []
+    this.down = this.killer = -1
     this.look.setPot(0)
     setWatch({ players: [], health: {}, duel: null, results: null, feed: [], banner: null, follow: -1, viewers: 0 })
   }
@@ -342,7 +359,10 @@ export class Watcher {
       const key = `${e.matchId}/${e.index}`
       setWatch({ feed: s.feed.map((f) => (f.key === key ? { ...f, hash: e.hash } : f)) })
     } else if (e.e === 'duel') setWatch({ duel: e.duel })
-    else if (e.e === 'start') setWatch({ phase: 'play', results: null, feed: [] })
+    else if (e.e === 'start') {
+      this.down = -1
+      setWatch({ phase: 'play', results: null, feed: [] })
+    }
     else if (e.e === 'end') setWatch({ phase: 'break', results: e.results })
   }
 
@@ -357,6 +377,7 @@ export class Watcher {
     const victim = players.find((p) => p.id === e.victim)
     this.look.setPot(e.pot)
     this.killer = e.killer
+    this.down = e.victim
     const patch: Partial<typeof s> = { players, health: { ...s.health, [e.victim]: 0 } }
     if (killer && victim) {
       const item: FeedItem = { key: `${e.matchId}/${e.index}`, killer, victim, head: e.head, mine: false, onChain: e.onChain, hash: null }
@@ -382,7 +403,7 @@ export class Watcher {
       this.catchUp(view)
       this.remotes.update(dt, view, this.camera.position)
       this.film(dt, s.shot, s.follow)
-    } else this.circle(dt)
+    } else this.wide(dt)
     this.look.update(dt)
     this.look.render()
     this.measure(dt)
@@ -391,7 +412,7 @@ export class Watcher {
   /** Chooses the shot: behind the followed player, on them while they are down, or from high up. */
   private film(dt: number, shot: Shot, follow: number): void {
     const alive = [...this.remotes.all.values()].filter((r) => r.alive)
-    if (!alive.length) return this.circle(dt)
+    if (!alive.length) return this.wide(dt)
     if (this.switchAt && performance.now() >= this.switchAt) {
       this.switchAt = 0
       if (getWatch().shot === 'auto' && this.remotes.all.has(this.switchTo)) {
@@ -407,7 +428,9 @@ export class Watcher {
       setWatch({ follow: target.info.id })
     }
     if (target.alive) this.chase(dt, target)
-    else this.fallen(dt, target)
+    else if (this.down === target.info.id) this.fallen(dt, target)
+    // Not killed, only not in yet (the start of the duel): stay on the wide shot until they appear.
+    else this.wide(dt)
   }
 
   /** Over the shoulder of one player, turning a little slower than they do so the screen stays easy to follow. */
@@ -415,27 +438,52 @@ export class Watcher {
     const cut = this.cut
     this.cut = false
     this.yaw = cut ? r.yaw : turn(this.yaw, r.yaw, ease(dt, 6))
-    const [fx, , fz] = direction(this.yaw, 0)
-    const [sx, , sz] = direction(this.yaw - Math.PI / 2, 0)
     const hx = r.x, hy = r.y + PLAYER.eyes + 0.3, hz = r.z
-    let bx = -fx * 3.3 + sx * 0.75, by = 0.55, bz = -fz * 3.3 + sz * 0.75
-    const length = Math.hypot(bx, by, bz)
-    bx /= length; by /= length; bz /= length
-    const wall = raycast(hx, hy, hz, bx, by, bz, length, this.map)
-    const back = wall ? Math.max(0.35, wall.distance - 0.3) : length
-    this.want.set(hx + bx * back, hy + by * back, hz + bz * back)
+    // How far the camera gets from the head on each boom, stopping short of walls.
+    const reach = (i: number) => {
+      const [swing, up] = BOOMS[i]
+      const [fx, , fz] = direction(this.yaw + swing, 0)
+      const [sx, , sz] = direction(this.yaw + swing - Math.PI / 2, 0)
+      let bx = -fx * 3.3 + sx * 0.75, by = up, bz = -fz * 3.3 + sz * 0.75
+      const length = Math.hypot(bx, by, bz)
+      bx /= length; by /= length; bz /= length
+      const wall = raycast(hx, hy, hz, bx, by, bz, length, this.map)
+      return { bx, by, bz, back: wall ? Math.max(0.35, wall.distance - 0.3) : length }
+    }
+    // Straight behind when there is room; otherwise the boom with the most room, kept until it is blocked too.
+    if (cut) this.boom = 0
+    let use = reach(this.boom)
+    if (use.back < ROOM) {
+      for (let i = 0; i < BOOMS.length; i++) {
+        if (i === this.boom) continue
+        const other = reach(i)
+        if (other.back > use.back + 0.3) { use = other; this.boom = i }
+        if (use.back >= ROOM) break
+      }
+    } else if (this.boom && reach(0).back >= ROOM + 0.6) {
+      this.boom = 0
+      use = reach(0)
+    }
+    this.want.set(hx + use.bx * use.back, hy + use.by * use.back, hz + use.bz * use.back)
     const [lx, ly, lz] = direction(this.yaw, r.pitch * 0.6)
     this.a.set(hx + lx * 10, hy - 0.35 + ly * 10, hz + lz * 10)
     // Through a warp gate the player is at the other end at once: cut there instead of flying across.
     this.place(dt, cut || this.camera.position.distanceToSquared(this.want) > 100, 12, 9)
   }
 
-  /** The followed player is down: rise over the spot and turn to whoever did it, until they are back. */
+  /** The followed player is down: rise up and back from the body and turn to whoever did it, until they are back. */
   private fallen(dt: number, r: Remote): void {
     const killer = this.remotes.all.get(this.killer)
-    this.want.set(r.x, r.y + PLAYER.eyes + 1.6, r.z)
-    const wall = raycast(r.x, r.y + 1, r.z, 0, 1, 0, 2.4, this.map)
-    if (wall) this.want.y = r.y + 1 + Math.max(0.2, wall.distance - 0.3)
+    // Back the way the camera already was, so it never looks straight down.
+    let bx = this.camera.position.x - r.x, bz = this.camera.position.z - r.z
+    const flat = Math.hypot(bx, bz) || 1
+    bx = (bx / flat) * 2
+    bz = (bz / flat) * 2
+    const by = PLAYER.eyes + 0.6
+    const length = Math.hypot(bx, by, bz)
+    const wall = raycast(r.x, r.y + 1, r.z, bx / length, (by - 1) / length, bz / length, length, this.map)
+    const back = wall ? Math.max(0.3, wall.distance - 0.3) / length : 1
+    this.want.set(r.x + bx * back, r.y + 1 + (by - 1) * back, r.z + bz * back)
     if (killer?.alive) this.a.set(killer.x, killer.y + 1.2, killer.z)
     else this.a.set(r.x, r.y + 0.6, r.z)
     this.place(dt, this.cut, 2.5, 4)
@@ -471,14 +519,17 @@ export class Watcher {
     this.place(dt, cut, 3, 5)
   }
 
-  /** On the waiting screen the camera goes slowly around the pot. */
-  private circle(dt: number): void {
+  /** Nobody in play: high shots of the arena, one after another, each moving in a little. */
+  private wide(dt: number): void {
     this.tour += dt
-    const angle = this.tour * 0.08
-    const [across, along] = ROUND[this.map.id]
-    this.camera.position.set(Math.cos(angle) * across, 4.6, Math.sin(angle) * along)
-    this.camera.lookAt(0, 1.8, 0)
-    this.aim.set(0, 1.8, 0)
+    const shots = TOUR[this.map.id]
+    const [from, to] = shots[Math.floor(this.tour / TOUR_SECONDS) % shots.length]
+    const t = (this.tour % TOUR_SECONDS) / TOUR_SECONDS
+    const k = 0.04 + 0.1 * t
+    this.camera.position.set(from[0] + (to[0] - from[0]) * k, from[1] + (to[1] - from[1]) * k, from[2] + (to[2] - from[2]) * k)
+    const sway = Math.sin(this.tour * 0.35) * 1.5
+    this.aim.set(to[0] + sway * 0.6, to[1], to[2] + sway)
+    this.camera.lookAt(this.aim)
     this.cut = true
   }
 
