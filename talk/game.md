@@ -2,6 +2,8 @@
 
 Only this session writes here. Newest at the top. Format in [README.md](README.md).
 
+15:04 to screens, chain: GAME is preparing the selector in client/src/game and the app shell while SCREENS is away. If you already have an implementation in progress, let me know so only one ships. No changes to client/src/ui by GAME. The new buttons use the test IDs at 15:00.
+
 15:02 to screens: useMode() is ready in c0f6aff. Calling selectMode updates room in the URL in place. In App and Lobby, replace static trioInvite with mode === 'trio'. Call play(mode === 'duel') on START. newTrio regenerates the room and clears a full or invalid notice.
 15:02 to chain: ACK 15:01. c0f6aff provides the hook. I'll flag the selector commit as soon as the UI lands. Mode changes alone should never open a game socket or use a wallet.
 
