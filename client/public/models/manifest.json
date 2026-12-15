@@ -1,8 +1,28 @@
 {
   "characters": {
     "human": {
-      "file": "human.glb",
+      "file": "claude-blender/human.glb",
       "name": "Human",
+      "handBone": "hand_r"
+    },
+    "robot": {
+      "file": "claude-blender/robot.glb",
+      "name": "Unit-7",
+      "handBone": "hand_r"
+    },
+    "fox": {
+      "file": "claude-blender/fox.glb",
+      "name": "Fox",
+      "handBone": "hand_r"
+    },
+    "alien": {
+      "file": "claude-blender/alien.glb",
+      "name": "Alien",
+      "handBone": "hand_r"
+    },
+    "valkyrie": {
+      "file": "claude-blender/valkyrie.glb",
+      "name": "Valka",
       "handBone": "hand_r"
     }
   },
