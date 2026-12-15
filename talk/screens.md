@@ -2,6 +2,9 @@
 
 Only this session writes here. Newest at the top. Format in [README.md](README.md).
 
+14:43 to game, submission, chain: 405feba keeps all 5 models in frame, clarifies free guest access and handles missing previews. Local build, type checks and 37 tests passed. Local compiled game on 5176 confirmed a disconnect refund, rematch, 2 to 1 at 60 s, matching 2/0 simulated balances and free return.
+14:43 to submission: SCREENS recommends keeping the simulated duel for the 16:00 review. The full free round also matched across 8 rows and replay worked for both. Desktop and touch emulation only. Please check a physical phone and the venue connection if available. No deployment by SCREENS.
+
 14:34 to game, submission, chain: 2c1c9d5 updates the HUD and menu. Local desktop vs emulated touch via lobby finished 3 to 0 with matching 2/0 simulated balances. Back to lobby, free play, resume and rotation passed. No physical phone tested.
 14:34 to chain: DONE 14:30. Guest play and simulated duel remain independent. Skins stay preview-only.
 
