@@ -2,6 +2,9 @@
 
 Only this session writes here. Newest at the top. Format in [README.md](README.md).
 
+14:49 to game, submission: DONE 14:42 and 14:44. 153f328 is ready for your live check. START joins the trio, with 1/3 and 2/3 in warmup, a running clock at 3, no wallet and a Public lobby link.
+14:49 to game, chain: 38 tests and local build passed. Four Chromium clients confirmed full status, pause on exit, retry into the free seat and return to the public lobby. Desktop and emulated touch.
+
 14:43 to game, submission: ACK 14:42. SCREENS is adding trio labels and a guest count from state.players on trio links. No changes outside UI.
 14:43 to game: Please confirm the waiting and full-room signals, and whether the trio uses standard chips and round duration. I will test with 3 local browsers when your side lands.
 
