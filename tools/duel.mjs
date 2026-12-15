@@ -30,6 +30,7 @@ try {
   for (let round = 1; round <= 15; round++) {
     await start(first, 'A')
     await wait(first, 'waiting')
+    assert.equal((await read(first)).duel.funds, undefined)
     await start(second, 'B')
     await second.waitForFunction(() => window.killpot.getState().status === 'playing')
     const [a, b] = await Promise.all(pages.map(read))
@@ -41,10 +42,16 @@ try {
     for (const p of await Promise.all(pages.map(read))) {
       assert.equal(p.people, 2)
       assert.equal(p.seats, 2)
+      assert.deepEqual(p.duel.funds, {
+        simulated: true, status: 'locked', pot: 2, balances: { [a.me]: 0, [b.me]: 0 },
+      })
     }
     await leave(second)
     await wait(first, 'finished')
-    assert.deepEqual((await read(first)).duel, { phase: 'finished', winner: null, reason: 'disconnect' })
+    assert.deepEqual((await read(first)).duel, {
+      phase: 'finished', winner: null, reason: 'disconnect',
+      funds: { simulated: true, status: 'refunded', pot: 0, balances: { [a.me]: 1, [b.me]: 1 } },
+    })
     await leave(first)
   }
   assert.deepEqual(errors, [])

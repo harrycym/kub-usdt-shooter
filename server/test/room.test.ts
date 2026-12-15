@@ -105,6 +105,7 @@ function duel() {
   assert.equal(room.players[0].alive, false)
   const welcome = a.messages[0]
   assert(welcome.t === 'welcome' && welcome.duel?.phase === 'waiting')
+  assert.equal(welcome.duel.funds, undefined)
   return { room, a }
 }
 
@@ -132,7 +133,10 @@ test('leaving a live duel cancels the round without a replacement bot', () => {
   room.leave(b.id)
   room.leave(b.id)
   room.tick()
-  assert.deepEqual(result(a.messages).state, { phase: 'finished', winner: null, reason: 'disconnect' })
+  assert.deepEqual(result(a.messages).state, {
+    phase: 'finished', winner: null, reason: 'disconnect',
+    funds: { simulated: true, status: 'refunded', pot: 0, balances: { [a.id]: 1, [b.id]: 1 } },
+  })
   assert.equal(room.players.length, 1)
   assert.equal(room.accepting, false)
 })
@@ -143,6 +147,10 @@ for (const goal of [0, 1, 3]) {
     const b = connect(room, 'B')
     const started = room.step
     assert.notEqual(a.id, b.id)
+    const welcome = b.messages[0]
+    assert(welcome.t === 'welcome' && welcome.duel?.phase === 'playing')
+    const locked = { simulated: true, status: 'locked', pot: 2, balances: { [a.id]: 0, [b.id]: 0 } }
+    assert.deepEqual(welcome.duel.funds, locked)
     assert.equal(room.accepting, false)
     assert(room.players.every((p) => !p.bot))
     const extra = connect(room, 'C')
@@ -165,7 +173,18 @@ for (const goal of [0, 1, 3]) {
     }
     const outcome = result(a.messages)
     assert.deepEqual(outcome, result(b.messages))
-    const expected: DuelState = { phase: 'finished', winner: goal ? a.id : null, reason: goal === 3 ? 'score' : 'time' }
+    for (const seat of [a, b]) {
+      const events = seat.messages.flatMap((m) => m.t === 's' ? m.ev ?? [] : [])
+      const playing = events.flatMap((e) => e.e === 'duel' && e.duel.phase === 'playing' ? [e.duel.funds] : [])
+      assert.deepEqual(playing, [locked])
+    }
+    const expected: DuelState = {
+      phase: 'finished', winner: goal ? a.id : null, reason: goal === 3 ? 'score' : 'time',
+      funds: {
+        simulated: true, status: goal ? 'paid' : 'refunded', pot: 0,
+        balances: { [a.id]: goal ? 2 : 1, [b.id]: goal ? 0 : 1 },
+      },
+    }
     assert.deepEqual(outcome.state, expected)
     assert.equal(outcome.end.results[0].kills, goal)
     assert(outcome.end.results.every((p) => p.change === 0))

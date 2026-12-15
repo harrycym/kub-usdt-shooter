@@ -6,6 +6,7 @@ import {
   type DuelState, type PlayerState, type Pose, type Result, type RoomEvent, type RoomMessage,
 } from '@killpot/shared'
 import { keccak256 } from 'viem'
+import { MockDuelPot } from '../chain/duel.ts'
 import { Bot } from './bots.ts'
 
 export interface Link { send(text: string): void; close(): void }
@@ -77,6 +78,7 @@ function cleanName(name: unknown): string {
 export class Room {
   readonly players: Player[] = []
   private duel: DuelState | null = null
+  private duelPot: MockDuelPot | null = null
   step = 0
   phase: 'play' | 'break' = 'play'
   matchId: Hex = randomHex()
@@ -202,7 +204,9 @@ export class Room {
     this.shared.push({ e: 'join', player: info(p), pot: this.pot })
     if (!this.duel) this.spawn(p)
     else if (this.players.length === this.capacity) {
-      this.duel = { phase: 'playing', winner: null, reason: null }
+      const [a, b] = this.players
+      this.duelPot = new MockDuelPot(a.id, b.id)
+      this.duel = { phase: 'playing', winner: null, reason: null, funds: this.duelPot.snapshot() }
       this.phaseEnds = this.step + DUEL_SECONDS * TICK_RATE
       this.shared.push({ e: 'duel', duel: this.duel })
       for (const player of this.players) this.spawn(player)
@@ -433,6 +437,7 @@ export class Room {
     const winner = (reason === 'score' || reason === 'time') && a && b && a.kills !== b.kills
       ? (a.kills > b.kills ? a.id : b.id) : null
     this.duel = { phase: 'finished', reason, winner }
+    if (this.duelPot) this.duel.funds = this.duelPot.settle(winner, reason)
     this.shared.push({ e: 'duel', duel: this.duel })
     this.endMatch()
   }
