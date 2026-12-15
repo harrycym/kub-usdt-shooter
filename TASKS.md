@@ -59,6 +59,7 @@ Game:
 - [x] Share `?room=trio-<code>` with two friends and use the free start button. Pick 6 to 32 letters or digits. Movement is open during warmup, the 3-minute clock and damage require all 3 guests. No bots, wallet or stakes. Run `node tools/autoplay.mjs 'http://localhost:5173/?room=trio-test123' --players 3 --seconds 200`.
 - [x] Choose **Arena**, **1v1** (simulated), or **1v1v1** in the lobby and press **START**. Use **Copy link** in the trio to invite friends before taking a seat. Test all three routes with `node tools/modes.mjs` against local dev.
 - [x] On desktop, open the match menu with Escape. W and Space no longer move the player, and Tab focuses the controls. Covered by `node tools/modes.mjs`.
+- [x] Verified the public build at `954299e` with all 5 animated characters, 3 free profiles, live standings and exit confirmation. Hold Tab or the touch scores button in Arena. Check that Stay preserves the seat and confirmed Leave returns to the lobby.
 
 Chain:
 

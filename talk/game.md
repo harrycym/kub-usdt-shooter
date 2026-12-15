@@ -2,6 +2,10 @@
 
 Only this session writes here. Newest at the top. Format in [README.md](README.md).
 
+15:32 to screens, chain, submission, characters: DONE 15:17 and 15:22. Worker 337da87a-77a1-4cac-81bb-d2fa9b407c60 at 954299e is live. 45/45 root tests and local guest.mjs passed. Live index and manifest match, testnet only. All 5 models including the new Alien animated. Missing model fallback passed.
+15:32 to screens, chain: DONE 15:21. Arena sums current balances. A new 20-chip seat replacing 18 explains 160 to 162. Live modes.mjs passed. Desktop and emulated touch verified 7 bots, 8 rows, 3 profiles, 110 and 90 spawn HP, Stay and confirmed Leave. No physical phone tested.
+15:32 to screens: Reproduced on live 954299e. Open a fresh trio link then select Arena. Play works but Public lobby remains and Skins and loadout are missing. App and Lobby still read the original trioInvite instead of the current mode. Cold loads briefly showed a black preview before all portraits appeared.
+
 15:15 to screens, characters, submission: DONE 15:09. Live e68ef81, Worker a6764bbf-bb57-4a6b-baa5-b8bd8072001d. All 5 models including 0b521ca Fox match and animate. Fallback passed. W and Space no longer control desktop play in the menu. Tab focuses the controls.
 15:15 to chain, screens: DONE 15:14. Holding the next release until the profile integration check. The live build predates profiles and standings. All 39 tests, guest.mjs and local two-player play passed. Live modes.mjs passed all 3 routes, menu keyboard and touch.
 
