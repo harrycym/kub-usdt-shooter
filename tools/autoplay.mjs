@@ -19,12 +19,33 @@ url.searchParams.set('debug', '')
 const browser = await chromium.launch({ headless: !args.includes('--show'), args: ['--use-angle=metal', '--enable-gpu', '--mute-audio', '--autoplay-policy=no-user-gesture-required'] })
 const problems = []
 const reports = []
+const scores = new Map()
 
 async function play(n) {
   const { defaultBrowserType: _, ...iphone } = devices['iPhone 14 landscape']
   const context = await browser.newContext(phone ? { ...iphone, viewport: { width: 844, height: 390 } } : { viewport: { width: 1280, height: 720 } })
   const page = await context.newPage()
   const bad = (text) => problems.push(`player ${n}: ${text}`)
+  // The client clock keeps advancing even if the room stops. Measure actual snapshots.
+  let lastSnapshot = 0, maxGap = 0
+  page.on('websocket', (socket) => {
+    if (new URL(socket.url()).pathname !== '/ws') return
+    socket.on('framereceived', ({ payload }) => {
+      const m = JSON.parse(payload)
+      if (m.t !== 's') return
+      const now = performance.now()
+      if (lastSnapshot) maxGap = Math.max(maxGap, now - lastSnapshot)
+      lastSnapshot = now
+      for (const event of m.ev ?? []) {
+        if (event.e !== 'end') continue
+        const score = JSON.stringify(event.results)
+        if (!scores.has(event.matchId)) scores.set(event.matchId, { score, seen: new Set() })
+        const match = scores.get(event.matchId)
+        if (match.score !== score) bad('different final scores for the same match')
+        match.seen.add(n)
+      }
+    })
+  })
   page.on('pageerror', (e) => bad(`error: ${e.message}`))
   // wagmi sets state while it renders, and React complains about it only in development. It breaks nothing.
   const known = (text) => text.startsWith('Cannot update a component') && text.includes('Hydrate')
@@ -52,16 +73,14 @@ async function play(n) {
   // Inside the page it presses keys and turns the view: never anything a person could not do.
   await page.evaluate(() => {
     const { game, getState } = window.killpot
-    const r = window.report = { frames: 0, fired: 0, meters: 0, kills: 0, deaths: 0, slips: [], silence: 0, hurt: 0, ammo: 30 }
-    let last = performance.now(), from = null, side = 1, turnAt = 0, seen = game.tick, heard = last, stuck = 0
+    const r = window.report = { frames: 0, fired: 0, meters: 0, kills: 0, deaths: 0, slips: [], ammo: 30 }
+    let last = performance.now(), from = null, side = 1, turnAt = 0, stuck = 0
     const step = (now) => {
       requestAnimationFrame(step)
       const s = getState(), { input, self, remotes } = game
       const dt = (now - last) / 1000
       last = now
       r.frames++
-      if (game.tick !== seen) { seen = game.tick; heard = now }
-      r.silence = Math.max(r.silence, now - heard)
       r.slips.push(Math.hypot(self.slip.x, self.slip.y, self.slip.z))
       const me = s.players.find((p) => p.id === s.me)
       if (me && s.phase === 'play') { r.kills = Math.max(r.kills, me.kills); r.deaths = Math.max(r.deaths, me.deaths) }
@@ -113,7 +132,9 @@ async function play(n) {
   })
   const took = (Date.now() - t0) / 1000
   const report = { player: n, room: r.room, people: r.people, 'ms to play': entered, fps: Math.round(r.frames / took), ping: r.ping, shots: r.fired, kills: r.kills, deaths: r.deaths, meters: Math.round(r.meters), 'correction 95% (m)': +r.slip95.toFixed(3), 'worst (m)': +r.slipMax.toFixed(2), 'matches ended': ended ? 1 : 0 }
-  reports.push(report)
+  maxGap = Math.max(maxGap, performance.now() - lastSnapshot)
+  reports.push({ ...report, 'max gap (ms)': Math.round(maxGap) })
+  if (!lastSnapshot || maxGap > 2000) bad('room snapshots stopped for over 2 seconds')
   if (entered > 10_000) bad(`took ${entered} ms to play`)
   if (r.seats !== 8) bad(`${r.seats} players in the room, not 8`)
   if (r.meters < took) bad(`only moved ${Math.round(r.meters)} m`)
@@ -132,6 +153,9 @@ try {
     if (result.status === 'rejected') problems.push(`player ${i + 1}: ${result.reason}`)
   })
   if (new Set(reports.map((r) => r.room)).size > 1) problems.push('players joined different rooms')
+  if (seconds >= 200 && ![...scores.values()].some((match) => match.seen.size === players)) {
+    problems.push('no common final scoreboard')
+  }
 } finally {
   try {
     const closed = await Promise.allSettled(browser.contexts().map((context) => context.close()))
