@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react'
 import { COLORS } from '@killpot/shared'
 import type { Game } from '../game/game.ts'
-import { setState, useGame } from '../game/store.ts'
+import { setState, useGame, type GameState } from '../game/store.ts'
 import { useWallet } from '../wallet/index.tsx'
 import { DuelResult, Staking, Waiting } from './Duel.tsx'
 import { EndScreen } from './EndScreen.tsx'
@@ -40,9 +40,9 @@ export function App({ game }: { game: Game | null }) {
   useEffect(() => {
     if (game && !duel && entered && entered.toLowerCase() === address?.toLowerCase()) game.setProfile({ skin })
   }, [address, entered, game, skin, duel])
-  // Whether duels use real Solana stakes is the server's choice.
+  // Whether duels use real stakes (Solana, or KUB deposit boxes) is the server's choice.
   useEffect(() => {
-    fetch('/api/health').then(r => r.json()).then((h: { stakes?: { network: 'devnet' | 'mainnet'; amount: string } | null }) => {
+    fetch('/api/health').then(r => r.json()).then((h: { stakes?: GameState['stakes'] }) => {
       setState({ stakes: h.stakes ?? null })
     }).catch(() => {})
   }, [])

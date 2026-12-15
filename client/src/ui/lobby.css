@@ -139,11 +139,21 @@
 .wallet { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; }
 .wallet-button { display: inline-flex; gap: 8px; justify-content: center; align-items: center; }
 .wallet-panel .wallet-button { width: 100%; }
-#ui .wallet-button:not(.wallet-quiet) { color: var(--amber); border-color: #ffb02e7a; }
+#ui .wallet-button:not(.wallet-quiet, .primary) { color: var(--amber); border-color: #ffb02e7a; }
 .wallet-text { font-size: 14px; text-align: center; overflow-wrap: anywhere; }
 .wallet[data-state=error] .wallet-text { color: #ffb79b; }
 .wallet[data-state=done] .wallet-text, .wallet-address { color: #9af7bf; }
 #ui .wallet:is([data-state=loading],[data-state=signing],[data-state=confirming]) .wallet-button { opacity: .8; cursor: progress; }
+/* The duel balance (KUB stakes): the player's own deposit box. */
+.wallet-balance { flex-direction: column; width: 100%; }
+.wallet-balance .wallet-button { width: 100%; }
+.wallet-balance-amount { font-size: 15px; text-align: center; color: #d3e0eb; }
+.wallet-balance-amount strong { font-size: 24px; color: var(--amber); margin-right: 4px; }
+.wallet-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; width: 100%; }
+.wallet-row > [data-testid=deposit] { grid-column: 1 / -1; }
+#ui .wallet-row .wallet-button[aria-pressed=true] { border-color: var(--amber); color: var(--amber); }
+#ui button.duel-balance-open { margin-top: 8px; width: 100%; }
+.wallet-panel h3 { font-size: 15px; letter-spacing: .12em; text-transform: uppercase; color: var(--amber); }
 @media (max-width: 1060px), (max-height: 570px) {
   .lobby { --gutter: 3vw; }
   .bay { grid-template-columns: minmax(236px, 31%) 1fr minmax(230px, 31%); }

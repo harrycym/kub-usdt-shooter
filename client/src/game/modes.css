@@ -1,5 +1,7 @@
 /* The mode picker uses the lobby's existing launch button and status messages. */
-#ui .modes:has(> .mode-picker) > :not(.mode-picker, .launch, .note) { display: none; }
+#ui .modes:has(> .mode-picker) > :not(.mode-picker, .launch, .note, .duel-balance-open) { display: none; }
+/* The KUB duel balance button stays under START, in 1v1 only. */
+#ui .modes:has(> .mode-picker:not([data-mode="duel"])) > .duel-balance-open { display: none; }
 #ui .lobby:has(.mode-picker[data-mode="trio"]) :is(.wallet-toggle, .mast nav, .gear) { display: none; }
 @media (orientation: portrait), (max-width: 530px) {
   .lobby:has(.mode-picker[data-mode="trio"]) .loadout .nameplate { grid-column: span 2; }

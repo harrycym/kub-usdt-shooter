@@ -31,11 +31,11 @@ export type ClientMessage =
   /** The player signed `enter` with their ticket, so the server should look up their wallet. */
   | { t: 'entered' }
   | { t: 'ping'; c: number }
-  // Staked duels only. The server never reaches Solana: the browser fetches what it needs and sends
-  // the transactions the server signed, through the public RPC in `DuelStake.rpc`.
-  /** The player's Solana wallet address (base58) and a recent blockhash. The room answers with `stake-tx`. */
-  | { t: 'stake'; wallet: string; blockhash: string }
-  /** The `stake-tx` transaction after the player's wallet signed it (base64). The browser sends it next. */
+  /** Staked duels only: the player's Solana wallet address (base58), or their KUB box address (0x) for KUB stakes.
+   *  Solana also needs a recent blockhash. The room answers with `stake-tx`. */
+  | { t: 'stake'; wallet: string; blockhash?: string }
+  /** Staked duels only: the `stake-tx` after signing. Solana: the transaction signed by the wallet (base64).
+   *  KUB: the session key's signature of the prepared call (0x hex). */
   | { t: 'staked'; tx: string }
   /** Whether the signed stake landed on Solana. */
   | { t: 'stake-sent'; ok: boolean; reason?: string }
@@ -83,36 +83,51 @@ export interface DuelFunds {
   balances: Record<number, number>
 }
 
-/** One seat of a staked duel. `wallet` is the player's Solana address (base58). */
+/** One seat of a staked duel. `wallet` is the player's Solana address (base58), or their KUB box address (0x). */
 export interface StakeSeat {
   id: number
   wallet: string | null
   status: 'waiting' | 'signing' | 'sending' | 'in' | 'failed'
-  /** The Solana transaction that put this stake in the escrow. */
+  /** The transaction that put this stake in the escrow (Solana) or in the duel pot (KUB). */
   tx: string | null
 }
 
+/** Where KUB stakes live: the player's deposit box (PlayVault + PlayBox) and the duel pot. Sent by the server. */
+export interface KubStakeInfo {
+  chainId: number
+  /** A public RPC the browser reads the box from. */
+  rpc: string
+  explorer: string
+  vault: Address
+  pot: Address
+  usdt: Address
+}
+
 /**
- * Real stakes held by the Killpot escrow program on Solana. Only when the server has Solana settings;
- * otherwise the duel uses the simulated `funds` as before. The program can only pay one of the two
- * players or refund both, and anyone can refund once the deadline has passed.
+ * Real stakes. 'solana': held by the Killpot escrow program on Solana. 'kub': taken from each player's deposit
+ * box on KUB and held by the KillpotDuelPot contract. Only when the server has the settings for one of them;
+ * otherwise the duel uses the simulated `funds` as before. Either can only pay one of the two players or refund
+ * both, and anyone can refund once the deadline has passed.
  */
 export interface DuelStake {
-  network: 'devnet' | 'mainnet'
+  chain: 'solana' | 'kub'
+  network: 'devnet' | 'testnet' | 'mainnet'
+  /** chain 'kub' only. */
+  kub?: KubStakeInfo
   /** Per player, for display: "0.10". */
   amount: string
   token: 'USDT'
   /** The public Solana RPC the browsers use. */
-  rpc: string
+  rpc?: string
   /** The duel's account in the escrow program (base58), for the browsers to read. */
-  account: string
-  /** The duel's id in the escrow program and on the KUB ledger. */
+  account?: string
+  /** The duel's id in the escrow program (and on the KUB ledger), or in the KUB duel pot. */
   duelId: Hex
   seats: StakeSeat[]
   status: 'collecting' | 'locked' | 'paying' | 'paid' | 'refunded' | 'failed'
-  /** The Solana transaction that paid the winner or refunded the stakes. */
+  /** The transaction that paid the winner or refunded the stakes (Solana, or KUB for chain 'kub'). */
   payoutTx?: string
-  /** The KUB record of the result. */
+  /** Solana stakes only: the KUB record of the result. */
   kubTx?: Hash
 }
 
@@ -130,7 +145,8 @@ export interface DuelState {
 
 export type RoomEvent =
   | { e: 'duel'; duel: DuelState }
-  /** Only for one player: the stake transaction to sign in their Solana wallet (base64, the server already signed it). */
+  /** Only for one player: what to sign. Solana: the stake transaction (base64, the server already signed it).
+   *  KUB: the box call as EIP-712 typed data (JSON), signed by the player's session key with no wallet prompt. */
   | { e: 'stake-tx'; tx: string }
   /** Only for one player: why their stake did not go through. They can press Stake again. */
   | { e: 'stake-error'; reason: string }

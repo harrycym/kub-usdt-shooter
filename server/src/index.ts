@@ -45,7 +45,7 @@ export default {
         ok: true, seats: SEATS, network: env.KUB_NETWORK,
         ...(env.KUB_NETWORK === NETWORK && { chainId: CHAIN_ID[NETWORK], arena: ADDRESSES[NETWORK].arena, skins: ADDRESSES[NETWORK].skins }),
         matchRecording: env.KUB_NETWORK === NETWORK && RECORD_MATCHES[NETWORK] && !!env.SERVER_PRIVATE_KEY,
-        stakes: stakes && { network: stakes.network, amount: stakes.amount },
+        stakes: stakes && { chain: stakes.chain, network: stakes.network, amount: stakes.amount, ...(stakes.chain === 'kub' && { kub: stakes.kub }) },
       }, { headers: { 'Cache-Control': 'no-store' } })
     }
     return new Response('Not found', { status: 404 })

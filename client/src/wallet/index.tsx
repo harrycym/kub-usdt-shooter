@@ -6,8 +6,9 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useConnect, useConnection, useConnectors, useDisconnect, useSwitchChain, WagmiProvider, type Connector } from 'wagmi'
-import { NETWORK, SKINS, txLink, type Address, type Hash, type Hex } from '@killpot/shared'
+import { NETWORK, SKINS, txLink, type Address, type Hash, type Hex, type KubStakeInfo } from '@killpot/shared'
 import { buySkin, enterMatch, skinsOf, type Step } from './actions.ts'
+import { deposit, readBox, stakeSigner, takeOut, usdtText, type BoxState } from './box.ts'
 import { explain } from './errors.ts'
 import { config, getPhoneWallet, hasPhoneWallet, kub } from './kub.ts'
 
@@ -53,14 +54,14 @@ function useSteps() {
   return { view, run, reset, isBusy: view.state === 'loading' || view.state === 'signing' || view.state === 'confirming' }
 }
 
-function Box({ name, view, children }: { name: string; view: View; children?: ReactNode }) {
+function Box({ name, view, explorer, children }: { name: string; view: View; explorer?: string; children?: ReactNode }) {
   return (
     <div className={`wallet wallet-${name}`} data-state={view.state}>
       {children}
       {'text' in view && view.text && (
         <p className="wallet-text" role="status">
           {view.text}{' '}
-          {'hash' in view && view.hash && <a className="wallet-link" href={txLink(NETWORK, view.hash)} target="_blank" rel="noreferrer">See it on KUB Scan</a>}
+          {'hash' in view && view.hash && <a className="wallet-link" href={explorer ? `${explorer}/tx/${view.hash}` : txLink(NETWORK, view.hash)} target="_blank" rel="noreferrer">See it on KUB Scan</a>}
         </p>
       )}
     </div>
@@ -190,6 +191,93 @@ export function BuySkin({ skinId, onBought }: { skinId: number; onBought: (hash:
   return (
     <Box name="buy" view={view}>
       <button className="wallet-button" disabled={isBusy} onClick={buy}>Buy {skin.name} for {skin.priceUsdt} USDT</button>
+    </Box>
+  )
+}
+
+/**
+ * The duel balance: USDT in the player's own deposit box on KUB, for staked duels.
+ * Deposit (also starts a play session for this browser), start a new session, take everything out: one wallet
+ * confirmation each. With onStake, a Stake button that needs no wallet at all: the session key signs it.
+ */
+export function DuelBalance({ info, amount, onStake, staking = false }: {
+  info: KubStakeInfo
+  amount: string
+  onStake?: (box: Address, sign: (prepared: string) => Promise<Hex>) => void
+  staking?: boolean
+}) {
+  const { address } = useConnection()
+  const { view, run, reset, isBusy } = useSteps()
+  const [box, setBox] = useState<BoxState | null>(null)
+  const [error, setError] = useState(false)
+  const stake = BigInt(Math.round(Number(amount) * 1e6))
+  const [choice, setChoice] = useState(1)
+
+  const refresh = useCallback(async () => {
+    if (!address) return setBox(null)
+    try {
+      setBox(await readBox(info, address))
+      setError(false)
+    } catch (e) {
+      console.warn('[wallet] duel balance', e)
+      setError(true)
+    }
+  }, [address, info])
+  useEffect(() => { reset(); void refresh() }, [refresh, reset])
+
+  if (!address) {
+    return (
+      <div className="wallet wallet-balance" data-state="idle">
+        <p className="wallet-text">Connect your wallet to see your duel balance.</p>
+        <ConnectWallet />
+      </div>
+    )
+  }
+  const ready = !!box?.session?.active && box.session.usdtLeft >= stake && box.usdt >= stake
+  const choices = [1, 3, 5].map((n) => stake * BigInt(n)).filter((v) => !box || v <= box.depositCap)
+  const pick = choices[Math.min(choice, choices.length - 1)] ?? stake
+  const act = (fn: (report: (step: Step) => void) => Promise<Hash>, done: string) => run(async (report) => {
+    const hash = await fn(report)
+    await refresh()
+    return { text: done, hash }
+  })
+  const until = box?.session?.active ? new Date(box.session.expiry * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : null
+
+  return (
+    <Box name="balance" view={view} explorer={info.explorer}>
+      <p className="wallet-balance-amount" data-testid="duel-balance">
+        <strong>{box ? usdtText(box.usdt) : '…'} USDT</strong> in your duel balance
+      </p>
+      {error && <p className="wallet-text">KUB is not answering right now. Wait a minute and try again.</p>}
+      <p className="wallet-text">
+        {ready ? `Ready: stakes need no wallet pop-up until ${until}.`
+          : box ? `${usdtText(box.walletUsdt)} USDT in your wallet.${box.usdt < stake ? ` Deposit to stake ${amount} USDT per duel.` : ''}` : ''}
+      </p>
+      {onStake && ready && box && (
+        <button className="wallet-button primary" data-testid="stake" disabled={staking || isBusy}
+          onClick={() => onStake(box.box, stakeSigner(info, box.box, amount))}>
+          {staking ? 'Staking…' : `Stake ${amount} USDT from your balance`}
+        </button>
+      )}
+      {box && !ready && box.usdt >= stake && (
+        <button className="wallet-button" data-testid="start-session" disabled={isBusy} onClick={() => act((r) => deposit(info, 0n, r), 'Ready. Stakes need no wallet pop-up now.')}>
+          Start playing (one confirmation, nothing paid)
+        </button>
+      )}
+      {/* While a duel waits for stakes, only what is needed to stake: deposit if the balance is short, nothing else. */}
+      {(!onStake || (box && box.usdt < stake)) && <div className="wallet-row">
+        {choices.map((v, i) => (
+          <button key={String(v)} className="wallet-button wallet-quiet" aria-pressed={v === pick} disabled={isBusy} onClick={() => setChoice(i)}>{usdtText(v)}</button>
+        ))}
+        <button className="wallet-button" data-testid="deposit" disabled={isBusy || !box} onClick={() => act((r) => deposit(info, pick, r), `${usdtText(pick)} USDT is in your duel balance.`)}>
+          Deposit {usdtText(pick)} USDT
+        </button>
+      </div>}
+      {!onStake && box && box.usdt > 0n && (
+        <button className="wallet-button wallet-quiet" data-testid="take-out" disabled={isBusy || staking} onClick={() => act((r) => takeOut(info, r), 'Everything is back in your wallet.')}>
+          Take everything out
+        </button>
+      )}
     </Box>
   )
 }

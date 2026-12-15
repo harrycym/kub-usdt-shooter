@@ -51,10 +51,15 @@ export const TEXT = {
     live: 'SIMULATED 1v1',
     goal: 'First to 3',
     scoreboard: 'You / Rival',
-    // Real stakes on Solana (only when the server has them on).
-    staked: (amount: string, network: string) => `1v1 DUEL · ${amount} USDT${network === 'devnet' ? ' · TEST' : ''}`,
+    // Real stakes on Solana or from the KUB duel balance (only when the server has them on).
+    staked: (amount: string, network: string) => `1v1 DUEL · ${amount} USDT${network !== 'mainnet' ? ' · TEST' : ''}`,
+    network: (chain: string, network: string) => chain === 'kub'
+      ? (network === 'mainnet' ? 'KUB' : 'KUB Testnet')
+      : (network === 'mainnet' ? 'Solana' : 'Devnet'),
     stakedTerms: (amount: string) => `Entry ${amount} USDT · Prize ${pot(amount)} USDT`,
-    stakedDemo: (network: string) => network === 'devnet' ? 'Solana devnet test USDT · No real money' : 'Real USDT on Solana',
+    stakedDemo: (network: string, chain: string = 'solana') => chain === 'kub'
+      ? (network === 'mainnet' ? 'Real USDT on KUB · from your duel balance' : 'KUB Testnet test USDT · No real money')
+      : network === 'devnet' ? 'Solana devnet test USDT · No real money' : 'Real USDT on Solana',
     stakedLive: (amount: string) => `1v1 · ${pot(amount)} USDT POT`,
     stakeNow: (amount: string) => `Stake ${amount} USDT to start`,
     stakeButton: (amount: string) => `Stake ${amount} USDT with Phantom`,
@@ -75,6 +80,18 @@ export const TEXT = {
     payoutFailed: 'Payout delayed. If the duel remains unsettled, a refund can be requested after the deadline.',
     solanaTx: 'Solana payout ↗',
     kubRecord: 'KUB record ↗',
+    // KUB stakes: from the player's duel balance (their own deposit box), no wallet pop-up to stake.
+    box: {
+      title: 'Duel balance',
+      help: 'Put USDT in once, then stake duels with no wallet pop-ups. Only you can take it out, any time.',
+      feePaid: 'Stakes come from your duel balance with no wallet pop-up. Killpot pays the KUB fee.',
+      rules: 'Stakes sit in a duel contract that can only pay the winner or refund both. After 30 minutes without a result, anyone can request a refund.',
+      paying: 'Paying out on KUB…',
+      paidOut: (amount: string) => `Winner received ${pot(amount)} USDT in their duel balance.`,
+      refundedOut: 'Stakes returned to both duel balances.',
+      payoutFailed: 'Payout delayed. If the duel is still unsettled after 30 minutes, anyone can request a refund.',
+      payoutTx: 'Payout on KUB Scan ↗',
+    },
     stakeTx: 'stake ↗',
   },
   trio: {
@@ -124,6 +141,7 @@ export const TEXT = {
   wallet: NETWORK === 'mainnet' ? 'KUB Mainnet' : 'KUB Testnet',
   walletHelpSolana: 'Arena is free. The 1v1 duel uses Phantom on Solana.',
   walletHelp: 'Play free as a guest. To register an Arena entry, connect here and open the match menu. Confirming entry costs a network fee. Duels use simulated USDT.',
+  walletHelpStaked: 'The arena works without a wallet. Staked 1v1 duels use the duel balance below.',
   connect: 'Connect wallet',
   connected: 'Wallet connected',
   close: 'Close',

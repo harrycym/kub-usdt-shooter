@@ -3,7 +3,7 @@ import { CHARACTERS, CHARACTER_PROFILE, PROFILES, SKINS, type CharacterId, type 
 import type { Game } from '../game/game.ts'
 import { useMode } from '../game/modes.ts'
 import { useGame } from '../game/store.ts'
-import { ConnectWallet } from '../wallet/index.tsx'
+import { ConnectWallet, DuelBalance } from '../wallet/index.tsx'
 import { Keys } from './App.tsx'
 import { DuelEntry } from './Duel.tsx'
 import { SkinDetails, SkinList } from './Market.tsx'
@@ -45,8 +45,13 @@ export function WalletPanel({ close }: { close: () => void }) {
       onClick={e => { if (e.target === e.currentTarget) close() }}>
       <section>
         <h2 id="wallet-title">{TEXT.wallet}</h2>
-        <p>{stakes ? TEXT.walletHelpSolana : TEXT.walletHelp}</p>
+        <p>{stakes?.chain === 'kub' ? TEXT.walletHelpStaked : stakes ? TEXT.walletHelpSolana : TEXT.walletHelp}</p>
         <ConnectWallet />
+        {stakes?.chain === 'kub' && stakes.kub && <>
+          <h3>{TEXT.duel.box.title}</h3>
+          <p>{TEXT.duel.box.help}</p>
+          <DuelBalance info={stakes.kub} amount={stakes.amount} />
+        </>}
         <button onClick={close}>{TEXT.close}</button>
       </section>
     </dialog>
@@ -179,7 +184,8 @@ export function Lobby({ game, dropped, play, pilot, edit, connected }: LobbyProp
           {trio && <small className="guest"><span>{TEXT.trio.rules}</span> <span>{TEXT.noValue}</span></small>}
           {!trio && <>
             <DuelEntry disabled={busy} onPlay={() => play(true)} />
-            {stakes && <small>{TEXT.duel.stakedDemo(stakes.network)}</small>}
+            {stakes && <small>{TEXT.duel.stakedDemo(stakes.network, stakes.chain)}</small>}
+            {stakes?.chain === 'kub' && <button className="duel-balance-open" data-testid="duel-balance-open" onClick={() => setWallet(true)}>{TEXT.duel.box.title}</button>}
           </>}
           {note && <p className="note" role="status">{note}</p>}
         </section>}

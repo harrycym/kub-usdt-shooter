@@ -20,4 +20,16 @@ export interface Env {
   SOLANA_RPC_URL?: string
   /** Per player, e.g. "0.10" (default). */
   SOLANA_STAKE?: string
+  /** Real 1v1 stakes on KUB, from each player's deposit box (PlayVault). Set these and duels use them instead of Solana. */
+  KUB_STAKES_NETWORK?: string // 'testnet' | 'mainnet'
+  KUB_STAKES_VAULT?: string
+  KUB_STAKES_POT?: string // KillpotDuelPot; its `server` must be the address of KUB_STAKES_SERVER_KEY
+  KUB_STAKES_USDT?: string
+  /** Secret. Sends the signed stakes (pays the KUB fee) and settles. Its own key, not SERVER_PRIVATE_KEY. */
+  KUB_STAKES_SERVER_KEY?: string
+  /** Optional: the server's RPC, and the RPC the browser reads boxes from. Both default to the public one. */
+  KUB_STAKES_RPC_URL?: string
+  KUB_STAKES_PUBLIC_RPC?: string
+  /** Per player, e.g. "1.00" (default). Must equal the pot's stake. */
+  KUB_STAKES_AMOUNT?: string
 }

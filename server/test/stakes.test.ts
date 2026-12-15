@@ -19,7 +19,9 @@ function fakeStakes() {
   const calls = { prepare: [] as string[], check: [] as string[], close: [] as (string | null)[] }
   const chain = { staked: [] as string[] }
   const port: StakePort = {
+    chain: 'solana',
     network: 'devnet',
+    isWallet: (w) => /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(w),
     amount: '0.10',
     rpcUrl: 'https://rpc.example',
     accountOf: () => 'DuelAccount1111111111111111111111111111111',
@@ -376,4 +378,59 @@ test('a player who cancelled in the wallet can press Stake again', () => {
   stake(room, a, WALLET_A, chain)
   assert.deepEqual(calls.prepare, [WALLET_A, WALLET_A])
   assert.equal(last(a.duels()).stake?.seats[0].status, 'in')
+})
+
+async function boxStake(room: Room, seat: ReturnType<typeof setup>['a'], wallet: string) {
+  seat.send({ t: 'stake', wallet })
+  await flush()
+  room.tick()
+  const tx = seat.events().filter((e) => e.e === 'stake-tx').at(-1)
+  assert(tx && tx.e === 'stake-tx', 'got a transaction to sign')
+  seat.send({ t: 'staked', tx: `signed:${tx.tx}` })
+  await flush()
+  room.tick()
+}
+
+test('KUB stakes: boxes (0x) are the wallets, the browser learns where they are, and no Solana record is written', async () => {
+  const BOX_A = '0x00000000000000000000000000000000000000A1'
+  const BOX_B = '0x00000000000000000000000000000000000000B2'
+  const calls = { prepare: [] as string[], close: [] as (string | null)[] }
+  const kub = { chainId: 25925, rpc: 'https://rpc-testnet.bitkubchain.io', explorer: 'https://testnet.kubscan.com', vault: '0x00000000000000000000000000000000000000F1', pot: '0x00000000000000000000000000000000000000F2', usdt: '0x00000000000000000000000000000000000000F3' } as const
+  const kubPort: StakePort = {
+    chain: 'kub', network: 'testnet', amount: '0.10', kub,
+    isWallet: (w) => /^0x[0-9a-fA-F]{40}$/.test(w),
+    async prepare(_id, wallet) {
+      calls.prepare.push(wallet)
+      return 'prepared-for-' + wallet
+    },
+    async submit(_id, wallet, signed, prepared) {
+      assert.equal(prepared, 'prepared-for-' + wallet)
+      assert.equal(signed, 'signed:' + prepared)
+      return 'kub-' + wallet
+    },
+    async close(_id, winner) {
+      calls.close.push(winner)
+      return { status: 'refunded', tx: 'refund', pot: 200_000n, outcome: 2, winner: '' }
+    },
+  }
+  const { room, a, b, records } = setup(kubPort)
+  const s = last(a.duels())
+  assert.equal(s.stake?.chain, 'kub')
+  assert.deepEqual(s.stake?.kub, kub)
+  assert.equal(s.stake?.rpc, undefined)
+  assert.equal(s.stake?.account, undefined)
+  // a Solana address is not a box
+  a.send({ t: 'stake', wallet: WALLET_A })
+  await flush()
+  room.tick()
+  assert.equal(a.events().filter((e) => e.e === 'stake-tx').length, 0)
+  assert.deepEqual(calls.prepare, [])
+  await boxStake(room, a, BOX_A)
+  await boxStake(room, b, BOX_B)
+  assert.equal(last(a.duels()).phase, 'playing')
+  room.leave(a.id) // a leaver refunds both, like the Solana kind
+  for (let i = 0; i < 3; i++) { await flush(); room.tick() }
+  assert.deepEqual(calls.close, [null])
+  assert.equal(last(b.duels()).stake?.status, 'refunded')
+  assert.deepEqual(records, [], 'KUB payouts are on KUB already')
 })
