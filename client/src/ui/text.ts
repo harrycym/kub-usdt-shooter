@@ -65,6 +65,11 @@ export const TEXT = {
   pilot: (id: number) => 'Pilot ' + id,
   nameHint: 'Pilot',
   character: 'Character',
+  profiles: {
+    compare: 'Compare character profiles',
+    light: 'Light', balanced: 'Balanced', heavy: 'Heavy',
+    health: 'HP', speed: 'speed', walk: 'Walk', sprint: 'Sprint', unit: 'm/s',
+  },
   characters: { human: 'Human', robot: 'Unit-7', fox: 'Fox', alien: 'Alien', valkyrie: 'Valka' },
   defaultSkin: 'Arc',
   turn: 'Drag to rotate',

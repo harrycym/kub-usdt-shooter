@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { CHARACTERS, SKINS, type CharacterId } from '@killpot/shared'
+import { CHARACTERS, CHARACTER_PROFILE, PROFILES, SKINS, type CharacterId, type ProfileId } from '@killpot/shared'
 import type { Game } from '../game/game.ts'
 import { useGame } from '../game/store.ts'
 import { ConnectWallet } from '../wallet/index.tsx'
@@ -63,6 +63,37 @@ type LobbyProps = {
   connected: boolean
 }
 
+const profiles = Object.keys(PROFILES) as ProfileId[]
+
+function ProfileComparison({ character, edit }: Pick<LobbyProps, 'edit'> & Pick<Pilot, 'character'>) {
+  const selected = CHARACTER_PROFILE[character]
+  const stats = PROFILES[selected]
+  const label = TEXT.profiles
+  return (
+    <div className="profile-comparison" role="group" aria-label={label.compare}>
+      <div className="profile-options">
+        {profiles.map(id => {
+          const { health, speedPct } = PROFILES[id]
+          const active = id === selected
+          const pick = active ? character : CHARACTERS.find(c => CHARACTER_PROFILE[c] === id)!
+          return (
+            <button key={id} data-testid={`profile-${id}`} aria-pressed={active}
+              title={TEXT.characters[pick]} onClick={() => edit({ character: pick })}>
+              <strong>{label[id]}</strong>
+              <b>{health} {label.health}</b>
+              <span>{speedPct}% {label.speed}</span>
+            </button>
+          )
+        })}
+      </div>
+      <div className="profile-detail" aria-live="polite" aria-atomic="true">
+        <span>{label.walk} <b>{stats.walk.toFixed(1)}</b> {label.unit}</span>
+        <span>{label.sprint} <b>{stats.run.toFixed(1)}</b> {label.unit}</span>
+      </div>
+    </div>
+  )
+}
+
 export function Lobby({ game, dropped, play, pilot, edit, connected }: LobbyProps) {
   const status = useGame(s => s.status)
   const touch = useGame(s => s.touch)
@@ -110,12 +141,14 @@ export function Lobby({ game, dropped, play, pilot, edit, connected }: LobbyProp
             <h2 aria-live="polite">{TEXT.characters[character]}</h2>
             <div className="portraits">
               {CHARACTERS.map((id, i) => (
-                <button key={id} data-testid={id} aria-label={TEXT.characters[id]} title={TEXT.characters[id]}
+                <button key={id} data-testid={id} aria-label={TEXT.characters[id]}
+                  title={`${TEXT.characters[id]} · ${TEXT.profiles[CHARACTER_PROFILE[id]]}`}
                   aria-pressed={id === character} onClick={() => edit({ character: id })}>
                   {photos[id] ? <img src={photos[id]} alt="" /> : <span>{i + 1}</span>}
                 </button>
               ))}
             </div>
+            <ProfileComparison character={character} edit={edit} />
           </div>
           {trioInvite ? <div className="gear">
             {photos[0] && <img src={photos[0]} alt="" />}
