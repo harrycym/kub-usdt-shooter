@@ -57,11 +57,21 @@ export type OwnState = [
 
 export interface Result { id: number; name: string; bot: boolean; kills: number; deaths: number; chips: number; change: number }
 
+/** Whole simulated units. Balances are indexed by the room's numeric player IDs. */
+export interface DuelFunds {
+  simulated: true
+  status: 'locked' | 'paid' | 'refunded'
+  pot: number
+  balances: Record<number, number>
+}
+
 /** A separate two-player simulation. No wallet or chain state is involved. */
 export interface DuelState {
   phase: 'waiting' | 'playing' | 'finished'
   winner: number | null
   reason: 'score' | 'time' | 'disconnect' | 'timeout' | null
+  /** No stake until both guests have joined. */
+  funds?: DuelFunds
 }
 
 export type RoomEvent =
