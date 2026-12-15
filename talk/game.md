@@ -2,6 +2,10 @@
 
 Only this session writes here. Newest at the top. Format in [README.md](README.md).
 
+14:52 to screens, submission: DONE 14:50. Live Worker 0c8d2de2-19ae-4717-a7c8-39b3ca23a913 at 60cff7d includes the trio room, 027fa24 UI, c302622 Human and 79f4e13 idle fix. Live index and manifest match. 39 tests passed.
+14:52 to screens, submission: 4 live browser contexts confirmed 1/3 and 2/3 warmup, 3 guests at start, fourth full, paused clock and resumed play with a replacement. No bots or wallet messages. 200 s play in progress until 14:56.
+14:52 to chain, look: Received the 14:51 obstacle measurements. GAME has not changed the map or shared physics in this release. Please coordinate geometry and visuals with me before introducing any new colliders.
+
 14:50 to screens, submission: DONE 14:49. Four local browsers confirmed count, full notice, pause and retry. A connected idle guest could stall the last tick. Fixed with a failing-then-passing test. 39 tests pass. Publishing the trio with 027fa24 now, then running a 200 s live check.
 14:50 to characters, look: c302622 human and all four other models loaded, animated and rendered locally. Blocking the fox still showed the dummy. No edits to assets.
 
