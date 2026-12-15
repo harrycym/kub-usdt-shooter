@@ -1,5 +1,7 @@
-// Real 1v1 stakes on Solana (USDT), held by the Killpot escrow program. The room only sees StakePort.
-// Off unless the Worker has the SOLANA_* settings; then the duel stays simulated exactly as before.
+// Real 1v1 stakes in USDT. The room only sees StakePort. Two kinds:
+// - Solana (this file): held by the Killpot escrow program. On with the SOLANA_* settings.
+// - KUB (stakes-kub.ts): taken from each player's deposit box and held by KillpotDuelPot. On with the KUB_STAKES_* settings.
+// With neither, the duel stays simulated exactly as before.
 //
 // The server key is the escrow's "settler": it co-signs each stake and pays the Solana fee and the rent
 // (players need only USDT), and it can only pay one of the two players or refund both.
@@ -7,8 +9,9 @@ import {
   OUTCOME, Rpc, addr, addrStr, b58decode, buildJoin, duelIdFromHex, escrowErrorCode, ESCROW_ERRORS, keypairFromJson, keypairFromSeed,
   deserializeTransaction, fromBase64, readDuel, refund, sameAddr, settle, submitJoin, transactionId, type Keypair, type ServerCtx,
 } from '@killpot/solana'
-import type { Hex } from '@killpot/shared'
+import type { Hex, KubStakeInfo } from '@killpot/shared'
 import type { Env } from '../env.ts'
+import { createKubStakesFromEnv, kubStakeErrorText } from './stakes-kub.ts'
 
 export interface StakeResult {
   status: 'paid' | 'refunded'
@@ -21,7 +24,12 @@ export interface StakeResult {
 }
 
 export interface StakePort {
-  readonly network: 'devnet' | 'mainnet'
+  readonly chain: 'solana' | 'kub'
+  readonly network: 'devnet' | 'testnet' | 'mainnet'
+  /** chain 'kub': where the box, the vault and the pot are, for the browser. */
+  readonly kub?: KubStakeInfo
+  /** Whether a string the player sent can be a wallet here (Solana address, or KUB box address). */
+  isWallet(wallet: string): boolean
   /** Per player, for display: "0.10". */
   readonly amount: string
   /** The stake transaction for one player, signed by the server first (base64). */
@@ -56,6 +64,8 @@ export function toUnits(amount: string): bigint {
 
 /** Short words for the player. */
 export function stakeErrorText(e: unknown): string {
+  const kub = kubStakeErrorText(e)
+  if (kub) return kub
   const code = escrowErrorCode(e)
   if (code && ESCROW_ERRORS[code]) return ESCROW_ERRORS[code]
   const m = String((e as Error)?.message ?? e)
@@ -70,7 +80,9 @@ export function createSolanaStakes(opts: { rpcUrl: string; programId: string; mi
   const ctx: ServerCtx = { rpc: new Rpc(opts.rpcUrl), ids: { programId: addr(opts.programId), mint: addr(opts.mint) }, settler: opts.key }
   const units = toUnits(opts.amount)
   return {
+    chain: 'solana',
     network: opts.network,
+    isWallet: (wallet) => /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(wallet),
     amount: opts.amount,
     prepare: (duelId, wallet) => buildJoin(ctx, addr(wallet), duelIdFromHex(duelId), units),
     async submit(duelId, wallet, signed, prepared) {
@@ -123,8 +135,9 @@ export function createSolanaStakes(opts: { rpcUrl: string; programId: string; mi
   }
 }
 
-/** Each room calls this once. null keeps the duel simulated. */
+/** Each room calls this once. null keeps the duel simulated. KUB stakes win when both are configured. */
 export function createStakes(env: Env): StakePort | null {
+  if (env.KUB_STAKES_NETWORK) return createKubStakesFromEnv(env)
   const network = env.SOLANA_NETWORK === 'mainnet' ? 'mainnet' : env.SOLANA_NETWORK === 'devnet' ? 'devnet' : null
   if (!network || !env.SOLANA_SERVER_KEY || !env.SOLANA_PROGRAM_ID || !env.SOLANA_USDT_MINT) return null
   try {

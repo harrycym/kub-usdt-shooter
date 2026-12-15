@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { CHARACTERS, CHARACTER_PROFILE, PROFILES, SKINS, type CharacterId, type ProfileId } from '@killpot/shared'
 import type { Game } from '../game/game.ts'
 import { useGame } from '../game/store.ts'
-import { ConnectWallet } from '../wallet/index.tsx'
+import { ConnectWallet, DuelBalance } from '../wallet/index.tsx'
 import { Keys } from './App.tsx'
 import { DuelEntry } from './Duel.tsx'
 import { SkinDetails, SkinList } from './Market.tsx'
@@ -35,6 +35,7 @@ export function Brand() {
 }
 
 export function WalletPanel({ close }: { close: () => void }) {
+  const stakes = useGame(s => s.stakes)
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const dialog = ref.current!
@@ -46,8 +47,13 @@ export function WalletPanel({ close }: { close: () => void }) {
       onClick={e => { if (e.target === e.currentTarget) close() }}>
       <section>
         <h2 id="wallet-title">{TEXT.wallet}</h2>
-        <p>{TEXT.walletHelp}</p>
+        <p>{stakes?.chain === 'kub' ? TEXT.walletHelpStaked : TEXT.walletHelp}</p>
         <ConnectWallet />
+        {stakes?.chain === 'kub' && stakes.kub && <>
+          <h3>{TEXT.duel.box.title}</h3>
+          <p>{TEXT.duel.box.help}</p>
+          <DuelBalance info={stakes.kub} amount={stakes.amount} />
+        </>}
         <button onClick={close}>{TEXT.close}</button>
       </section>
     </dialog>
@@ -175,7 +181,8 @@ export function Lobby({ game, dropped, play, pilot, edit, connected }: LobbyProp
           <small className="guest"><span>{trioInvite ? TEXT.trio.rules : TEXT.guest}</span> <span>{TEXT.noValue}</span></small>
           {!trioInvite && <>
             <DuelEntry disabled={busy} onPlay={() => play(true)} />
-            <small>{stakes ? TEXT.duel.stakedDemo(stakes.network) : TEXT.duel.demo}</small>
+            <small>{stakes ? TEXT.duel.stakedDemo(stakes.network, stakes.chain) : TEXT.duel.demo}</small>
+            {stakes?.chain === 'kub' && <button className="duel-balance-open" data-testid="duel-balance-open" onClick={() => setWallet(true)}>{TEXT.duel.box.title}</button>}
           </>}
           {note && <p className="note" role="status">{note}</p>}
         </section>}

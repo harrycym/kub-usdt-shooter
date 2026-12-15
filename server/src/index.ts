@@ -40,7 +40,7 @@ export default {
     if (pathname === '/ws') return play(request, env)
     if (pathname === '/api/health') {
       const stakes = createStakes(env)
-      return Response.json({ ok: true, seats: SEATS, network: env.KUB_NETWORK, stakes: stakes && { network: stakes.network, amount: stakes.amount } })
+      return Response.json({ ok: true, seats: SEATS, network: env.KUB_NETWORK, stakes: stakes && { chain: stakes.chain, network: stakes.network, amount: stakes.amount, ...(stakes.kub && { kub: stakes.kub }) } })
     }
     return new Response('Not found', { status: 404 })
   },

@@ -34,6 +34,8 @@ export class Game {
   private readonly net = new Net()
   /** Staked duels: the player's Solana wallet (Phantom), kept for a rematch. */
   private wallet: ConnectedWallet | null = null
+  /** KUB stakes: signs the prepared stake with this browser's session key (no wallet prompt). */
+  private boxSigner: ((prepared: string) => Promise<Hex>) | null = null
   private readonly renderer: WebGLRenderer
   private readonly scene: Scene
   private readonly camera: PerspectiveCamera
@@ -145,7 +147,7 @@ export class Game {
     setState({ staking: { ...getState().staking, busy: true, error: null, noWallet: false } })
     try {
       const { connectSolanaWallet } = await import('@killpot/solana/wallet')
-      this.wallet ??= await connectSolanaWallet(stake.network)
+      this.wallet ??= await connectSolanaWallet(stake.network === 'mainnet' ? 'mainnet' : 'devnet')
       setState({ staking: { ...getState().staking, wallet: this.wallet.address } })
       this.net.send({ t: 'stake', wallet: this.wallet.address })
     } catch (e) {
@@ -154,11 +156,21 @@ export class Game {
     }
   }
 
-  /** The room sent this player's stake transaction: the wallet asks the player to approve it. */
+  /** KUB stakes, from a click on the duel balance: stake from this box, signed by the session key. */
+  stakeFromBox(box: string, sign: (prepared: string) => Promise<Hex>): void {
+    const stake = getState().duel?.stake
+    if (getState().duel?.phase !== 'staking' || stake?.chain !== 'kub') return
+    this.boxSigner = sign
+    setState({ staking: { ...getState().staking, busy: true, error: null, noWallet: false, wallet: box } })
+    this.net.send({ t: 'stake', wallet: box })
+  }
+
+  /** The room sent this player's stake: Phantom asks the player to approve it, or the session key signs it (KUB). */
   private async signStake(tx: string): Promise<void> {
-    if (!this.wallet) return
+    const kub = getState().duel?.stake?.chain === 'kub'
+    if (kub ? !this.boxSigner : !this.wallet) return
     try {
-      const signed = await this.wallet.signTransactionBase64(tx)
+      const signed = kub ? await this.boxSigner!(tx) : await this.wallet!.signTransactionBase64(tx)
       this.net.send({ t: 'staked', tx: signed })
     } catch (e) {
       setState({ staking: { ...getState().staking, busy: false, error: stakeMessage(e) } })

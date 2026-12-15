@@ -1,6 +1,6 @@
 // What the screens can know about the game. The game writes it, React reads it and nothing else is shared.
 import { useSyncExternalStore } from 'react'
-import { GUN, PLAYER, weaponId, type DuelState, type Hash, type Hex, type PlayerInfo, type Result, type WeaponId } from '@killpot/shared'
+import { GUN, PLAYER, weaponId, type DuelState, type Hash, type Hex, type KubStakeInfo, type PlayerInfo, type Result, type WeaponId } from '@killpot/shared'
 
 export interface FeedItem {
   /** matchId and index, so it never repeats. */
@@ -60,8 +60,8 @@ export interface GameState {
   sensitivity: number
   fps: number
   ping: number
-  /** Real 1v1 stakes on Solana, from /api/health. null: the duel is simulated. */
-  stakes: { network: 'devnet' | 'mainnet'; amount: string } | null
+  /** Real 1v1 stakes (Solana, or KUB deposit boxes), from /api/health. null: the duel is simulated. */
+  stakes: { chain: 'solana' | 'kub'; network: 'devnet' | 'testnet' | 'mainnet'; amount: string; kub?: KubStakeInfo } | null
   /** The player's side of staking: waiting on the wallet, the last error, the connected wallet. */
   staking: { busy: boolean; error: string | null; noWallet: boolean; wallet: string | null }
 }

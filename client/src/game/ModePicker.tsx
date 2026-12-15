@@ -70,7 +70,7 @@ export function ModePicker() {
       </>}
     </div>
     {invite && <Invitation key={invite} url={invite} reset={newTrio} />}
-    <small>{mode === 'duel' ? (stakes ? TEXT.duel.stakedDemo(stakes.network) : TEXT.duel.demo) : mode === 'trio' ? TEXT.trio.rules : TEXT.guest + ' ' + TEXT.noValue}</small>
+    <small>{mode === 'duel' ? (stakes ? TEXT.duel.stakedDemo(stakes.network, stakes.chain) : TEXT.duel.demo) : mode === 'trio' ? TEXT.trio.rules : TEXT.guest + ' ' + TEXT.noValue}</small>
   </div>
 }
 

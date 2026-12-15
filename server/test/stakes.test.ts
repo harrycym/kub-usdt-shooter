@@ -15,7 +15,9 @@ function fakeStakes(opts: { failSubmit?: number } = {}) {
   let failures = opts.failSubmit ?? 0
   const staked = new Set<string>()
   const port: StakePort = {
+    chain: 'solana',
     network: 'devnet',
+    isWallet: (w) => /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(w),
     amount: '0.10',
     async prepare(_duelId, wallet) {
       calls.prepare.push(wallet)
@@ -255,4 +257,30 @@ test('a player who cancelled in the wallet can press Stake again', async () => {
   await stake(room, a, WALLET_A)
   assert.deepEqual(calls.prepare, [WALLET_A, WALLET_A])
   assert.equal(last(a.duels()).stake?.seats[0].status, 'in')
+})
+
+test('KUB stakes: boxes (0x) are the wallets, the browser learns where they are, and no Solana record is written', async () => {
+  const BOX_A = '0x00000000000000000000000000000000000000A1'
+  const BOX_B = '0x00000000000000000000000000000000000000B2'
+  const { port, calls } = fakeStakes()
+  const kub = { chainId: 25925, rpc: 'https://rpc-testnet.bitkubchain.io', explorer: 'https://testnet.kubscan.com', vault: '0x00000000000000000000000000000000000000F1', pot: '0x00000000000000000000000000000000000000F2', usdt: '0x00000000000000000000000000000000000000F3' } as const
+  const kubPort: StakePort = { ...port, chain: 'kub', network: 'testnet', kub, isWallet: (w) => /^0x[0-9a-fA-F]{40}$/.test(w) }
+  const { room, a, b, records } = setup(kubPort)
+  const s = last(a.duels())
+  assert.equal(s.stake?.chain, 'kub')
+  assert.deepEqual(s.stake?.kub, kub)
+  // a Solana address is not a box
+  a.send({ t: 'stake', wallet: WALLET_A })
+  await flush()
+  room.tick()
+  assert.equal(a.events().filter((e) => e.e === 'stake-tx').length, 0)
+  assert.deepEqual(calls.prepare, [])
+  await stake(room, a, BOX_A)
+  await stake(room, b, BOX_B)
+  assert.equal(last(a.duels()).phase, 'playing')
+  room.leave(a.id) // a leaver refunds both, like the Solana kind
+  for (let i = 0; i < 3; i++) { await flush(); room.tick() }
+  assert.deepEqual(calls.close, [null])
+  assert.equal(last(b.duels()).stake?.status, 'refunded')
+  assert.deepEqual(records, [], 'KUB payouts are on KUB already')
 })

@@ -14,7 +14,7 @@ export interface Link { send(text: string): void; close(): void }
 export interface RoomOptions {
   name: string
   chain: ChainPort
-  /** Real Solana stakes for duels. null or missing: the duel stays simulated. */
+  /** Real stakes for duels (Solana, or KUB deposit boxes). null or missing: the duel stays simulated. */
   stakes?: StakePort | null
   random?: () => number
 }
@@ -497,7 +497,7 @@ export class Room {
     this.endMatch()
   }
 
-  // ---- Real stakes on Solana. The chain is slow: the game never waits on it, except to start the duel ----
+  // ---- Real stakes (Solana or KUB). The chain is slow: the game never waits on it, except to start the duel ----
 
   private startStaking(): void {
     const [a, b] = this.players
@@ -505,7 +505,8 @@ export class Room {
     this.duel = {
       phase: 'staking', winner: null, reason: null,
       stake: {
-        network: this.stakes!.network, amount: this.stakes!.amount, token: 'USDT', duelId: randomHex(),
+        chain: this.stakes!.chain, network: this.stakes!.network, ...(this.stakes!.kub && { kub: this.stakes!.kub }),
+        amount: this.stakes!.amount, token: 'USDT', duelId: randomHex(),
         seats: [seat(a.id), seat(b.id)], status: 'collecting',
       },
     }
@@ -535,7 +536,7 @@ export class Room {
     p.lastHeard = this.time
     // 'signing' again: the player cancelled in the wallet, or took too long, and presses Stake again.
     if (!seat || !stake || !this.stakes || seat.status === 'in' || seat.status === 'sending') return
-    if (typeof wallet !== 'string' || !/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(wallet)) return
+    if (typeof wallet !== 'string' || !this.stakes.isWallet(wallet)) return
     if (stake.seats.some((s) => s !== seat && s.wallet === wallet)) {
       p.events.push({ e: 'stake-error', reason: 'Your rival already uses this wallet' })
       return
@@ -599,9 +600,10 @@ export class Room {
     Promise.allSettled([...this.stakeCalls]).then(() => stakes.close(duelId, winner)).then(async (r) => {
       update({ status: r.status, ...(r.tx && { payoutTx: r.tx }) })
       this.paying = false
-      if (!r.tx || r.recordable === false || !this.chain.recordSolanaDuel) return
+      // Solana payouts get a KUB record. KUB payouts are on KUB already.
+      if (!r.tx || r.recordable === false || stakes.chain !== 'solana' || !this.chain.recordSolanaDuel) return
       const kubTx = await this.chain.recordSolanaDuel({
-        duelId, outcome: r.outcome, winner: r.winner, pot: String(r.pot), solanaTx: r.tx, network: stakes.network,
+        duelId, outcome: r.outcome, winner: r.winner, pot: String(r.pot), solanaTx: r.tx, network: stakes.network === 'mainnet' ? 'mainnet' : 'devnet',
       })
       if (kubTx) update({ kubTx })
     }).catch((e) => {
