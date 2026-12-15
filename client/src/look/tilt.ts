@@ -1,6 +1,7 @@
 // Render the authoritative pinball stream with the same interpolation delay as remote players.
 import * as T from 'three'
 import { BUMPERS, GATE, NET, PIN_RADIUS, TICK_RATE, type TiltFrame } from '@killpot/shared'
+import { tableEffects } from './tilt-effects.ts'
 import { cabinet } from './tilt-cabinet.ts'
 import { gold, mint, pink, print } from './tilt-art.ts'
 import type { Look } from './index.ts'
@@ -101,6 +102,7 @@ export function createTilt(glow: T.Texture, audio: Look['audio'], pot: T.Texture
   const screen = display()
   const paddles = cabinet(root, glow, screen.map, pot)
   const gate = tunnels(root)
+  const fx = tableEffects(root, glow, reduced)
   const rim = new T.TorusGeometry(1.4, 0.064, 8, 48)
   const bumpers = BUMPERS.map(({ x, z }) => {
     const hoop = new T.Mesh(rim, new T.MeshBasicMaterial({ color: pink }))
@@ -133,10 +135,12 @@ export function createTilt(glow: T.Texture, audio: Look['audio'], pot: T.Texture
     return { holder, item, light }
   })
   const empty: TiltFrame = { scores: {}, balls: [], lights: 0, remaining: 0, flips: 0, chime: 0, tag: 0 }
-  const frames: { k: number; state: TiltFrame; leader: string }[] = []
-  let clock = 0, lastTime = 0, previous = empty
+  const frames: { k: number; state: TiltFrame; leader: string; viewer: number }[] = []
+  let clock = 0, lastTime = 0, previous = empty, sampled = -1
   function reset() {
     frames.length = 0
+    fx.reset()
+    sampled = -1
     lastTime = 0
     previous = empty
     screen.update(empty)
@@ -151,17 +155,30 @@ export function createTilt(glow: T.Texture, audio: Look['audio'], pot: T.Texture
     }
   }
   reset()
-  function push(k: number, state: TiltFrame, leader = '') {
-    if (!frames.length || Math.abs(clock - k) > 12) {
+  function push(k: number, state: TiltFrame, leader = '', viewer = 0) {
+    // A warmup may restart the table while the room clock keeps advancing.
+    const last = frames.at(-1)
+    const old = last?.state.balls[0], ball = state.balls[0]
+    const jumped = last && old && ball && Math.hypot(old[0] - ball[0], old[1] - ball[1]) > 1 + 0.51 * (k - last.k)
+    if (!last || k <= last.k || jumped || Math.abs(clock - k) > 12) {
       frames.length = 0
+      fx.reset()
+      sampled = -1
       clock = k - NET.blendSeconds * TICK_RATE
       previous = state
     }
-    frames.push({ k, state, leader })
+    frames.push({ k, state, leader, viewer })
     if (frames.length > 14) frames.shift()
   }
 
-  function update(time: number) {
+  // Sample every consumed snapshot once. A low render rate should not lose a one-tick effect.
+  function sample(frame: typeof frames[number]) {
+    if (frame.k <= sampled || frame.k > clock) return
+    sampled = frame.k
+    fx.sample(frame.k, frame.state, frame.viewer)
+    if (frame.state.effects?.some(e => e[0] === 'magnet')) audio.play('magnet')
+  }
+  function update(time: number, camera: T.PerspectiveCamera, mobile: boolean) {
     const dt = lastTime ? Math.min(0.1, time - lastTime) : 0
     lastTime = time
     gate(time)
@@ -169,7 +186,8 @@ export function createTilt(glow: T.Texture, audio: Look['audio'], pot: T.Texture
     const latest = frames[frames.length - 1].k
     clock = Math.min(latest, clock + dt * TICK_RATE)
     clock += Math.max(0, latest - clock - NET.blendSeconds * TICK_RATE) * 0.08
-    while (frames.length > 1 && frames[1].k <= clock) frames.shift()
+    while (frames.length > 1 && frames[1].k <= clock) sample(frames.shift()!)
+    sample(frames[0])
     const { k, state } = frames[0]
     const next = frames[1] ?? frames[0]
     const blend = T.MathUtils.clamp((clock - k) / Math.max(1, next.k - k), 0, 1)
@@ -177,6 +195,7 @@ export function createTilt(glow: T.Texture, audio: Look['audio'], pot: T.Texture
     else if (previous.chime < state.chime) audio.play('ping')
     paddles(state.flips, dt)
     screen.update(state, frames[0].leader)
+    fx.update(clock, state, camera, mobile)
     for (let i = 0; i < bumpers.length; i++) {
       const p = bumpers[i]
       const on = state.remaining > 0 || !!(state.lights & (1 << i))

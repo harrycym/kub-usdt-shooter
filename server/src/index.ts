@@ -1,5 +1,5 @@
 // The Worker: the page is served by Cloudflare, /ws puts a player in a room and /api answers small questions.
-import { mapId, ADDRESSES, CHAIN_ID, NETWORK, RECORD_MATCHES, SEATS } from '@killpot/shared'
+import { mapId, ADDRESSES, CHAIN_ID, NETWORK, RECORD_MATCHES, SEATS, SURVIVAL_ROOM } from '@killpot/shared'
 import type { Env } from './env.ts'
 import { lobbyOf, roomOf } from './places.ts'
 import { createStakes } from './chain/stakes.ts'
@@ -18,8 +18,8 @@ async function play(request: Request, env: Env): Promise<Response> {
   const duel = url.searchParams.get('mode') === 'duel'
   const wanted = !duel && url.searchParams.get('room')
   // An invitation must never silently send a friend to a different match.
-  if (wanted && /^trio-/i.test(wanted)) {
-    if (!/^trio-[a-z0-9]{6,32}$/i.test(wanted)) return new Response('Invalid trio code', { status: 400 })
+  if (wanted && /^(trio|survival)-/i.test(wanted)) {
+    if (!/^trio-[a-z0-9]{6,32}$/i.test(wanted) && !SURVIVAL_ROOM.test(wanted)) return new Response('Invalid room code', { status: 400 })
     const name = wanted.toLowerCase()
     url.searchParams.set('room', name)
     return roomOf(env, name, map).fetch(new Request(url, request))

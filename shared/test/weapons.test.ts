@@ -1,4 +1,4 @@
-// Exercise both free choices using a fixed virtual clock.
+// Exercise all free choices using a fixed virtual clock.
 // Usage: node --test shared/test/weapons.test.ts
 // Process: compare actual steps, including reload boundaries and base movement.
 import assert from 'node:assert/strict'
@@ -10,6 +10,7 @@ const fire = { ...still, keys: KEY.fire }
 
 for (const [id, capacity, rate, seconds, mobility] of [
   ['gun', 30, 8, 1.5, 1], ['rifle_c', 16, 4, 2, .85],
+  ['arx160', 30, 8, 1.5, 1], ['scifi2', 16, 4, 2, .85], ['scifi_rifle', 36, 12, 1.8, .90],
 ] as const) {
   test(`${id} holds its advertised rate for three seconds and reloads exactly one magazine`, () => {
     const s = newPlayerState('human', id)
@@ -18,7 +19,10 @@ for (const [id, capacity, rate, seconds, mobility] of [
       for (let t = 0; t < STEP_RATE; t++) stepPlayer(s, fire, STEP)
       assert.equal(s.ammo, capacity - rate * second)
     }
+    // Start fresh because the 36-round model begins auto reload during the rate check.
     for (const empty of [false, true]) {
+      const s = newPlayerState('human', id)
+      assert(stepPlayer(s, fire, STEP).fired)
       if (empty) {
         for (let i = 0; i < STEP_RATE * 5 && s.ammo; i++) stepPlayer(s, fire, STEP)
         assert.equal(s.ammo, 0)
@@ -54,19 +58,20 @@ for (const [id, capacity, rate, seconds, mobility] of [
 test('slot 3 adds 15 percent only to a forward sprint for every character', () => {
   for (const character of CHARACTERS) {
     for (const keys of [0, KEY.run, KEY.run | KEY.crouch]) {
-      const speeds = (['gun', 'rifle_c', 'pulse'] as const).map(id => {
+      const speeds = (['gun', 'rifle_c', 'pulse', 'blade'] as const).map(id => {
         const p = Object.assign(newPlayerState(character, id), { x: -12, z: -8 })
         for (let t = 0; t < 30; t++) stepPlayer(p, { ...still, keys, forward: 100, yaw: -Math.PI / 2 }, STEP)
         return p.vx
       })
       assert.equal(speeds[0], speeds[1])
+      assert.equal(speeds[2], speeds[3])
       assert(Math.abs(speeds[2] / speeds[0] - (keys === KEY.run ? 1.15 : 1)) < 1e-6)
     }
   }
 })
 
 test('crouching centers follow-up shots without changing view or magazine size', () => {
-  for (const id of ['gun', 'rifle_c'] as const) {
+  for (const [id, size] of [['gun', 30], ['rifle_c', 16], ['arx160', 30], ['scifi2', 16], ['scifi_rifle', 36]] as const) {
     const p = newPlayerState('human', id)
     p.yaw = 0.65
     p.pitch = 0.34
@@ -82,6 +87,6 @@ test('crouching centers follow-up shots without changing view or magazine size',
       p.crouched = true
       assert.deepEqual(shotDirection(p), center)
     }
-    assert.equal(first, id === 'gun' ? 29 : 15)
+    assert.equal(first, size - 1)
   }
 })

@@ -4,11 +4,14 @@ import {
 } from 'three'
 import type { Gesture } from './gesture.ts'
 
-export function pulseModel(source?: Object3D): Group {
+export function pulseModel(source?: Object3D, straight = false): Group {
   if (source) {
     const held = new Group()
     held.name = 'Knife'
-    source.rotation.set(-0.13, 0.78, -0.10)
+    if (straight) {
+      source.rotation.set(-0.45, 0.72, -0.10)
+      source.userData.bladeLength = 0.37
+    } else source.rotation.set(-0.13, 0.78, -0.10)
     source.name = 'KnifeAsset'
     held.add(source)
     return held

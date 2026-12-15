@@ -1,8 +1,8 @@
 /* The mode picker uses the lobby's existing launch button and status messages. */
 #ui .modes:has(> .mode-picker) > :not(.mode-picker, .launch, .note) { display: none; }
-#ui .lobby:has(.mode-picker[data-mode="trio"]) :is(.wallet-toggle, .mast nav, .gear) { display: none; }
+#ui .lobby:has(.mode-picker:is([data-mode="trio"], [data-mode="survival"])) :is(.wallet-toggle, .mast nav, .gear) { display: none; }
 @media (orientation: portrait), (max-width: 530px) {
-  .lobby:has(.mode-picker[data-mode="trio"]) .loadout .nameplate { grid-column: span 2; }
+  .lobby:has(.mode-picker:is([data-mode="trio"], [data-mode="survival"])) .loadout .nameplate { grid-column: span 2; }
 }
 .mode-picker { display: contents; }
 .mode-picker > :not(small) { order: -1; }
@@ -12,10 +12,10 @@
   letter-spacing: .03em; padding: .32em .5em; border: 1px solid #ffb02e85;
 }
 .mode-tabs, .invite-actions { display: grid; gap: 5px; }
-.mode-tabs { grid-template-columns: repeat(3, 1fr); margin: 12px 0 6px; }
+.mode-tabs { grid-template-columns: .95fr .72fr .94fr 1.39fr; margin: 12px 0 6px; }
 #ui .mode-tabs button, #ui .invite-actions button {
   padding: 0 4px; min-height: clamp(44px, 6.5vh, 60px); border-radius: 2px;
-  font-size: clamp(13px, 1.12vw, 20px); font-weight: 800; background: #121e2bef; text-transform: uppercase;
+  font-size: clamp(11px, .95vw, 18px); font-weight: 800; background: #121e2bef; text-transform: uppercase;
 }
 #ui .mode-tabs button[aria-pressed="true"] {
   color: var(--amber); border-color: currentColor; box-shadow: inset 0 -3px var(--amber);
@@ -44,14 +44,14 @@
 }
 
 .weapon-picker {
-  display: grid; grid-template-columns: 1fr 1fr 48px; gap: 6px; grid-column: 1 / -1; min-width: 0;
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; grid-column: 1 / -1; min-width: 0;
 }
 .weapon-picker .kicker { grid-column: 1 / -1; }
 .weapon-picker .kicker span { font-size: 11px; color: #b8c9d6; letter-spacing: .06em; }
 #ui .weapon-picker > button {
   min-height: 44px; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
   padding: 0 2px; gap: 3px; color: var(--ink); border-radius: 2px; background: #142231ed;
-  font-size: clamp(13px, 1.1vw, 17px); font-weight: 800; text-transform: uppercase;
+  font-size: clamp(11px, .92vw, 15px); letter-spacing: 0; font-weight: 800; text-transform: uppercase;
 }
 #ui .weapon-picker > button span { display: flex; align-items: center; gap: 6px; }
 #ui .weapon-picker > button small {
@@ -59,17 +59,14 @@
 }
 #ui .weapon-picker > button.compare { color: #bfd6e5; font-size: 10px; letter-spacing: .04em; }
 .weapon-picker .compare svg { width: 20px; }
-#ui .weapon-picker button i {
-  width: 8px; height: 8px; transform: skew(-16deg); border: 1px solid #8293a0;
-}
+#ui .weapon-picker .compare .gear-label { display: none; }
 #ui .weapon-picker button[aria-pressed="true"] {
   background: linear-gradient(#211c13ef, #563a18ef); color: var(--amber); border-color: currentColor;
 }
-#ui .weapon-picker [aria-pressed="true"] i { background: currentColor; border-color: currentColor; }
 #ui .weapon-picker button:enabled:hover { border-color: var(--amber); }
 #ui .weapon-picker button:disabled { opacity: .56; }
 .weapon-stats {
-  width: min(480px, 94vw); box-sizing: border-box; padding: clamp(10px, 3vw, 24px); color: var(--ink);
+  width: min(850px, 96vw); max-height: 94dvh; overflow: auto; box-sizing: border-box; padding: clamp(10px, 2vw, 20px); color: var(--ink);
   border: 1px solid #566674; border-top: 3px solid var(--amber); background: linear-gradient(120deg, #1d2f3e, #071019);
   box-shadow: 0 20px 72px #000a; pointer-events: auto;
 }
@@ -77,18 +74,30 @@
 .weapon-stats header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
 #ui .weapon-stats h2 { font-size: clamp(20px, 4vw, 28px); }
 #ui .weapon-stats header button { width: 44px; padding: 0; font-size: 24px; }
-.weapon-stats table { width: 100%; border-collapse: collapse; font-size: clamp(12px, 3.4vw, 15px); }
-.weapon-stats th, .weapon-stats td { text-align: center; padding: 9px 2px; }
-.weapon-stats th:first-child { text-align: left; font-weight: 500; color: #c2d3e1; width: 42%; }
-.weapon-stats thead { text-transform: uppercase; letter-spacing: .05em; }
+.weapon-stats table { width: 100%; border-collapse: collapse; font-size: clamp(12px, 1.5vw, 15px); }
+.weapon-stats th, .weapon-stats td { text-align: center; padding: 4px; }
+.weapon-stats th:first-child { text-align: left; }
+.weapon-stats thead { color: #b8c9d6; font-size: .82em; text-transform: uppercase; }
 .weapon-stats tbody tr { border-block: 1px solid #b4d5f323; }
-.weapon-stats [data-selected="true"] { color: var(--amber); background: #ffb02e0c; }
-.weapon-stats td { font-weight: 750; width: 29%; }
-#ui .weapon-stats td button { width: 100%; padding: 0; font-size: clamp(11px, 3vw, 14px); letter-spacing: 0; }
+.weapon-stats [data-selected="true"] { color: var(--amber); background: #ffb02e10; }
+.weapon-stats td { font-weight: 700; }
+#ui .weapon-stats td button { min-width: 86px; width: 100%; padding: 0; font-size: 12px; letter-spacing: 0; }
+.model-credits { margin-top: 12px; color: #bdcbd5; font-size: 13px; }
+.model-credits summary { cursor: pointer; padding: 6px 0; }
+.model-credits > a { margin-right: 16px; }
+@media (max-width: 650px) {
+  .weapon-stats thead { position: absolute; clip-path: inset(100%); }
+  .weapon-stats table, .weapon-stats tbody { display: block; }
+  .weapon-stats tbody tr { display: grid; grid-template-columns: repeat(3, 1fr); align-items: center; padding: 4px; }
+  .weapon-stats th { grid-column: 1 / 3; font-size: 15px; }
+  .weapon-stats td:last-child { grid-area: 1 / 3; }
+  .weapon-stats td[data-label]::before { content: attr(data-label); font-size: 10px; color: #b8c9d6; font-weight: 500; display: block; }
+  .weapon-stats header { position: sticky; top: -14px; background: #122231; margin: 0; }
+}
 @media (max-height: 480px) {
   .weapon-stats { padding-block: 6px; max-height: 98dvh; }
   .weapon-stats header { margin: 0; }
-  .weapon-stats th, .weapon-stats td { padding-block: clamp(3px, calc(4vh - 10px), 8px); font-size: 13px; }
+  .weapon-stats th, .weapon-stats td { padding-block: 1px; }
 }
 @media (orientation: landscape) and (min-width: 531px) {
   .lobby .loadout:has(.weapon-picker) { gap: clamp(7px, 2.1vh, 22px); }
@@ -99,10 +108,13 @@
   .lobby .loadout:has(.weapon-picker) { gap: 5px; }
   .loadout:has(.weapon-picker) .gear { display: none; }
 }
+@media (max-width: 1160px) {
+  #ui .weapon-picker > button small { display: none; }
+  .weapon-picker { gap: 3px; }
+}
 @media (max-height: 510px), (orientation: portrait), (max-width: 530px) {
-  .weapon-picker { grid-template-columns: 1fr 1fr 44px; gap: 4px; }
   .weapon-picker .kicker { display: none; }
-  #ui .weapon-picker > button { font-size: 12px; }
+  #ui .weapon-picker > button { font-size: 10px; padding: 0; }
 }
 @media (orientation: portrait), (max-width: 530px) {
   .lobby .loadout:has(.weapon-picker) { row-gap: 6px; }
@@ -117,13 +129,25 @@
 @media (orientation: portrait) and (max-height: 750px) {
   .lobby:has(.weapon-picker) .bay { gap: 3px; padding-block: 2px max(2px, env(safe-area-inset-bottom)); }
   .lobby .loadout:has(.weapon-picker) { row-gap: 3px; }
-  #ui .lobby:has(.mode-picker[data-mode="trio"]) .loadout .nameplate { grid-column: 2; }
-  .lobby:has(.mode-picker[data-mode="trio"]) .weapon-picker { grid-area: 2 / 2; grid-template-columns: 1fr 1.36fr 44px; gap: 2px; }
-  #ui .lobby:has(.mode-picker[data-mode="trio"]) .weapon-picker > button { font-size: 10px; letter-spacing: 0; }
-  #ui .lobby:has(.mode-picker[data-mode="trio"]) .weapon-picker :is(i, small) { display: none; }
+  #ui .lobby:has(.mode-picker:is([data-mode="trio"], [data-mode="survival"])) .loadout .nameplate { grid-column: 2; }
+  .lobby:has(.mode-picker:is([data-mode="trio"], [data-mode="survival"])) .weapon-picker { grid-area: 2 / 2; }
+}
+/* Short displays keep a direct link to the full list next to the current selection. */
+@media (orientation: portrait) and (max-height: 870px), (orientation: landscape) and (max-height: 381px) {
+  .weapon-picker { grid-template-columns: repeat(2, minmax(0, 1fr)) 48px; }
+  #ui .weapon-picker .compare .gear-label { display: block; }
+  #ui .weapon-picker .compare .stats-label { display: none; }
+  #ui .weapon-picker > button[aria-pressed="false"] { display: none; }
+  #ui .weapon-picker > button[aria-pressed="true"] { font-size: 12px; }
+  #ui .weapon-picker > button[aria-pressed="true"] small { display: block; }
 }
 
-.map-select { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 5px 0 9px; }
+@media (orientation: portrait) and (max-height: 750px) {
+  .lobby:has(.mode-picker:is([data-mode="trio"], [data-mode="survival"])) .weapon-picker { grid-template-columns: minmax(0, 1fr) 44px; }
+  #ui .lobby:has(.mode-picker:is([data-mode="trio"], [data-mode="survival"])) .weapon-picker > button:is([data-testid="weapon-blade"], [data-testid="weapon-pulse"]) { display: none; }
+}
+
+.map-select { display: grid; container-type: inline-size; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 5px 0 9px; }
 #ui .map-select button {
   min-width: 0; min-height: clamp(64px, 10vh, 104px); padding: 7px 9px;
   position: relative; display: flex; justify-content: flex-start; align-items: flex-end;
@@ -131,8 +155,10 @@
   border: 1px solid #506069; border-radius: 2px; color: white; text-shadow: 0 2px 3px #000;
   letter-spacing: .035em; font-weight: 900; font-size: clamp(13px, 1.15vw, 17px); text-transform: uppercase;
 }
-#ui .map-select button:first-child { --preview: url('/maps/foundry.webp'); }
-#ui .map-select button:last-child { --preview: url('/maps/tilt.webp'); }
+#ui .map-select button[data-map="foundry"] { --preview: url('/maps/foundry.webp'); }
+#ui .map-select button[data-map="tilt"] { --preview: url('/maps/tilt.webp'); }
+#ui .map-select button[data-map="drydock"] { --preview: url('/maps/drydock.webp'); }
+#ui .map-select button[data-map="rift"] { --preview: url('/maps/rift.webp'); }
 #ui .map-select button[aria-pressed="true"] {
   border-color: var(--amber); box-shadow: inset 0 0 0 1px var(--amber); color: #ffca63;
 }
@@ -146,7 +172,7 @@
 }
 @media (orientation: landscape) and (max-height: 375px), (max-width: 640px) {
   #ui .map-select button { min-height: 44px; padding: 4px; font-size: 11px; }
-  #ui .mode-picker[data-mode="trio"] .mode-copy { display: none; }
+  #ui .mode-picker:is([data-mode="trio"], [data-mode="survival"]) .mode-copy { display: none; }
 }
 @media (orientation: portrait) and (max-height: 720px) {
   .mode-tabs { margin: 4px 0 0; }
@@ -155,4 +181,12 @@
   #ui .modes .launch.primary { min-height: 46px; margin-top: 5px; }
   #ui .mode-picker .invite-actions { margin-top: 3px; }
   #ui .mode-copy p { font-size: 12px; }
+}
+
+#ui .map-select button {
+  padding-inline: 3px; justify-content: center; letter-spacing: 0;
+  font-size: clamp(9px, 4.25cqi, 15px);
+}
+@container (width < 255px) {
+  #ui .map-select button { padding-inline: 0; font-size: 4.1cqi; }
 }

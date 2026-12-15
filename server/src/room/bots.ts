@@ -1,5 +1,5 @@
 // A bot plays with the same commands as a person: it decides which keys to press and where to aim.
-// It only knows what it can see or hear, takes time to react and misses like a human.
+// Arena bots rely on sight and sound. Survival bots also track the squad between encounters.
 import { FOUNDRY, type ArenaMap, KEY, PLAYER, WEAPONS, blocked, clearLine, eyeHeight, type Command } from '@killpot/shared'
 import { clearWalk, findPath, getNav, nearest, type Point } from './nav.ts'
 import type { Player } from './room.ts'
@@ -12,6 +12,7 @@ const MEMORY = 5
 const LOW_HEALTH = 35
 
 export interface BotWorld {
+  hunt?: boolean
   /** Seconds since the room started. */
   time: number
   players: Iterable<Player>
@@ -35,6 +36,7 @@ export class Bot {
   private pathAt = -99
   private steer: Point | null = null
   private hiding = false
+  private pursuing = false
   private strafe = 1
   private strafeUntil = 0
   private burst = 0
@@ -50,11 +52,19 @@ export class Bot {
   private wobbleY = 0
   private shaky = 1
 
-  private readonly map: ArenaMap
+  private map: ArenaMap
 
   constructor(random: () => number, map = FOUNDRY) {
     this.map = map
     this.skill = random()
+  }
+
+  setMap(map: ArenaMap) {
+    this.map = map
+    // Path indices refer to the previous navigation grid.
+    this.path = []
+    this.goal = -1
+    this.steer = null
   }
 
   spawned(me: Player): void {
@@ -143,7 +153,7 @@ export class Bot {
     // Where to go.
     let mx = 0
     let mz = 0
-    if (fighting && !this.hiding) {
+    if (fighting && !this.hiding && !this.pursuing) {
       const t = this.target!.state
       const dx = t.x - me.x
       const dz = t.z - me.z
@@ -152,13 +162,17 @@ export class Bot {
         this.strafe = w.random() < 0.15 ? 0 : w.random() < 0.5 ? -1 : 1
         this.strafeUntil = w.time + 0.35 + w.random() * 0.8
       }
-      const close = flat > 13 ? 0.8 : flat < 5 ? -0.7 : 0.15
+      const close = flat > (w.hunt ? 7 : 13) ? 0.8 : flat < 5 ? -0.7 : 0.15
       mx = (dx / flat) * close - (dz / flat) * this.strafe * 0.85
       mz = (dz / flat) * close + (dx / flat) * this.strafe * 0.85
       if (blocked(me.x + mx * 0.5, me.y + 0.36, me.z + mz * 0.5, this.map)) {
         this.strafe = -this.strafe || 1
         mx = -(dz / flat) * this.strafe
         mz = (dx / flat) * this.strafe
+      }
+      // Hold the high ground instead of sidestepping off a platform every time.
+      if (w.hunt && me.ground && me.y > 0 && !clearWalk(me, { x: me.x + mx, y: me.y, z: me.z + mz }, this.map)) {
+        mx = mz = 0
       }
     } else {
       this.follow()
@@ -200,7 +214,7 @@ export class Bot {
       const dz = p.state.z - me.z
       const d = Math.hypot(dx, dz)
       if (d > SIGHT) continue
-      const known = p === this.target && w.time - this.seenAt < 1.5
+      const known = w.hunt || (p === this.target && w.time - this.seenAt < 1.5)
       if (!known && d > 2.5 && Math.abs(wrap(Math.atan2(-dx, -dz) - this.yaw)) > FIELD_OF_VIEW) continue
       let score = d + (p.health < 45 ? -4 : 0) + (p === this.target ? -5 : 0) + (w.time < p.protectedUntil ? 12 : 0)
       // Two bots on the same person is a fight, four is an execution.
@@ -235,7 +249,7 @@ export class Bot {
     // Take cover when hurt or out of ammo in front of someone.
     const danger = this.target?.alive && w.time - this.seenAt < 3
     const weak = this.me.health < LOW_HEALTH || me.reload > 0.5
-    if (danger && weak && !this.hiding && w.random() < 0.35) {
+    if (!w.hunt && danger && weak && !this.hiding && w.random() < 0.35) {
       const cover = this.findCover(w)
       if (cover >= 0) {
         this.hiding = true
@@ -243,11 +257,29 @@ export class Bot {
       }
     } else if (this.hiding && (!danger || (this.path.length === 0 && me.reload === 0))) this.hiding = false
 
-    if (this.hiding || this.canSee) {
+    // A narrow sight line across cover can otherwise keep a whole wave in place.
+    this.pursuing = !!(w.hunt && best && Math.hypot(best.state.x - me.x, best.state.z - me.z) > 7
+      && !clearWalk(me, best.state, this.map))
+    if (this.hiding || (this.canSee && !this.pursuing)) {
       this.checkStuck(w, this.hiding)
       return
     }
-    if (this.seen && w.time - this.seenAt < MEMORY) {
+    if (w.hunt) {
+      if (w.time - this.pathAt > 0.65) {
+        let distance = Infinity
+        let closest: Player | null = null
+        for (const p of w.players) {
+          if (!p.alive) continue
+          const d = Math.hypot(p.state.x - me.x, p.state.z - me.z)
+          if (d < distance) { distance = d; closest = p }
+        }
+        if (closest) {
+          const { x, y, z } = closest.state
+          const goal = nearest(getNav(this.map), x, y, z)
+          if (goal !== this.goal || !this.path.length) this.go(goal, w.time)
+        }
+      }
+    } else if (this.seen && w.time - this.seenAt < MEMORY) {
       const { x, y, z } = this.seen
       const n = nearest(getNav(this.map), x, y, z)
       if (n !== this.goal && w.time - this.pathAt > 0.6) this.go(n, w.time)

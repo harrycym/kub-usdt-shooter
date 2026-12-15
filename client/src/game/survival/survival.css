@@ -1,0 +1,218 @@
+/* Survival station. Keep the arena visible between waves. */
+.sv-backdrop, .sv-live {
+  --aqua: #65e7ee; --red: #ff745e; --slate: #142533;
+  position: absolute; inset: 0; isolation: isolate;
+}
+.sv-icon { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+.sv-backdrop {
+  display: flex; padding: var(--t) var(--r) var(--b) var(--l); pointer-events: auto; overflow: auto;
+  background: radial-gradient(ellipse at 65% 30%, #0a151e70, #04070de8);
+}
+.sv-panel {
+  --accent: var(--amber);
+  position: relative; margin: auto; width: min(100%, 720px); padding: 0 clamp(18px, 3vw, 36px) 28px;
+  box-sizing: border-box; box-shadow: 0 20px 80px #010309ab;
+  border: 1px solid #9cbed04a; border-top: 3px solid var(--accent);
+  background:
+    repeating-linear-gradient(115deg, transparent 0 44px, #879cb508 45px 46px),
+    linear-gradient(115deg, #172b3bf7, #07111cfb 78%);
+}
+.sv-panel[data-stage="over"] { --accent: var(--red); }
+.sv-panel[data-stage="shop"] { --accent: var(--aqua); }
+.sv-panel > header, .sv-heading, .sv-route, .sv-line, .sv-brief, .sv-panel footer {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px;
+}
+.sv-panel > header, .sv-eyebrow, .sv-route, .sv-points, .sv-team {
+  font-size: 12px; font-weight: 800; letter-spacing: .09em; text-transform: uppercase;
+}
+.sv-panel > header { border-bottom: 1px solid var(--line); padding: 15px 0; color: var(--dim); }
+.sv-panel > header span:first-child, .sv-route > div, .sv-team span, .sv-purse span {
+  display: flex; align-items: center; gap: 8px;
+}
+.sv-panel > header span:first-child { margin-right: auto; color: var(--ink); letter-spacing: .18em; }
+.sv-panel > header svg, .sv-eyebrow { color: var(--accent); }
+.sv-heading { padding: 24px 0; }
+.sv-heading > svg { color: var(--accent); width: 72px; height: 72px; filter: drop-shadow(0 0 15px #ffc67942); }
+#ui .sv-heading h1 { font-size: clamp(28px, 5vw, 56px); line-height: .98; text-transform: uppercase; font-weight: 950; letter-spacing: -.04em; margin-top: 6px; }
+.sv-points { text-align: right; color: var(--amber); }
+.sv-points b { font-size: 36px; line-height: 1; letter-spacing: -.03em; }
+#ui .sv-points small { display: block; font-size: 11px; text-transform: none; margin-top: 3px; letter-spacing: .02em; }
+.sv-brief { margin-bottom: 22px; gap: 24px; }
+.sv-brief p { color: #d2e0eb; font-size: 16px; line-height: 1.55; }
+.sv-brief input { width: 140px; user-select: text; }
+#ui .sv-panel button { padding-inline: 18px; border-radius: 3px; background: #101e2d; }
+#ui .sv-panel button:hover:enabled { border-color: var(--ink); }
+#ui .sv-panel .sv-copy, #ui .sv-panel .sv-start { display: flex; align-items: center; justify-content: center; gap: 9px; }
+#ui .sv-panel .sv-copy { color: var(--aqua); white-space: nowrap; border-color: #65e7ee61; }
+.sv-route {
+  background: #040b139e; padding: 14px 18px; border-left: 3px solid var(--amber); letter-spacing: .04em;
+}
+.sv-route span { color: var(--dim); font-weight: 600; }
+.sv-route > div + div { color: var(--amber); }
+.sv-route[data-boss="true"] > div + div, .sv-route[data-boss="true"] > div:last-child span { color: var(--red); }
+.sv-line { padding: 18px 0; min-height: 24px; }
+.sv-team { display: flex; flex-wrap: wrap; gap: 4px 15px; font-weight: 650; text-transform: none; letter-spacing: .02em; }
+.sv-team span { max-width: 140px; overflow: hidden; gap: 6px; white-space: nowrap; }
+.sv-team i { width: 7px; height: 7px; background: #93a3b3; transform: rotate(45deg); }
+.sv-team [data-ready="true"] i { background: var(--aqua); }
+.sv-line small { text-align: right; }
+#ui .sv-panel footer button, .sv-wait { text-transform: uppercase; min-height: 52px; font-size: 15px; font-weight: 850; }
+#ui .sv-panel .sv-start, .sv-wait { flex: 1; color: #1a1509; background: var(--amber); }
+.sv-wait { display: grid; place-items: center; }
+#ui .sv-panel .sv-start:hover { background: #ffca61; }
+.sv-results, .sv-shop { display: grid; gap: 10px; margin-bottom: 18px; }
+.sv-results { grid-template-columns: repeat(4, 1fr); }
+.sv-results > div { display: grid; gap: 3px; padding: 12px; background: #24384aa3; }
+.sv-results b { font-size: 30px; line-height: 1; }
+.sv-shop { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#ui .sv-shop button {
+  --tone: var(--amber); position: relative; display: grid; grid-template-columns: auto 1fr auto;
+  grid-template-rows: auto auto; align-items: center; gap: 5px 11px; text-align: left;
+  padding: 14px; border: 1px solid #9fcbdb47; border-left: 2px solid var(--tone); letter-spacing: 0;
+  background: linear-gradient(110deg, #254055af, #11202ed6); min-height: 82px;
+}
+#ui .sv-shop button[data-kind="armor"] { --tone: var(--aqua); }
+#ui .sv-shop button[data-kind="heal"] { --tone: #70f3a8; }
+#ui .sv-shop button[data-kind="siphon"] { --tone: #c7a1ff; }
+#ui .sv-shop button:hover:enabled { background: #284359; border-color: var(--tone); }
+#ui .sv-shop button:disabled { opacity: .68; border-left-color: #667787; background: #0b1620; }
+.sv-shop svg { color: var(--tone); width: 29px; height: 29px; grid-row: span 2; }
+.sv-shop span { display: contents; }
+.sv-shop b { font-size: 18px; letter-spacing: -.02em; }
+#ui .sv-shop small { grid-area: 2 / 2; font-weight: 500; letter-spacing: 0; color: #c4d5e1; }
+.sv-shop strong { color: var(--amber); text-align: right; font-size: 13px; }
+.sv-shop button:disabled strong { color: var(--dim); }
+.sv-shop em { font: 650 11px system-ui; color: var(--tone); text-align: right; }
+@media (max-width: 650px) {
+  .sv-panel { padding: 0 13px 14px; }
+  .sv-panel > header, .sv-route, .sv-line, .sv-brief { gap: 8px; font-size: 10px; }
+  .sv-panel > header { letter-spacing: .02em; }
+  .sv-route { padding: 9px; }
+  .sv-route > div { gap: 4px; }
+  .sv-route .sv-icon { width: 16px; }
+  .sv-brief { flex-wrap: wrap; }
+  .sv-brief p { font-size: 14px; }
+  .sv-shop, .sv-results { gap: 6px; }
+  #ui .sv-shop button { grid-template-columns: auto 1fr; gap: 4px; padding: 9px; }
+  .sv-shop svg { grid-row: 1; width: 18px; height: 18px; }
+  .sv-shop b { font-size: 15px; }
+  #ui .sv-shop small { grid-area: 2 / 1 / 3 / 3; font-size: 11px; }
+  .sv-shop strong, .sv-shop em { grid-area: 3 / 1 / 4 / 3; font-size: 10px; }
+  .sv-shop strong { text-align: left; }
+  .sv-results { grid-template-columns: repeat(2, 1fr); }
+  .sv-points b { font-size: 22px; }
+  .sv-heading > svg { width: 44px; height: 44px; }
+  .sv-line { flex-wrap: wrap; }
+  #ui .sv-panel footer button { padding-inline: 12px; font-size: 12px; }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  .sv-panel { padding-bottom: 10px; max-width: 680px; }
+  .sv-panel > header { display: none; }
+  .sv-heading { padding: 10px 0; }
+  #ui .sv-heading h1 { font-size: 28px; margin-top: 2px; }
+  .sv-heading > svg { width: 44px; height: 44px; }
+  .sv-points b { font-size: 26px; }
+  .sv-shop, .sv-results, .sv-brief { gap: 6px; margin-bottom: 9px; }
+  #ui .sv-shop button { padding: 7px 10px; gap: 3px 8px; min-height: 57px; }
+  .sv-shop b { font-size: 16px; }
+  .sv-shop svg { width: 20px; height: 20px; }
+  .sv-route { padding: 6px 12px; }
+  .sv-line { padding: 7px 0; }
+  #ui .sv-panel footer button, .sv-wait { min-height: 44px; }
+}
+@media (orientation: landscape) and (max-height: 360px) {
+  .sv-panel { padding-bottom: 6px; }
+  .sv-heading { padding: 5px 0; }
+  .sv-heading .sv-eyebrow { display: none; }
+  .sv-line { padding: 4px 0; }
+  .sv-route { padding: 4px 8px; }
+  #ui .sv-shop button { min-height: 54px; padding: 5px 7px; gap: 2px 5px; }
+}
+@media (orientation: landscape) and (min-width: 540px) and (max-width: 650px) {
+  #ui .sv-shop button { grid-template-columns: auto 1fr auto; }
+  .sv-shop svg { grid-row: span 2; }
+  #ui .sv-shop small { grid-area: 2 / 2; }
+  .sv-shop strong, .sv-shop em { grid-area: auto / 3; text-align: right; white-space: nowrap; }
+}
+
+/* Combat keeps the existing reticle, health, ammunition and touch controls. */
+.sv-live .hud :is(.top, .killed, .plus), .sv-live[data-touch="true"] .feed { display: none; }
+.sv-bar {
+  position: absolute; top: var(--t); left: 50%; translate: -50%;
+  display: grid; grid-template-columns: 1.1fr 1fr; gap: 3px;
+  min-width: 328px; font-size: 15px; font-weight: 800; letter-spacing: .025em; text-transform: uppercase;
+}
+.sv-bar > div, .sv-allies div, .sv-out {
+  display: flex; position: relative; align-items: center; gap: 13px; padding: 10px 15px;
+  background: #081522e8; border-top: 1px solid #a7d4ed7a;
+}
+.sv-bar span { margin-left: auto; }
+.sv-bar i, .sv-tags i {
+  position: absolute; left: 0; bottom: 0; height: 3px; background: var(--amber); transition: width .16s;
+}
+.sv-wave b, .sv-purse b { color: var(--amber); }
+.sv-purse span { gap: 4px; color: var(--aqua); }
+.sv-purse b { animation: sv-gain .5s ease-out; }
+@keyframes sv-gain { from { color: white; transform: translateY(-3px); } }
+.sv-bar .sv-boss, #ui .sv-warning {
+  grid-column: 1 / 3; padding: 6px 12px; color: #ffdacf; background: #270d13e6;
+  font-weight: 700; text-align: center; border-color: #e24038b3;
+}
+.sv-boss i { height: 4px; background: var(--red); box-shadow: 0 0 9px #ff422899; }
+.sv-boss strong { color: var(--red); font-size: .75em; }
+.sv-bar .sv-boss[data-rage="true"] { background: #5b1515ed; }
+.sv-allies { position: absolute; left: var(--l); top: var(--t); font-size: 13px; font-weight: 650; }
+.sv-allies div { padding: 6px 10px; margin-bottom: 3px; }
+.sv-allies span, .sv-tags span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 120px; }
+.sv-allies b { color: var(--aqua); margin-left: auto; }
+.sv-out { position: absolute; left: 50%; translate: -50%; bottom: 14%; font-weight: bold; white-space: nowrap; }
+.sv-tags { position: absolute; inset: 0; overflow: hidden; }
+.sv-tags > div {
+  --tag: #ff8669; color: white; position: absolute; left: 0; top: 0; padding: 2px 8px 5px;
+  text-align: center; background: #160a0bbc; font-size: 11px; font-weight: 800;
+  line-height: 1.1; text-shadow: 0 1px #000; min-width: 38px; text-transform: uppercase;
+}
+.sv-tags i { background: var(--tag); }
+.sv-tags [data-type="ally"] { --tag: var(--aqua); background: #061e28dc; }
+.sv-tags [data-type="boss"] { --tag: #ff4034; background: #701f1de6; outline: 1px solid #ff705d; }
+.sv-tags [data-type="heavy"] { --tag: #ffa334; }
+.sv-bearing {
+  position: absolute; left: 50%; top: 50%; translate: -50% -50%;
+  width: 0; height: 34vmin; filter: drop-shadow(0 1px 2px #201208);
+}
+.sv-bearing::before {
+  content: ''; position: absolute; width: 21px; height: 10px; left: -10px; background: #ff8852;
+  clip-path: polygon(0 100%,50% 0,100% 100%,50% 55%);
+}
+@media (orientation: landscape) { .sv-live .sv-rotate { display: none; } }
+@media (pointer: coarse), (max-width: 760px) {
+  .sv-bar { min-width: 244px; font-size: 12px; }
+  .sv-bar > div, .sv-bar .sv-boss { padding: 6px 8px 8px; gap: 6px; }
+  .sv-bar svg { width: 15px; height: 15px; }
+  .sv-allies { left: auto; right: var(--r); top: calc(var(--t) + 48px); font-size: 10px; }
+  .sv-allies div { padding: 3px 5px; gap: 4px; }
+  .sv-allies span { max-width: 65px; }
+  .sv-tags > div { font-size: 9px; padding: 2px 4px 5px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sv-purse b { animation: none; }
+  .sv-bar i, .sv-tags i { transition: none; }
+}
+
+.sv-live .tilt-status { top: calc(var(--t) + 46px); }
+.sv-live .tilt-status strong::before { content: 'Pinball '; color: var(--dim); }
+.sv-live:has(.sv-boss, .sv-warning) .tilt-status { display: none; }
+.sv-shock {
+  position: absolute; left: 50%; top: 64%; translate: -50%; font-size: 13px; letter-spacing: .05em;
+  color: var(--aqua); background: #071821e8; padding: 7px 14px; font-weight: 850; text-transform: uppercase;
+  border: 1px solid currentColor; white-space: nowrap;
+}
+.sv-shock[data-danger="true"] {
+  color: #fff; border-color: #ff6c4c; background: #991e0ced;
+  box-shadow: 0 0 24px #f4321759;
+}
+.sv-shock span { padding-left: 12px; }
+@media (pointer: coarse), (max-width: 760px) {
+  .sv-live .tilt-status { top: calc(var(--t) + 34px); }
+  .sv-shock { font-size: 11px; padding: 5px 9px; }
+}

@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { GUN, KEY, PLAYER, SPAWNS, newPlayerState, stepPlayer, raycast } from '@killpot/shared'
+import { GUN, KEY, PLAYER, mapId, MAPS, newPlayerState, stepPlayer, raycast } from '@killpot/shared'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { createLook } from './index'
@@ -14,6 +14,8 @@ scene.add(camera)
 let mobile =
   params.get('quality') === 'mobile' || (!params.has('quality') && matchMedia('(pointer:coarse)').matches)
 const look = await createLook({ renderer, scene, camera, quality: mobile ? 'mobile' : 'high' })
+const arena = MAPS[mapId(params.get('map'))]
+look.selectMap(arena.id)
 const resize = () => look.resize(innerWidth, innerHeight)
 addEventListener('resize', resize)
 resize()
@@ -60,14 +62,14 @@ async function togglePilot() {
   dir.y = 0
   dir.normalize()
   const o = camera.position
-  const stop = raycast(o.x, o.y, o.z, dir.x, 0, dir.z, 4.8)
+  const stop = raycast(o.x, o.y, o.z, dir.x, 0, dir.z, 4.8, arena)
   pilot.position.copy(o).addScaledVector(dir, Math.max(0.88, (stop?.distance ?? 4.8) - 0.53))
   pilot.position.y -= PLAYER.eyes
   pilot.rotation.y = player.yaw
   pilot.visible = true
 }
 const views = [
-  ...SPAWNS,
+  ...arena.spawns,
   { x: 0, y: 3, z: 7.4, yaw: Math.PI / 2 },
   { x: -3.7, y: 0, z: -7, yaw: -Math.PI / 2 },
   { x: -3.3, y: 0, z: -0.8, yaw: -1.78 },
@@ -78,7 +80,7 @@ function go(index: number) {
   Object.assign(player, newPlayerState(), views[index - 1] ?? views[11])
   player.pitch = index === 11 ? 0.37 : index === 12 ? 0.081 : 0
 }
-go(Number(params.get('view') ?? 12))
+go(Number(params.get('view') ?? (arena.id === 'foundry' ? 12 : 1)))
 look.setPot(160)
 status.hidden = params.has('clean')
 addEventListener('keydown', (e) => {
@@ -137,7 +139,7 @@ function frame(now: number) {
     const step = stepPlayer(
       player,
       { keys: flags, right: right * 100, forward: forward * 100, yaw: player.yaw, pitch: player.pitch },
-      dt,
+      dt, arena,
     )
     camera.position.set(player.x, player.y + PLAYER.eyes, player.z)
     const speed = Math.hypot(player.vx, player.vz)
@@ -157,7 +159,7 @@ function frame(now: number) {
       look.audio.play('shot')
       camera.getWorldDirection(dir)
       const o = camera.position
-      const hit = raycast(o.x, o.y, o.z, dir.x, dir.y, dir.z, 55)
+      const hit = raycast(o.x, o.y, o.z, dir.x, dir.y, dir.z, 55, arena)
       const end = o.clone().addScaledVector(dir, hit?.distance ?? 55)
       look.fx.shot(o, end, true)
       if (hit) {

@@ -69,8 +69,8 @@ export const SPAWNS: readonly Spawn[] = [
   spawn(16.5, 0, -3), spawn(15, 0, -8), spawn(6, 0, 7.5), spawn(12, 3, 7.5),
 ]
 
-export type MapId = 'foundry' | 'tilt'
-export const mapId = (value: unknown): MapId => value === 'tilt' ? 'tilt' : 'foundry'
+export type MapId = 'foundry' | 'tilt' | 'rift' | 'drydock'
+export const mapId = (value: unknown): MapId => value === 'tilt' || value === 'rift' || value === 'drydock' ? value : 'foundry'
 
 export interface ArenaMap {
   id: MapId
@@ -88,6 +88,12 @@ export const FOUNDRY: ArenaMap = {
 export const GATE = { edge: 18.42, exit: 16.5, halfWidth: 1.65 }
 export const flipperIndex = (x: number, z: number) => (x > 0 ? 2 : 0) + (z > 0 ? 1 : 0)
 export const PIN_RADIUS = 0.54
+export const MAGNETS = [
+  { x: -10, z: -3.65 }, { x: 10, z: -3.65 }, { x: 10, z: 3.65 }, { x: -10, z: 3.65 },
+] as const
+export const MAGNET_RADIUS = 1.16
+export const MAGNET_SECONDS = 7
+export const STAR_REACH = 7
 export const BUMPERS = [
   { x: -6, z: -4 }, { x: 6, z: -4 }, { x: 6, z: 4 }, { x: -6, z: 4 },
 ] as const
@@ -121,4 +127,94 @@ function pinball(): ArenaMap {
 }
 
 export const TILT = pinball()
-export const MAPS: Record<MapId, ArenaMap> = { foundry: FOUNDRY, tilt: TILT }
+
+// Rift. The two galleries have open underpasses and four runs of twelve steps.
+function containment(): ArenaMap {
+  const solids: Box[] = []
+  const spawns: Spawn[] = []
+  const add = (name: string, x: number, z: number, w: number, d: number, y: number, top: number) =>
+    solids.push(toBox(name, [r(x - w / 2), r(x + w / 2)], [y, r(top)], [r(z - d / 2), r(z + d / 2)]))
+  add('floor', 0, 0, 33, 25, -1, 0)
+  add('ceiling', 0, 0, 33, 25, 9, 10)
+  add('sample', 0, 0, 2.6, 2.6, 0, 2.4)
+  for (const s of [-1, 1]) {
+    add('end' + s, s * 16.25, 0, 0.5, 25, 0, 9)
+    add('side' + s, 0, s * 12.25, 32, 0.5, 0, 9)
+    add('deck' + s, 0, s * 7.5, 12, 3.6, 2.28, 2.65)
+    add('tank' + s, s * 12, 0, 2.6, 2.6, 0, 9)
+    for (const t of [-1, 1]) {
+      const id = (s < 0 ? 'N' : 'S') + (t < 0 ? 'W' : 'E')
+      for (let i = 0; i < 12; i++) {
+        add('step' + id + i, t * (6 + (11.5 - i) / 3), s * 7.5, 1 / 3, 3.6, 0, ((i + 1) * 2.65) / 12)
+      }
+      add('post' + id, t * 5.3, s * 3.6, 1.25, 1.25, 0, 9)
+      add('case' + id, t * 8.65, s * 2.3, 1.65, 1.65, 0, 1.5)
+      add('cargo' + id, t * 2.7, s * 8.25, 1.9, 1.9, 0, 1.9)
+      add('rail' + id, t * 3.95, s * 5.8, 2.9, 0.2, 2.65, 3.53)
+      const place = (x: number, z: number, tx: number, tz: number) =>
+        spawns.push({ x: x * t, y: 0, z: z * s, yaw: Math.atan2((x - tx) * t, (z - tz) * s) })
+      place(13.8, 4.3, 1, 0)
+      place(12.75, 9.9, 5, 5)
+      place(1, 10.8, 0, 0)
+    }
+  }
+  return { id: 'rift', halfX: 16, halfZ: 12, solids, spawns }
+}
+
+export const RIFT = containment()
+
+export const cargo = (name: string) => /^(center_crate|south_crate|container|crate_step_)/.test(name)
+export const FIXED: readonly Box[] = SOLIDS.filter(b => !cargo(b.name))
+const parts: Box[] = []
+for (const box of SOLIDS.filter(b => cargo(b.name))) {
+  const { name, min, max } = box
+  if (!name.startsWith('container')) parts.push(box)
+  else {
+    // Split these wide freight stacks into independently supported bays.
+    const x = (min[0] + max[0]) / 2
+    parts.push({ name: name + '_left', min, max: [x, max[1], max[2]] },
+      { name: name + '_right', min: [x, min[1], min[2]], max })
+  }
+}
+function screen(name: string, x: number, y: number, z: number, width: number, count: number) {
+  // These sheets are free-standing. Every opening fits a standing character.
+  for (let i = 0; i < count; i++) parts.push({
+    name: name + '_' + i,
+    min: [x - 0.105, y, z + i * width],
+    max: [x + 0.105, y + 2.08, z + (i + 1) * width],
+  })
+}
+screen('bridge', 0, 3, 6.1, 0.96, 3)
+screen('tunnel', 0, 0, -8.98, 0.98, 3)
+for (const side of [-1, 1]) {
+  screen('dock' + side, side * 12.75, 0, -4.36, 1.22, 2)
+  screen('vault' + side, side * 6.25, 0, -1.18, 1.18, 2)
+}
+export const PANELS: readonly Box[] = parts
+if (parts.length > 30) throw new Error('Too many pieces for one signed mask')
+export const INTACT = (1 << parts.length) - 1
+
+// Build only layouts actually seen, without keeping old rooms alive.
+const layouts = new Map<number, readonly Box[]>()
+export function panelSolids(mask: number): readonly Box[] {
+  mask &= INTACT
+  let layout = layouts.get(mask)
+  if (!layout) {
+    layout = [...FIXED, ...parts.filter((_, i) => mask & (1 << i))]
+    if (layouts.size >= 64) layouts.delete(layouts.keys().next().value!)
+    layouts.set(mask, layout)
+  }
+  return layout
+}
+
+// Only the destructible variant has replaceable geometry. Never mutate the stock map.
+const dockSpawns = SPAWNS.map(s => {
+  if (s.z === -3) return {...s, z: -3.75}
+  if (s.y === 0 && s.z === 7.5) return {...s, yaw: Math.sign(s.x) * 0.37}
+  return s
+})
+export const DRYDOCK: ArenaMap = { ...FOUNDRY, id: 'drydock', solids: panelSolids(INTACT), spawns: dockSpawns }
+export const drydockMap = (mask: number): ArenaMap =>
+  mask === INTACT ? DRYDOCK : { ...DRYDOCK, solids: panelSolids(mask) }
+
+export const MAPS: Record<MapId, ArenaMap> = { foundry: FOUNDRY, tilt: TILT, rift: RIFT, drydock: DRYDOCK }

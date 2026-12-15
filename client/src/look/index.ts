@@ -2,7 +2,10 @@ import * as T from 'three'
 import type { Object3D, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
-import { SOLIDS, GUN, type MapId, type TiltFrame } from '@killpot/shared'
+import { createRift } from './rift.ts'
+import { separateCargo } from './freight.ts'
+import { createPanelView } from './panels.ts'
+import { SOLIDS, INTACT, cargo, GUN, type MapId, type TiltFrame } from '@killpot/shared'
 import { createTilt } from './tilt.ts'
 import { atmosphere } from './air'
 import { sound } from './audio'
@@ -12,11 +15,12 @@ import { digits, environment, glowTexture, steel, surface } from './finish'
 
 export type Quality = 'mobile' | 'high'
 export type SkinId = 'default' | 'gold'
-export type SoundName = 'spring' | 'warp' | 'ping' | 'multi' | 'swing' | 'shot' | 'impact' | 'hit' | 'kill' | 'death' | 'reload' | 'step'
+export type SoundName = 'break' | 'magnet' | 'spring' | 'warp' | 'ping' | 'multi' | 'swing' | 'shot' | 'impact' | 'hit' | 'kill' | 'death' | 'reload' | 'step'
 
 export interface Look {
   selectMap(id: MapId): void
-  pinball(k: number, state: TiltFrame, leader: string): void
+  dockState(panels: number | undefined, cracked: number | undefined, tick: number, reset?: boolean): number
+  pinball(k: number, state: TiltFrame, leader: string, viewer: number): void
   update(dt: number): void
   render(): void
   resize(width: number, height: number): void
@@ -60,6 +64,7 @@ function emergencyHull() {
     const size = b.clone().sub(a)
     const mesh = new T.Mesh(new T.BoxGeometry(size.x, size.y, size.z), steel)
     mesh.position.addVectors(a, b).multiplyScalar(0.5)
+    if (cargo(name)) mesh.userData.freight = true
     group.add(mesh)
   }
   return group
@@ -114,7 +119,8 @@ export async function createLook({ renderer, scene, camera, quality }: LookOptio
   }
   const foundry = new T.Group()
   foundry.name = 'Foundry'
-  foundry.add(map ?? emergencyHull())
+  const hull = map ?? emergencyHull()
+  foundry.add(hull)
   scene.add(foundry)
   const lighting = environment(scene, renderer)
   const detail = steel()
@@ -123,22 +129,49 @@ export async function createLook({ renderer, scene, camera, quality }: LookOptio
   const indoor = { fog: scene.fog, background: scene.background }
   const haze = new T.FogExp2(0x372359, 0.016)
   let table: ReturnType<typeof createTilt> | undefined
+  let lab: ReturnType<typeof createRift> | undefined
+  const mist = new T.FogExp2(0x35546c, 0.020)
+  let panels: ReturnType<typeof createPanelView> | undefined
+  let setCargo: ReturnType<typeof separateCargo> | undefined
+  const dock = new T.Group()
+  dock.visible = false
+  dock.name = 'Drydock'
+  foundry.add(dock)
   function selectMap(id: MapId) {
+    const demolition = id === 'drydock'
+    if (demolition && !panels) {
+      if (map) setCargo = separateCargo(map)
+      panels = createPanelView(dock, (gone, at) => audio.play(gone ? 'break' : 'impact', at))
+    }
+    if (demolition !== dock.visible) {
+      dock.visible = demolition
+      setCargo?.(demolition)
+      if (!map) hull.children.forEach(c => { if (c.userData.freight) c.visible = !demolition })
+      const steps = foundry.getObjectByName('CrateSteps')
+      if (steps) steps.visible = !demolition
+    }
+    if (demolition) panels?.sync(INTACT, 0, -1, true)
     const arcade = id === 'tilt'
     if (arcade && !table) {
       table = createTilt(glow, audio, counter.mesh.material.map!)
       scene.add(table.root)
     }
     if (table) { table.root.visible = arcade; table.reset() }
-    foundry.visible = !arcade
-    scene.fog = arcade ? haze : indoor.fog
+    if (id === 'rift' && !lab) {
+      lab = createRift(glow)
+      scene.add(lab.root)
+    }
+    if (lab) lab.root.visible = id === 'rift'
+    counter.mesh.visible = aura.visible = !arcade
+    foundry.visible = id === 'foundry' || demolition
+    scene.fog = arcade ? haze : id === 'rift' ? mist : indoor.fog
     scene.background = arcade ? null : indoor.background
   }
   const layers = [...(map ? [surface(map, detail, light)] : [])]
   const counter = digits('#ffb340', true)
   counter.mesh.position.set(0, 3.29, 0)
   counter.mesh.scale.setScalar(1.45)
-  foundry.add(counter.mesh)
+  scene.add(counter.mesh)
   const aura = new T.Sprite(
     new T.SpriteMaterial({
       map: glow,
@@ -151,7 +184,7 @@ export async function createLook({ renderer, scene, camera, quality }: LookOptio
   )
   aura.position.set(0, 2.78, 0)
   aura.scale.set(3.4, 3.2, 1)
-  foundry.add(aura)
+  scene.add(aura)
 
   const mount = new T.Group()
   const view = new T.PerspectiveCamera(62, 1, 0.008, 4)
@@ -273,7 +306,8 @@ export async function createLook({ renderer, scene, camera, quality }: LookOptio
     resize,
     setQuality,
     selectMap,
-    pinball(k, frame, leader) { table?.push(k, frame, leader) },
+    dockState(mask, marks, k, reset) { return panels?.sync(mask, marks, k, reset) ?? INTACT },
+    pinball(k, frame, leader, viewer) { table?.push(k, frame, leader, viewer) },
     setPot: counter.set,
     audio,
     fx: { ...sparks.fx, ...feedback.fx },
@@ -301,8 +335,10 @@ export async function createLook({ renderer, scene, camera, quality }: LookOptio
       time += dt
       counter.mesh.quaternion.copy(camera.quaternion)
       counter.mesh.position.y = 3.27 + Math.sin(time * 1.85) * 0.046
+      if (dock.visible) panels?.update(dt, camera.position)
       if (foundry.visible) air(time, quality === 'high')
-      else table?.update(time)
+      else if (lab?.root.visible) lab.update(time)
+      else if (table?.root.visible) table.update(time, camera, quality === 'mobile')
       updateWeapon(dt)
       sparks.update(dt, camera)
       feedback.update(dt)

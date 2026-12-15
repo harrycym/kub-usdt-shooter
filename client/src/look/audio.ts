@@ -10,11 +10,23 @@ const click = (t: number, n: number) => (t < 0 ? 0 : (n * 0.41 + ping(t, 721, 73
 const voices: Record<SoundName, [number, Mix]> = {
   ping: [0.24, (t) => 0.2 * ping(t, 821, 18) + 0.095 * ping(t, 1232, 17)],
   multi: [0.69, (t) => 0.19 * (ping(t, 440, 10) + ping(t - 0.073, 554, 10) + ping(t - 0.146, 659, 10) + ping(t - 0.22, 880, 9))],
+  magnet: [
+    0.44,
+    (t) => Math.sin(Math.PI * t / 0.44) * (0.13 * Math.sin(tau * t * (520 - 500 * t)) +
+      0.06 * Math.sin(tau * t * (690 - 630 * t))) + 0.08 * ping(t - 0.22, 990, 18),
+  ],
   spring: [0.39, (t) => 0.21 * Math.sin(2 * Math.PI * (215 * t + 925 * t * t)) * Math.exp(-t * 8)],
   warp: [
     0.52,
     (t, n) => Math.sin(Math.PI * t / 0.52) * (n * 0.13 + Math.sin(tau * t * (132 + 295 * t)) * 0.2 +
       Math.sin(tau * t * (198 + 443 * t)) * 0.08),
+  ],
+  break: [
+    0.80,
+    (t, n, m) => 0.29 * ping(t, 93, 16) + m * 0.35 * Math.exp(-9 * t) +
+      0.22 * click(t - 0.04, n) + 0.12 * ping(t - 0.055, 427, 16) +
+      0.14 * click(t - 0.16, n) + 0.08 * ping(t - 0.27, 811, 16) +
+      0.16 * click(t - 0.31, n) + 0.07 * click(t - 0.45, n),
   ],
   swing: [
     0.33,

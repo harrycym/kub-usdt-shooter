@@ -3,10 +3,12 @@ import type { Address, Hash, Hex, NetworkName } from './chain.ts'
 import type { CharacterId, WeaponId } from './settings.ts'
 import type { MapId } from './arena.ts'
 import type { HitZone } from './physics.ts'
+import type { SurvivalCommand, SurvivalState } from './survival.ts'
 
 // ---- Client to room ----
 
 export type ClientMessage =
+  | SurvivalCommand
   | {
       t: 'hello'
       name?: string
@@ -129,6 +131,7 @@ export interface DuelState {
 }
 
 export type RoomEvent =
+  | { e: 'survival'; state: SurvivalState }
   | { e: 'duel'; duel: DuelState }
   /** Only for one player: the stake transaction to sign in their Solana wallet (base64, the server already signed it). */
   | { e: 'stake-tx'; tx: string }
@@ -154,7 +157,19 @@ export type RoomEvent =
   | { e: 'start'; matchId: Hex; seconds: number; pot: number }
   | { e: 'end'; matchId: Hex; results: Result[]; seconds: number }
 
+/** Transient table events use the same room clock as the ball positions. */
+export type TiltEffect =
+  | ['magnet', pad: number, ball: number]
+  | ['star', x: number, z: number]
+  | ['warp']
+  | ['kick', x: number, z: number]
+  | ['bumper', index: number, points: number, owner: number]
+  | ['multi']
+
 export interface TiltFrame {
+  effects?: TiltEffect[]
+  recharge?: number[]
+  source?: 'magnet' | 'star'
   /** Round-only pinball points, by seat. Unrelated to chips and match placement. */
   scores: Record<number, number>
   balls: [number, number][]
@@ -169,7 +184,10 @@ export type RoomMessage =
   | {
       t: 'welcome'
       map: MapId
+      panels?: number
+      cracked?: number
       duel?: DuelState
+      survival?: SurvivalState
       id: number
       room: string
       /** Secret. Never shown and never sent to the chain. */
@@ -185,6 +203,6 @@ export type RoomMessage =
       /** Seconds left of the phase. */
       left: number
     }
-  | { t: 's'; tilt?: TiltFrame; k: number; a: number; y: OwnState; p: Pose[]; l: number; ev?: RoomEvent[] }
+  | { t: 's'; panels?: number; cracked?: number; tilt?: TiltFrame; k: number; a: number; y: OwnState; p: Pose[]; l: number; ev?: RoomEvent[] }
   | { t: 'pong'; c: number }
   | { t: 'full' }

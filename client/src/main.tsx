@@ -3,14 +3,19 @@ import { createRoot } from 'react-dom/client'
 import { PerspectiveCamera, Scene, WebGLRenderer } from 'three'
 import { Game } from './game/game.ts'
 import { LobbyModes } from './game/ModePicker.tsx'
-import { getState, setState } from './game/store.ts'
+import { getState, setState, useGame } from './game/store.ts'
+import { SurvivalGame } from './game/survival/SurvivalGame.tsx'
 import { createLook } from './look/index.ts'
 import { App } from './ui/App.tsx'
 import { WalletProvider } from './wallet/index.tsx'
 import './style.css'
 
 const root = createRoot(document.querySelector('#ui')!)
-const show = (game: Game | null) => root.render(<StrictMode><WalletProvider><App game={game} /><LobbyModes /></WalletProvider></StrictMode>)
+function Screens({ game }: { game: Game | null }) {
+  const survival = useGame(s => s.status === 'playing' && !!s.survival)
+  return <>{game && survival ? <SurvivalGame game={game} /> : <App game={game} />}<LobbyModes /></>
+}
+const show = (game: Game | null) => root.render(<StrictMode><WalletProvider><Screens game={game} /></WalletProvider></StrictMode>)
 // The button is there at once. It says it is loading until the arena is in.
 show(null)
 

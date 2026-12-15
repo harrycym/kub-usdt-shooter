@@ -97,7 +97,7 @@ export function moveBody(p: Body, dt: number, map = FOUNDRY): void {
   }
 }
 
-export interface RayHit { distance: number; nx: number; ny: number; nz: number }
+export interface RayHit { box: Box; distance: number; nx: number; ny: number; nz: number }
 
 /** First box the ray meets, or null. The direction must have length 1. */
 export function raycast(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, range: number, map = FOUNDRY): RayHit | null {
@@ -105,6 +105,7 @@ export function raycast(ox: number, oy: number, oz: number, dx: number, dy: numb
   const d = [dx, dy, dz]
   let best = range
   let axis = -1
+  let box: Box | undefined
   for (const b of map.solids) {
     let near = 0
     let far = best
@@ -121,12 +122,12 @@ export function raycast(ox: number, oy: number, oz: number, dx: number, dy: numb
       if (c < far) far = c
       if (near > far) { near = Infinity; break }
     }
-    if (side >= 0 && near < best) { best = near; axis = side }
+    if (side >= 0 && near < best) { best = near; axis = side; box = b }
   }
-  if (axis < 0) return null
+  if (!box) return null
   const n = [0, 0, 0]
   n[axis] = d[axis] > 0 ? -1 : 1
-  return { distance: best, nx: n[0], ny: n[1], nz: n[2] }
+  return { box, distance: best, nx: n[0], ny: n[1], nz: n[2] }
 }
 
 /** Can one point see the other? */

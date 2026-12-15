@@ -6,7 +6,7 @@ import {
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
-import { COLORS, PLAYER, SKINS, type PlayerInfo, type WeaponId } from '@killpot/shared'
+import { COLORS, PLAYER, SKINS, WEAPON_IDS, isKnife, isWeaponId, type PlayerInfo, type WeaponId } from '@killpot/shared'
 import { upperBody } from './upperBody.ts'
 import { Ribbon } from './ribbon.ts'
 import { Gesture } from './gesture.ts'
@@ -32,23 +32,28 @@ weapons.set('pulse', pulseModel())
 
 export const weaponModel = (id: WeaponId) => weapons.get(id)
 function equipped(weapon: WeaponId | undefined, skin: number) {
-  if (weapon === 'rifle_c' || weapon === 'pulse') return weapon
+  if (weapon && weapon !== 'gun') return weapon
   return SKINS.find(k => k.id === skin)?.weapon ?? 'gun'
 }
 
 /** A broken optional model must never block the lobby or other downloads. */
-export async function loadModels(onReady: () => void, onLancer: (available: boolean) => void): Promise<void> {
+export async function loadModels(onReady: () => void, onWeapon: (id: WeaponId, available: boolean) => void): Promise<void> {
+  const optional = WEAPON_IDS.filter(id => id !== 'gun' && id !== 'pulse')
   try {
     manifest = await (await fetch(`${BASE}manifest.json`, { cache: 'no-cache' })).json()
-  } catch { onLancer(false); return }
-  const lancer = manifest.weapons?.rifle_c
-  // The picker can resolve before all five characters have finished loading.
-  if (!lancer) onLancer(false)
-  else void loader.loadAsync(BASE + lancer.file).then(gltf => {
-    weapons.set('rifle_c', gltf.scene)
-    onLancer(true)
-    onReady()
-  }, () => onLancer(false))
+  } catch {
+    for (const id of optional) onWeapon(id, false)
+    return
+  }
+  for (const id of optional) {
+    const model = manifest.weapons?.[id]
+    if (!model) { onWeapon(id, false); continue }
+    void loader.loadAsync(BASE + model.file).then(({ scene }) => {
+      weapons.set(id, isKnife(id) ? pulseModel(scene, true) : scene)
+      onWeapon(id, true)
+      onReady()
+    }, () => onWeapon(id, false))
+  }
   const knife = manifest.weapons?.karambit
   if (knife) void loader.loadAsync(BASE + knife.file).then(gltf => {
     weapons.set('pulse', pulseModel(gltf.scene))
@@ -59,7 +64,7 @@ export async function loadModels(onReady: () => void, onLancer: (available: bool
       const gltf = await loader.loadAsync(BASE + m.file)
       characters.set(id, { scene: fit(gltf.scene), clips: gltf.animations, handBone: m.handBone })
     }),
-    ...Object.entries(manifest.weapons ?? {}).filter(([id]) => id !== 'rifle_c' && id !== 'karambit').map(([id, m]) => async () => {
+    ...Object.entries(manifest.weapons ?? {}).filter(([id]) => id !== 'karambit' && (id === 'gun' || !isWeaponId(id))).map(([id, m]) => async () => {
       weapons.set(id, (await loader.loadAsync(BASE + m.file)).scene)
     }),
   ]
@@ -210,12 +215,14 @@ export class Avatar {
 
   /** Replace just the accessory when its file arrives, preserving the current animation. */
   refreshWeapon(info?: PlayerInfo): void {
-    if (info && info.weapon !== 'pulse') {
+    if (info && !isKnife(info.weapon)) {
       this.gesture.reset()
       this.pulseTime = 0
     }
     if (info) this.selection = equipped(info.weapon, info.skin)
-    const id = this.previewSkin === undefined ? this.selection : equipped(getState().weapon, this.previewSkin)
+    const lobby = getState()
+    const id = this.previewSkin === undefined ? this.selection
+      : equipped(lobby.previewKnife ? lobby.knife : lobby.weapon, this.previewSkin)
     const source = weapons.get(id) ?? weapons.get('gun')
     if (source === this.source && this.gun.children.length) return
     this.source = source
@@ -224,7 +231,7 @@ export class Avatar {
   }
 
   fire(): void {
-    if (this.selection === 'pulse') {
+    if (isKnife(this.selection)) {
       this.gesture.start()
       this.pulseTime = 0.5
       return
@@ -277,7 +284,7 @@ export class Avatar {
     }
     this.arms?.faceTravel(this.heading)
     const motion = localGesture ?? this.gesture
-    const knife = this.gun.name === 'pulse' && this.gun.children[0].children[0]?.name === 'KnifeAsset'
+    const knife = isKnife(this.gun.name) && this.gun.children[0].children[0]?.name === 'KnifeAsset'
     if (knife) {
       if (!localGesture) motion.advance(dt)
       this.arms?.apply(motion, dt, speed, pitch)
@@ -290,7 +297,7 @@ export class Avatar {
       if (knife && this.fingers) this.gun.position.lerp(this.root.worldToLocal(this.fingers.getWorldPosition(hand)), 0.62)
     } else this.gun.position.set(-0.24, 1.28 - (crouched ? PLAYER.crouchDrop : 0), 0.32)
     this.gun.rotation.set(-pitch, 0, knife ? 0.73 : 0)
-    if (this.selection === 'pulse') {
+    if (isKnife(this.gun.name)) {
       this.pulseTime = Math.max(0, this.pulseTime - dt)
       posePulse(this.gun.children[0], this.pulseTime, false, motion)
     }

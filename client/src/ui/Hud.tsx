@@ -1,6 +1,6 @@
 // What is on the screen while playing. Nothing that does not help to survive the next two seconds.
 import { useRef } from 'react'
-import { NETWORK, profileFor, txLink } from '@killpot/shared'
+import { PANELS, NETWORK, profileFor, txLink, isKnife } from '@killpot/shared'
 import { useGame, type FeedItem } from '../game/store.ts'
 import { cssColor } from './App.tsx'
 import { TEXT } from './text.ts'
@@ -10,10 +10,12 @@ const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2,
 export function Hud() {
   const alive = useGame((s) => s.alive)
   const phase = useGame((s) => s.phase)
+  const drydock = useGame(s => s.map === 'drydock')
   const tilt = useGame(s => s.map === 'tilt')
   return (
     <div className="hud" data-testid="hud">
       <Top />
+      {drydock && phase === 'play' && <DockStatus />}
       {tilt && phase === 'play' && <TiltStatus />}
       <Feed />
       {alive && phase === 'play' && <><Crosshair /><Body /></>}
@@ -24,17 +26,31 @@ export function Hud() {
   )
 }
 
+const es = navigator.language.startsWith('es') || new URLSearchParams(location.search).get('lang') === 'es'
+const tiltLabels = es
+  ? { star: 'Onda estelar', magnet: 'Imán activo', jump: 'Salta para empujar', multi: 'Multibola', kick: 'Bola en juego', hits: 'Dianas' }
+  : { star: 'Star pulse', magnet: 'Magnet pull', jump: 'Jump to push', multi: 'Multiball', kick: 'Ball launched', hits: 'Bumpers' }
+
+function DockStatus() {
+  const count = useGame(s => s.broken)
+  return <div className="tilt-status dock-status" data-testid="dock-status">
+    {es ? 'Rotas' : 'Broken'} <strong key={count} data-testid="broken">{count} / {PANELS.length}</strong>
+  </div>
+}
+
 function TiltStatus() {
   const lit = useGame(s => s.bumpers)
   const seconds = useGame(s => s.multiball)
+  const action = useGame(s => s.pinAction)
   const kick = useGame(s => s.kick)
   const points = useGame(s => s.pinPoints)
   const star = useGame(s => s.onStar && s.alive)
   return <div className="tilt-status" data-testid="tilt-status" data-bonus={seconds > 0}>
-    {star ? <>★ Jump for boost</> : seconds ? <>Multiball {seconds}s ×3</> : <>
-      {kick ? 'Ball launched' : 'Bumpers'}
-      <span aria-label={lit + ' of 3'}>{[1, 2, 3].map(i => <i key={i} data-lit={i <= lit} />)}</span>
+    {action ? tiltLabels[action] : star ? <>★ {tiltLabels.jump}</> : seconds ? <>{tiltLabels.multi} {seconds}s ×3</> : <>
+      {kick ? tiltLabels.kick : tiltLabels.hits}
+      <span aria-label={lit + (es ? ' de 3' : ' of 3')}>{[1, 2, 3].map(i => <i key={i} data-lit={i <= lit} />)}</span>
     </>}
+    {seconds > 0 && (action || star) && <span>{seconds}s ×3</span>}
     <strong key={points}>{points} PTS</strong>
   </div>
 }
@@ -81,7 +97,7 @@ function Feed() {
 }
 
 function Crosshair() {
-  const precise = useGame(s => s.crouched && s.players.find(p => p.id === s.me)?.weapon !== 'pulse')
+  const precise = useGame(s => s.crouched && !isKnife(s.players.find(p => p.id === s.me)?.weapon))
   const on = useGame((s) => s.onTarget)
   const hit = useGame((s) => s.hit)
   const previous = useRef(hit?.id)
@@ -98,7 +114,7 @@ function Body() {
   const character = useGame(s => s.players.find(p => p.id === s.me)?.character ?? 'human')
   const maxHealth = profileFor(character).health
   const ammo = useGame((s) => s.ammo)
-  const knife = useGame(s => s.players.find(p => p.id === s.me)?.weapon === 'pulse')
+  const knife = useGame(s => isKnife(s.players.find(p => p.id === s.me)?.weapon))
   const reloading = useGame((s) => s.reloading)
   return (
     <>

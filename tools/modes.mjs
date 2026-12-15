@@ -54,9 +54,18 @@ async function guest(href, name, touch = false, delayModel) {
 try {
   const host = await guest(base, 'Amber')
   assert.equal((await state(host)).mode, 'arena')
-  for (const mode of ['arena', 'duel', 'trio']) {
+  for (const map of ['foundry', 'tilt', 'drydock', 'rift']) {
+    assert(await host.getByTestId('map-' + map).isVisible(), 'missing ' + map + ' map')
+  }
+  for (const mode of ['arena', 'duel', 'trio', 'survival']) {
     assert(await host.getByTestId('mode-' + mode).isVisible(), 'missing ' + mode + ' option')
   }
+  assert.doesNotMatch(await host.locator('.modes').innerText(), /No wallet needed|Chips have no cash value/i)
+  await host.getByTestId('mode-survival').click()
+  assert.equal((await state(host)).mode, 'survival')
+  assert.match(new URL(host.url()).searchParams.get('room') ?? '', /^survival-[a-z0-9]{6,32}$/)
+  await host.getByTestId('mode-arena').click()
+  assert.equal(new URL(host.url()).searchParams.has('room'), false)
   if (shots) await host.waitForFunction(() => document.querySelectorAll('.portraits img').length === 5)
   await host.getByTestId('robot').click()
   await shot(host, 'arena')
@@ -64,9 +73,14 @@ try {
   await host.getByTestId('weapon-stats').click()
   const rows = await host.getByRole('dialog').locator('tbody tr').evaluateAll(trs =>
     trs.map(tr => [...tr.cells].map(c => c.textContent)))
-  assert.deepEqual(rows, [
-    ['Legs', '16', '29'], ['Torso', '20', '36'], ['Headshot', '44', '66'], ['Shots per second', '8', '4'],
-    ['Magazine', '30', '16'], ['Reload', '1.5 s', '2 s'], ['Speed while firing', '100%', '85%'],
+  assert.deepEqual(rows.map(row => row.slice(0, -1)), [
+    ['Arc', '16', '20', '44', '8/s', '30', '1.5 s', '100%'],
+    ['Lancer', '29', '36', '66', '4/s', '16', '2 s', '85%'],
+    ['ARX-160', '16', '20', '44', '8/s', '30', '1.5 s', '100%'],
+    ['Sci-Fi No.2', '29', '36', '66', '4/s', '16', '2 s', '85%'],
+    ['Sci-Fi Rifle', '11', '14', '24', '12/s', '36', '1.8 s', '90%'],
+    ['Karambit', '32', '40', '48', '2/s', 'Melee', 'None', '100%'],
+    ['Sci-Fi Blade', '32', '40', '48', '2/s', 'Melee', 'None', '100%'],
   ])
   await shot(host, 'stats')
   await host.keyboard.press('Escape')
@@ -100,6 +114,7 @@ try {
   const phone = await guest(link, 'Birch', true)
   // Keep the spawn count observable even if Arena spawns a bot under the crosshair.
   await phone.evaluate(() => window.killpot.game.set('autoFire', false))
+  await phone.getByTestId('weapon-blade').tap()
   await phone.getByTestId('weapon-stats').tap()
   await shot(phone, 'stats-phone')
   await phone.getByRole('button', { name: 'Equip Lancer' }).tap()
@@ -145,6 +160,16 @@ try {
     r.avatar === avatar && avatar.root.getObjectByName('rifle_c')), before))
   await before.dispose()
   await shot(phone, 'playing-phone')
+  await phone.getByTestId('swap').tap()
+  await phone.waitForFunction(() => window.killpot.game.self.state.weapon === 'blade' && window.killpot.getState().ammo === 1)
+  await host.waitForFunction(() => [...window.killpot.game.remotes.all.values()].some(r =>
+    r.info.name === 'Birch' && r.avatar?.root.getObjectByName('blade')?.getObjectByName('KnifeAsset')))
+  await phone.locator('.fire').tap()
+  await phone.waitForFunction(() => window.killpot.game.self.state.cooldown > 0)
+  await shot(phone, 'blade-phone')
+  await phone.getByTestId('swap').tap()
+  await phone.waitForFunction(() => window.killpot.game.self.state.weapon === 'rifle_c')
+  assert.equal(await phone.evaluate(() => window.killpot.getState().knife), 'blade')
   // Leaving mouse capture opens the match menu without leaving the trio.
   await host.evaluate(() => document.exitPointerLock())
   await host.getByTestId('resume').waitFor()
@@ -178,12 +203,12 @@ try {
   await leave(host)
   await host.reload()
   await ready(host)
-  await host.waitForFunction(() => window.killpot.getState().lancer === 'ready')
+  await host.waitForFunction(() => window.killpot.getState().weaponModels.rifle_c === 'ready')
   assert.equal(await host.getByTestId('weapon-rifle_c').getAttribute('aria-pressed'), 'true')
   await host.route('**/higgsfield/weapons/rifle_c.glb', route => route.abort())
   await host.reload()
   await ready(host)
-  await host.waitForFunction(() => window.killpot.getState().lancer === 'missing')
+  await host.waitForFunction(() => window.killpot.getState().weaponModels.rifle_c === 'missing')
   assert(await host.getByTestId('weapon-rifle_c').isDisabled())
   assert.match(await host.getByTestId('weapon-rifle_c').textContent(), /Unavailable/)
   assert.equal(await host.getByTestId('weapon-gun').getAttribute('aria-pressed'), 'true')

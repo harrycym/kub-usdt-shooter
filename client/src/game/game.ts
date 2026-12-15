@@ -1,8 +1,8 @@
 // The match as this player lives it: it joins the keys, the socket, the prediction, the others and the look.
 import { MathUtils, Matrix4, Quaternion, Vector3, type PerspectiveCamera, type Scene, type WebGLRenderer } from 'three'
 import {
-  ADDRESSES, BUMPERS, FLAG, MAPS, MATCH, NET, NETWORK, PLAYER, TICK_RATE, WEAPONS, onStar, direction, shotDirection, eyeHeight, profileFor, raycast,
-  type CharacterId, type DuelState, type Hex, type PlayerInfo, type RoomEvent, type RoomMessage, type StepResult,
+  ADDRESSES, INTACT, PANELS, drydockMap, BUMPERS, FLAG, MAPS, MATCH, NET, NETWORK, PLAYER, TICK_RATE, WEAPONS, isKnife, onStar, direction, shotDirection, eyeHeight, profileFor, raycast,
+  type CharacterId, type DuelState, type Hex, type PlayerInfo, type RoomEvent, type RoomMessage, type StepResult, type SurvivalCommand,
 } from '@killpot/shared'
 import { TEXT } from '../ui/text.ts'
 import type { Look, Quality } from '../look/index.ts'
@@ -41,8 +41,8 @@ export class Game {
   private payoutSending: string | null = null
   private closing: string | null = null
   private readonly renderer: WebGLRenderer
-  private readonly scene: Scene
-  private readonly camera: PerspectiveCamera
+  readonly scene: Scene
+  readonly camera: PerspectiveCamera
   private readonly look: Look
 
   private preview: GameState['map'] | null = null
@@ -54,6 +54,7 @@ export class Game {
   private alive = false
   private health: number = PLAYER.health
   private tick = 0
+  get roomTick(): number { return this.tick }
   private profile: Profile = {}
   /** Only kept once a wallet has entered with it. */
   private session: Hex | null = sessionStorage.getItem('killpot.session') as Hex | null
@@ -95,15 +96,19 @@ export class Game {
     this.resize()
     void loadModels(() => {
       this.remotes.refresh()
-      if (this.me?.weapon === 'pulse') this.equipment.show(this.me)
+      if (this.me && isKnife(this.me.weapon)) this.equipment.show(this.me)
       if (this.body && this.me) {
         if (this.body.model !== modelName(this.me.character)) this.dropBody()
         else this.body.refreshWeapon(this.me)
       }
-    }, available => {
-      if (!available) return setState({ lancer: 'missing', weapon: 'gun' })
-      setState({ lancer: 'ready' })
-      if (this.me?.weapon === 'rifle_c') this.equipment.show(this.me)
+    }, (id, available) => {
+      const s = getState()
+      setState({
+        weaponModels: { ...s.weaponModels, [id]: available ? 'ready' : 'missing' },
+        weapon: !available && s.weapon === id ? 'gun' : s.weapon,
+        knife: !available && s.knife === id ? 'pulse' : s.knife,
+      })
+      if (available && this.me?.weapon === id && !isKnife(id)) this.equipment.show(this.me)
     })
   }
 
@@ -123,7 +128,7 @@ export class Game {
     clearTimeout(this.retry)
     this.profile = { ...this.profile, ...profile }
     this.look.audio.unlock()
-    this.input.lock()
+    if (getState().mode !== 'survival') this.input.lock()
     this.tries = 0
     this.connect('connecting', duel)
   }
@@ -141,6 +146,15 @@ export class Game {
   resume(): void {
     this.look.audio.unlock()
     this.input.lock()
+  }
+
+  survivalAction(action: SurvivalCommand['action']): void {
+    const { survival, me } = getState()
+    const player = survival?.team.find(p => p.id === me)
+    if (!survival || !player || survival.phase === 'wave') return
+    if (action === 'ready') this.resume()
+    if (action === 'cancel') this.input.unlock()
+    this.net.send({ t: 'survival', action, run: survival.run, wave: survival.wave, revision: player.revision })
   }
 
   setProfile(profile: Pick<Profile, 'name' | 'skin'>): void {
@@ -240,13 +254,13 @@ export class Game {
   swapTouchSlot(): void {
     const s = getState()
     if (!s.touch || !this.me || this.frozen || s.status !== 'playing' || (s.duel && s.duel.phase !== 'playing')) return
-    const primary = s.weapon === 'rifle_c' && s.lancer === 'ready' ? 'rifle_c' : 'gun'
-    this.net.send({ t: 'equip', weapon: this.me.weapon === 'pulse' ? primary : 'pulse' })
+    const primary = s.weaponModels[s.weapon] === 'ready' ? s.weapon : 'gun'
+    this.net.send({ t: 'equip', weapon: isKnife(this.me.weapon) ? primary : s.knife })
   }
 
   changeView(): void {
     const s = getState()
-    if (s.status === 'playing' && s.phase === 'play' && s.alive && (!s.duel || s.duel.phase === 'playing')) {
+    if (s.status === 'playing' && !this.frozen && (!s.duel || s.duel.phase === 'playing')) {
       this.set('thirdPerson', !s.thirdPerson)
     }
   }
@@ -267,7 +281,7 @@ export class Game {
     const room = new URLSearchParams(location.search).get('room') ?? ''
     this.net.open(
       room,
-      { t: 'hello', name, character, weapon: getState().weapon, session: duel || /^trio-/i.test(room) ? undefined : this.session ?? undefined },
+      { t: 'hello', name, character, weapon: getState().weapon, session: duel || /^(trio|survival)-/i.test(room) ? undefined : this.session ?? undefined },
       (m) => this.receive(m),
       (byRoom) => this.dropped(byRoom || duel),
       duel, getState().map,
@@ -277,6 +291,7 @@ export class Game {
   private dropped(byRoom: boolean): void {
     // The room closes a finished staked duel once its payout is out: keep the result on screen.
     if (getState().duel?.phase === 'finished') { this.input.release(); return }
+    if (getState().survival) this.input.unlock()
     this.empty()
     this.input.release()
     if (byRoom) {
@@ -301,7 +316,19 @@ export class Game {
     this.look.weapon.setVisible(false)
     this.offered = null
     this.diedAt = 0
-    setState({ alive: false, players: [], me: -1, onTarget: false, killedBy: null, results: null, ticket: null, duel: null })
+    setState({ alive: false, players: [], me: -1, onTarget: false, killedBy: null, results: null, ticket: null, duel: null, survival: null })
+  }
+
+  private dockMask = INTACT
+  private syncDock(panels: number | undefined, cracked: number | undefined, tick: number, initial = false) {
+    const mask = this.look.dockState(panels, cracked, tick, initial)
+    if (!initial && mask === this.dockMask) return
+    this.dockMask = mask
+    this.self.map = drydockMap(mask)
+    this.shoulder.setMap(this.self.map)
+    let broken = 0
+    for (let bits = INTACT ^ mask; bits; bits &= bits - 1) broken++
+    setState({ broken })
   }
 
   private receive(m: RoomMessage): void {
@@ -311,7 +338,9 @@ export class Game {
     } else if (m.t === 'welcome') {
       // On a rolling deployment an older room still speaks for the original arena.
       const map = MAPS[m.map ?? 'foundry']
-      if (!map || map.id !== getState().map) {
+      const selected = getState()
+      const wrongRoom = selected.mode === 'survival' ? !m.survival || m.room !== selected.survivalRoom : !!m.survival
+      if (wrongRoom || !map || map.id !== selected.map) {
         this.leave()
         setState({ status: 'away' })
         return
@@ -319,23 +348,26 @@ export class Game {
       this.self.map = map
       this.shoulder.setMap(map)
       this.look.selectMap(map.id)
+      if (map.id === 'drydock') this.syncDock(m.panels, m.cracked, m.tick, true)
       this.tries = 0
       this.remotes.clear()
       this.self.restart()
       this.tick = m.tick
-      const guestOnly = !!m.duel || m.room.startsWith('trio-')
+      const guestOnly = !!m.duel || !!m.survival || m.room.startsWith('trio-')
       this.offered = guestOnly ? null : m.session
       for (const p of m.players) if (p.id !== m.id) this.remotes.add(p)
       this.me = m.players.find((p) => p.id === m.id)!
       this.equipment.show(this.me)
-      this.look.setPot(m.pot)
+      this.look.setPot(m.survival ? m.survival.goal - m.survival.kills : m.pot)
       setState({
-        pinPoints: 0, bumpers: 0, multiball: 0, kick: false, onStar: false,
+        pinPoints: 0, pinAction: undefined, bumpers: 0, multiball: 0, kick: false, onStar: false,
         status: 'playing', me: m.id, room: m.room, players: m.players, pot: m.pot, phase: m.phase, left: Math.ceil(m.left),
-        ticket: guestOnly || m.network !== NETWORK ? null : m.ticket, duel: m.duel ?? null, feed: [], records: [], killedBy: null, results: null, alive: false,
+        ticket: guestOnly || m.network !== NETWORK ? null : m.ticket, duel: m.duel ?? null, survival: m.survival ?? null,
+        feed: [], records: [], killedBy: null, results: null, alive: false,
       })
-      if (this.me.weapon !== 'rifle_c' && this.profile.skin && !guestOnly) this.net.send({ t: 'profile', skin: this.profile.skin })
+      if (this.me.weapon === 'gun' && this.profile.skin && !guestOnly) this.net.send({ t: 'profile', skin: this.profile.skin })
     } else if (m.t === 's' && this.me) {
+      if (this.self.map.id === 'drydock') this.syncDock(m.panels, m.cracked, m.k)
       const off = m.k - this.tick
       this.tick = Math.abs(off) > 10 ? m.k : this.tick + off * 0.06
       for (const e of m.ev ?? []) this.happened(e)
@@ -350,9 +382,9 @@ export class Game {
             name = p.name
           }
         }
-        this.look.pinball(m.k, frame, high ? name + '   ' + high + ' PTS' : '')
+        this.look.pinball(m.k, frame, high ? name + '   ' + high + ' PTS' : '', this.me.id)
         setState({ pinPoints: frame.scores[this.me.id] ?? 0, bumpers: BUMPERS.filter((_, i) => frame.lights & (1 << i)).length,
-          multiball: frame.remaining, kick: frame.tag === this.me.id })
+          multiball: frame.remaining, pinAction: frame.tag === this.me.id ? frame.source : undefined, kick: frame.tag === this.me.id })
       }
       this.remotes.push(m.k, m.p)
       const mine = m.p.find((p) => p[0] === this.me?.id)
@@ -364,12 +396,25 @@ export class Game {
     }
   }
 
-  private get frozen(): boolean { return !this.alive || getState().phase === 'break' }
+  private get frozen(): boolean {
+    const s = getState()
+    return !this.alive || s.phase === 'break' || (!!s.survival && s.survival.phase !== 'wave')
+  }
 
   private happened(e: RoomEvent): void {
     const { look } = this
     const s = getState()
     const me = this.me!
+    if (e.e === 'survival') {
+      if (e.state.phase !== 'wave' && s.survival?.phase === 'wave') {
+        this.input.release()
+        this.input.unlock()
+      }
+      const retry = e.state.run !== s.survival?.run
+      look.setPot(e.state.goal - e.state.kills)
+      setState({ survival: e.state, ...(retry ? { feed: [], plusOne: null } : {}) })
+      return
+    }
     if (e.e === 'impact') {
       const target = s.players.find(p => p.id === e.target)
       if (target) look.fx.confirmedHit(e, target.character)
@@ -380,7 +425,7 @@ export class Game {
       const r = this.remotes.all.get(e.by)
       const from = r?.avatar ? r.avatar.muzzle(this.a) : this.a.set(...e.from)
       r?.avatar?.fire()
-      if (r?.info.weapon === 'pulse') return look.audio.play('swing', from)
+      if (isKnife(r?.info.weapon)) return look.audio.play('swing', from)
       look.fx.shot(from, this.b.set(...e.to), false)
       look.audio.play('shot', from)
       if (e.n) this.impact(this.b, e.n)
@@ -398,11 +443,11 @@ export class Game {
       else this.remotes.spawned(e.id)
     } else if (e.e === 'join') {
       if (e.player.id !== me.id) this.remotes.add(e.player)
-      look.setPot(e.pot)
+      if (!s.survival) look.setPot(e.pot)
       setState({ pot: e.pot, players: [...s.players.filter((p) => p.id !== e.player.id), e.player] })
     } else if (e.e === 'leave') {
       this.remotes.remove(e.id)
-      look.setPot(e.pot)
+      if (!s.survival) look.setPot(e.pot)
       setState({ pot: e.pot, players: s.players.filter((p) => p.id !== e.id) })
     } else if (e.e === 'player') {
       if (e.player.id === me.id) {
@@ -456,14 +501,14 @@ export class Game {
     })
     const killer = players.find((p) => p.id === e.killer)
     const victim = players.find((p) => p.id === e.victim)
-    look.setPot(e.pot)
+    if (!s.survival) look.setPot(e.pot)
     setState({ players, pot: e.pot })
     if (killer && victim) {
       const mine = e.killer === s.me || e.victim === s.me
       const item: FeedItem = { key: `${e.matchId}/${e.index}`, killer, victim, head: e.head, mine, onChain: e.onChain, hash: null }
       setState({ feed: [item, ...s.feed].slice(0, FEED), records: mine && e.onChain ? [item, ...s.records] : s.records })
       if (e.victim === s.me) setState({ killedBy: item })
-      if (e.killer === s.me) setState({ plusOne: { id: ++this.effects, name: victim.name } })
+      if (!s.survival && e.killer === s.me) setState({ plusOne: { id: ++this.effects, name: victim.name } })
     }
     if (e.killer === s.me) look.audio.play('kill')
     if (e.victim === s.me) this.died(e.killer)
@@ -512,7 +557,7 @@ export class Game {
       this.look.selectMap(s.map)
       this.preview = s.map
     }
-    const canZoom = this.alive && s.status === 'playing' && s.phase === 'play' && !s.touch
+    const canZoom = !this.frozen && s.status === 'playing' && !s.touch
       && (!s.duel || s.duel.phase === 'playing') && this.input.locked && document.hasFocus() && !document.hidden
     this.input.zoom.update(this.camera, dt, canZoom)
     if (this.me && s.duel?.phase !== 'finished') {
@@ -522,7 +567,12 @@ export class Game {
       const out = this.self.take()
       if (out) this.net.send({ t: 'i', v: Math.round(view * 100) / 100, ...out })
       this.remotes.update(dt, view, this.camera.position)
-      if (this.alive) {
+      if (s.survival && s.survival.phase !== 'wave') {
+        this.look.weapon.setVisible(false)
+        if (this.body) this.body.root.visible = false
+      } else if (s.survival && !this.alive) {
+        this.spectate(dt)
+      } else if (this.alive) {
         this.equipment.update(dt, this.self.state.cooldown)
         this.walk(dt)
       } else if (this.diedAt) this.lie(dt)
@@ -550,7 +600,7 @@ export class Game {
       this.look.audio.play('reload')
     }
     if (!r.fired) return
-    if (this.self.state.weapon === 'pulse') {
+    if (isKnife(this.self.state.weapon)) {
       this.equipment.swing()
       this.look.audio.play('swing')
       return
@@ -563,7 +613,7 @@ export class Game {
     const { range } = WEAPONS[this.self.state.weapon]
     const wall = raycast(x, top, z, dx, dy, dz, range, this.self.map)
     const reach = wall?.distance ?? range
-    const rival = this.remotes.hit(x, top, z, dx, dy, dz, reach)
+    const rival = this.remotes.hit(x, top, z, dx, dy, dz, reach, !!getState().survival)
     const far = rival?.distance ?? reach
     this.b.set(x + dx * far, top + dy * far, z + dz * far)
     this.look.weapon.fire()
@@ -573,6 +623,11 @@ export class Game {
   }
 
   private impact(at: Vector3, n: [number, number, number]): void {
+    // Breakable faces have their own cracks and particles. Fixed decals would float.
+    if (this.self.map.id === 'drydock' && PANELS.some(({min, max}) =>
+      at.x >= min[0] - 0.01 && at.x <= max[0] + 0.01 &&
+      at.y >= min[1] - 0.01 && at.y <= max[1] + 0.01 &&
+      at.z >= min[2] - 0.01 && at.z <= max[2] + 0.01)) return
     this.look.fx.impact(at, this.a.set(...n))
     this.look.audio.play('impact', at)
   }
@@ -620,6 +675,21 @@ export class Game {
     }
   }
 
+  /** Stay with a living teammate until the next wave. */
+  private spectate(dt: number): void {
+    for (const r of this.remotes.all.values()) {
+      if (!r.alive || r.info.bot) continue
+      const [dx, , dz] = direction(r.yaw, 0)
+      const top = r.y + eyeHeight(r.crouched)
+      const wall = raycast(r.x, top, r.z, -dx, 0.32, -dz, 3, this.self.map)
+      const back = Math.max(0, (wall?.distance ?? 3) - 0.25)
+      this.a.set(r.x - dx * back, top + back * 0.32, r.z - dz * back)
+      this.camera.position.lerp(this.a, 1 - Math.exp(-dt * 12))
+      this.camera.lookAt(r.x + dx * 6, top, r.z + dz * 6)
+      return
+    }
+  }
+
   /** Dead: the camera backs off and turns to whoever did it. */
   private lie(dt: number): void {
     const [dx, , dz] = direction(this.input.yaw, 0)
@@ -648,7 +718,7 @@ export class Game {
     const [dx, dy, dz] = direction(this.input.yaw, this.input.pitch)
     this.forward.set(dx, dy, dz)
     const { x, y, z } = this.eye
-    const rival = this.remotes.hit(x, y, z, dx, dy, dz, CROSSHAIR_METERS)
+    const rival = this.remotes.hit(x, y, z, dx, dy, dz, CROSSHAIR_METERS, !!getState().survival)
     const inRange = rival && rival.distance <= WEAPONS[this.self.state.weapon].range
     const wall = rival || third ? raycast(x, y, z, dx, dy, dz, rival?.distance ?? CROSSHAIR_METERS, this.self.map) : null
     setState({ onTarget: !!inRange && !wall })

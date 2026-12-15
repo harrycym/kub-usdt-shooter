@@ -1,7 +1,7 @@
 // The rules of a room: who is in, who dies and who gets the chip. Nothing here knows about Cloudflare, so it also runs on Node.
 import {
-  CHARACTERS, COLORS, FLAG, MATCH, MAX_PITCH, NET, NETWORK, RECORD_MATCHES, SEATS, SKINS, MAPS, type ArenaMap, type MapId, STEP, STEP_RATE, TICK_RATE, WEAPONS,
-  KEY_MASK, shotDirection, eyeHeight, newPlayerState, profileFor, rayPlayer, raycast, stepPlayer, weaponId, type WeaponId,
+  CHARACTERS, COLORS, FLAG, MATCH, MAX_PITCH, NET, NETWORK, RECORD_MATCHES, SEATS, SKINS, SQUAD_LIMIT, MAPS, type ArenaMap, type MapId, STEP, STEP_RATE, TICK_RATE, WEAPONS,
+  DRYDOCK, PANELS, INTACT, drydockMap, KEY_MASK, shotDirection, eyeHeight, newPlayerState, profileFor, rayPlayer, raycast, stepPlayer, isKnife, isWeaponId, weaponId, type WeaponId,
   type Address, type ChainPort, type CharacterId, type ClientMessage, type Command, type Hex, type OwnState, type PlayerInfo,
   type DuelState, type HitZone, type PlayerState, type Pose, type Result, type RoomEvent, type RoomMessage,
 } from '@killpot/shared'
@@ -10,6 +10,7 @@ import { MockDuelPot } from '../chain/duel.ts'
 import { Pinball } from './pinball.ts'
 import { stakeErrorText, type StakePayout, type StakePort } from '../chain/stakes.ts'
 import { Bot } from './bots.ts'
+import { Survival } from './survival.ts'
 
 export interface Link { send(text: string): void; close(): void }
 export interface RoomOptions {
@@ -116,6 +117,7 @@ export class Room {
   matchId: Hex = randomHex()
   private readonly name: string
   private readonly trio: boolean
+  private readonly survival?: Survival
   private readonly chain: ChainPort
   private readonly random: () => number
   private readonly waiting = new Map<number, { link: Link; since: number }>()
@@ -126,7 +128,17 @@ export class Room {
   private shared: RoomEvent[] = []
 
   private table?: Pinball
-  readonly map: ArenaMap
+  map: ArenaMap
+  private panels = INTACT
+  private cracked = 0
+
+  private setPanels(mask: number) {
+    if (mask === this.panels) return
+    this.panels = mask
+    this.map = mask === INTACT ? DRYDOCK : drydockMap(mask)
+    for (const p of this.players) p.bot?.setMap(this.map)
+  }
+
 
   constructor({ name, chain, map = 'foundry', stakes = null, random = Math.random }: RoomOptions) {
     this.name = name
@@ -136,7 +148,9 @@ export class Room {
     this.chain = chain
     this.stakes = name.startsWith('duel-') ? stakes : null
     this.random = random
-    if (name.startsWith('duel-')) {
+    if (name.startsWith('survival-')) {
+      this.survival = new Survival()
+    } else if (name.startsWith('duel-')) {
       this.duel = { phase: 'waiting', winner: null, reason: null }
       this.phaseEnds = DUEL_WAIT * TICK_RATE
     } else if (!this.trio) {
@@ -148,8 +162,10 @@ export class Room {
   /** Seconds since the room started. */
   get time(): number { return this.step / TICK_RATE }
   get humans(): number { return this.waiting.size + this.players.filter((p) => p.link).length }
-  get capacity(): number { return this.duel ? 2 : this.trio ? 3 : SEATS }
-  private get guestOnly(): boolean { return this.trio || !!this.duel }
+  get capacity(): number { return this.duel ? 2 : this.survival ? SQUAD_LIMIT : this.trio ? 3 : SEATS }
+  private get guestOnly(): boolean { return this.trio || !!this.duel || !!this.survival }
+  private get combat(): boolean { return this.phase === 'play' && (!this.survival || this.survival.fighting) }
+  private get tableActive(): boolean { return this.combat && this.duel?.phase !== 'waiting' }
   private get warmup(): boolean { return this.trio && this.phase === 'play' && this.players.length < this.capacity }
   get accepting(): boolean { return this.humans < this.capacity && (!this.duel || this.duel.phase === 'waiting') }
   /** Every chip in the room. The number on the hologram. */
@@ -168,6 +184,10 @@ export class Room {
     const p = this.find(id)
     if (!p) return
     if (this.duel?.phase === 'playing' || this.duel?.phase === 'staking') this.finishDuel('disconnect')
+    if (this.survival) {
+      this.survival.leave(p)
+      p.alive = false
+    }
     this.remove(p)
     if (!this.guestOnly) this.addBot()
   }
@@ -186,8 +206,9 @@ export class Room {
     const p = this.find(id)
     if (!p?.link) return
     if (m.t === 'i') this.receive(p, m)
+    else if (m.t === 'survival') this.survival?.command(p, m, this.step)
     else if (m.t === 'equip') {
-      if (p.alive && this.phase === 'play' && (m.weapon === 'gun' || m.weapon === 'rifle_c' || m.weapon === 'pulse')) {
+      if (p.alive && this.combat && isWeaponId(m.weapon)) {
         // Only the last selection per tick matters. Finish commands received before the switch first.
         p.pendingEquip = { weapon: m.weapon, after: p.queued }
       }
@@ -224,8 +245,10 @@ export class Room {
     p.ticket = keccak256(session)
     this.enter(p)
     send(link, {
+      ...(this.map.id === 'drydock' ? { panels: this.panels, cracked: this.cracked } : {}),
       t: 'welcome', map: this.map.id, id, room: this.name, session, ticket: p.ticket, network: NETWORK, tick: this.step,
       duel: this.duel ?? undefined,
+      survival: this.survival?.state(this.step),
       players: this.players.map(info), pot: this.pot, phase: this.phase, matchId: this.matchId, left: this.left,
     })
     if (known) this.askWallet(p)
@@ -248,7 +271,7 @@ export class Room {
     const character = requested && CHARACTERS.includes(requested) ? requested : CHARACTERS[color % CHARACTERS.length]
     return {
       id, name, bot: null, color, character, weapon, reserve: {}, skin: 0, address: null,
-      chips: MATCH.chips, startChips: MATCH.chips, kills: 0, deaths: 0,
+      chips: this.survival ? 0 : MATCH.chips, startChips: this.survival ? 0 : MATCH.chips, kills: 0, deaths: 0,
       state: newPlayerState(character, weapon), health: profileFor(character).health, alive: false, respawnAt: 0, protectedUntil: 0, spawnStep: 0, past: [],
       link: null, ticket: null, asking: false, queue: [], budget: MAX_BUDGET, ack: 0, queued: 0,
       lastHeard: this.time, lastActive: this.time, events: [],
@@ -258,7 +281,10 @@ export class Room {
   private enter(p: Player): void {
     this.players.push(p)
     this.shared.push({ e: 'join', player: info(p), pot: this.pot })
-    if (this.trio && this.players.length === this.capacity) {
+    if (this.survival && !p.bot) {
+      // Camp and shop are menus. Only deploy a guest at the next wave boundary.
+      this.survival.join(p)
+    } else if (this.trio && this.players.length === this.capacity) {
       if (this.table) this.table = new Pinball()
       // Give all three a fresh spawn together, even if two have been exploring.
       for (const player of this.players) {
@@ -311,7 +337,7 @@ export class Room {
 
   // ---- The clock ----
 
-  private get left(): number { return Math.max(0, (this.phaseEnds - this.step) / TICK_RATE) }
+  private get left(): number { return this.survival ? 0 : Math.max(0, (this.phaseEnds - this.step) / TICK_RATE) }
 
   /** One step of the room. Whoever owns the room calls it 30 times per second. */
   tick(): void {
@@ -319,7 +345,7 @@ export class Room {
     this.kickSilent()
     // Movement, snapshots and disconnect checks keep running during warmup.
     if (this.warmup) this.phaseEnds++
-    if (this.step >= this.phaseEnds) {
+    if (!this.survival && this.step >= this.phaseEnds) {
       if (this.duel?.phase === 'finished') {
         // Keep the screen up until the payout is on Solana, so both players see its link.
         if (this.paying && this.step < this.payoutEnds) this.phaseEnds = this.step + TICK_RATE
@@ -339,17 +365,44 @@ export class Room {
       else this.startMatch()
     }
 
-    if (this.phase === 'play' && this.duel?.phase !== 'waiting' && this.duel?.phase !== 'staking') {
+    if (!this.survival && this.phase === 'play' && this.duel?.phase !== 'waiting' && this.duel?.phase !== 'staking') {
       for (const p of this.players) if (!p.alive && this.step >= p.respawnAt) this.spawn(p)
     }
     for (const p of [...this.players]) {
       if (p.bot) this.playBot(p)
       else this.playQueue(p)
     }
+    this.survival?.advance(this.step, {
+      enemy: plan => {
+        const p = this.create(this.nextId++, plan.name, plan.character, plan.weapon)
+        p.bot = new Bot(this.random, this.map)
+        this.enter(p)
+        return p
+      },
+      remove: p => this.remove(p),
+      strike: (boss, victim, damage) => this.hurt(boss, victim, damage, false),
+      prepareWave: retry => {
+        if (this.map.id === 'drydock') {
+          this.cracked = 0
+          this.setPanels(INTACT)
+        }
+        if (!retry) return
+        if (this.table) this.table = new Pinball()
+        this.matchId = randomHex()
+        this.killIndex = 0
+      },
+      deploy: p => {
+        p.queue.length = 0
+        p.ack = p.queued
+        p.lastActive = this.time
+        this.spawn(p)
+        this.shared.push({ e: 'player', player: info(p) })
+      },
+    })
     for (const p of this.players) {
       p.past[this.step % HISTORY] = { x: p.state.x, y: p.state.y, z: p.state.z, crouched: p.state.crouched }
     }
-    if (this.table && this.phase === 'play' && this.duel?.phase !== 'waiting') this.table.tick(this.players)
+    if (this.table && this.tableActive) this.table.tick(this.players)
     this.publish()
   }
 
@@ -363,14 +416,16 @@ export class Room {
     // final tick would put everyone back in warmup instead of showing results.
     const trioResults = this.trio && (this.phase === 'break' || this.step >= this.phaseEnds)
     for (const p of [...this.players]) {
-      if (!p.link || (this.time - p.lastHeard < SILENT_SECONDS && (trioResults || this.time - p.lastActive < IDLE_SECONDS))) continue
+      const resting = this.survival && (!this.survival.fighting || !p.alive)
+      if (!p.link || (this.time - p.lastHeard < SILENT_SECONDS && (trioResults || resting || this.time - p.lastActive < IDLE_SECONDS))) continue
       p.link.close()
     }
   }
 
   private playBot(p: Player): void {
     if (!p.alive || this.phase !== 'play') return
-    const world = { time: this.time, players: this.players, random: this.random }
+    const world = { time: this.time, players: this.survival ? this.players.filter(q => !q.bot) : this.players,
+      hunt: !!this.survival, random: this.random }
     for (let i = 0; i < STEPS_PER_TICK && p.alive; i++) {
       this.run(p, p.bot!.command(world, STEP), this.step)
     }
@@ -382,9 +437,9 @@ export class Room {
     p.pendingEquip = undefined
     if (!p.alive || this.phase !== 'play' || weapon === p.weapon) return
     const s = p.state
-    if (p.weapon !== 'pulse') p.reserve[p.weapon] = s.ammo
+    if (!isKnife(p.weapon)) p.reserve[p.weapon] = s.ammo
     p.weapon = s.weapon = weapon
-    s.ammo = weapon === 'pulse' ? 0 : p.reserve[weapon] ?? WEAPONS[weapon].magazine
+    s.ammo = isKnife(weapon) ? 0 : p.reserve[weapon] ?? WEAPONS[weapon].magazine
     // Switching cancels the reload without granting ammo or shortening a previous cooldown.
     s.reload = 0
     s.cooldown = Math.max(s.cooldown, 0.15)
@@ -399,14 +454,18 @@ export class Room {
     while (p.budget >= 1 && (item = p.queue.shift())) {
       p.budget--
       p.ack = item.n
-      if (p.alive && this.phase === 'play') this.run(p, item.command, item.view)
+      if (p.alive && this.combat) this.run(p, item.command, item.view)
       if (p.pendingEquip) this.applyEquipment(p)
     }
   }
 
   private run(p: Player, command: Command, view: number): void {
-    const { fired } = stepPlayer(p.state, command, STEP, this.map)
-    if (fired) this.shoot(p, view)
+    const { fired, boosted, warped } = stepPlayer(p.state, command, STEP, this.map)
+    if ((boosted || warped) && this.tableActive) this.table?.action(p, !!warped)
+    if (fired) {
+      if (p.bot && this.survival) p.state.cooldown = this.survival.cooldown(p)
+      this.shoot(p, view)
+    }
   }
 
   private receive(p: Player, m: Extract<ClientMessage, { t: 'i' }>): void {
@@ -445,7 +504,7 @@ export class Room {
     let victim: Player | null = null
     let zone: HitZone = 'body'
     for (const q of this.players) {
-      if (q === p || !q.alive) continue
+      if (q === p || !q.alive || (this.survival && !!q.bot === !!p.bot)) continue
       const at = this.where(q, view)
       const hit = at && rayPlayer(x, oy, z, dx, dy, dz, at.x, at.y, at.z, at.crouched)
       if (!hit || hit.distance >= reach) continue
@@ -453,12 +512,25 @@ export class Room {
       zone = hit.zone
       victim = q
     }
+    // Only a direct collision may damage a panel. Ignore bots and practice time.
+    if (this.map.id === 'drydock' && wall && !victim && !p.bot && !this.warmup && this.phase === 'play') {
+      const index = PANELS.indexOf(wall.box)
+      if (index >= 0) {
+        const bit = 1 << index
+        if (isKnife(p.weapon) || (this.cracked & bit)) {
+          this.cracked &= ~bit
+          this.setPanels(this.panels & ~bit)
+        } else this.cracked |= bit
+      }
+    }
     const to: [number, number, number] = [r2(x + dx * reach), r2(oy + dy * reach), r2(z + dz * reach)]
     this.shared.push({
       e: 'shot', by: p.id, from: [r2(x), r2(oy), r2(z)], to,
       hit: victim?.id ?? -1, ...(!victim && wall ? { n: [wall.nx, wall.ny, wall.nz] as [number, number, number] } : {}),
     })
-    for (const q of this.players) if (q.bot && q !== p && q !== victim && q.alive) q.bot.hear(p, this.time)
+    if (!this.survival || !p.bot) {
+      for (const q of this.players) if (q.bot && q !== p && q !== victim && q.alive) q.bot.hear(p, this.time)
+    }
     if (victim && !this.warmup && this.time >= victim.protectedUntil) this.damage(p, victim, zone, to)
   }
 
@@ -478,15 +550,19 @@ export class Room {
   private damage(by: Player, victim: Player, zone: HitZone, at: [number, number, number]): void {
     const weapon = WEAPONS[by.weapon]
     const head = zone === 'head'
-    const damage = head ? weapon.headDamage : zone === 'legs' ? weapon.legDamage : weapon.damage
-    victim.health = Math.max(0, victim.health - damage)
+    const base = head ? weapon.headDamage : zone === 'legs' ? weapon.legDamage : weapon.damage
+    const damage = this.survival?.damage(by, victim, base) ?? base
     this.shared.push({ e: 'impact', by: by.id, target: victim.id, zone, at })
-    const killed = victim.health === 0
-    by.events.push({ e: 'hit', target: victim.id, damage, head, killed })
+    by.events.push({ e: 'hit', target: victim.id, damage, head, killed: victim.health <= damage })
+    this.hurt(by, victim, damage, head)
+  }
+
+  private hurt(by: Player, victim: Player, damage: number, head: boolean): void {
+    victim.health = Math.max(0, victim.health - damage)
     victim.events.push({
       e: 'hurt', by: by.id, damage, health: victim.health, from: [r2(by.state.x), r2(by.state.y + eyeHeight(by.state.crouched)), r2(by.state.z)],
     })
-    if (killed) this.kill(by, victim, head)
+    if (!victim.health) this.kill(by, victim, head)
     else victim.bot?.hurt(by, this.time)
   }
 
@@ -495,14 +571,15 @@ export class Room {
     victim.respawnAt = this.step + MATCH.respawn * TICK_RATE
     victim.deaths++
     killer.kills++
-    const moved = !this.duel && victim.chips > 0 ? 1 : 0
+    this.survival?.defeated(killer, victim)
+    const moved = !this.survival && !this.duel && victim.chips > 0 ? 1 : 0
     victim.chips -= moved
     killer.chips += moved
 
     // A kill between bots or guests still has its number, but the chain never hears about it.
     const index = ++this.killIndex
     const { matchId } = this
-    const onChain = RECORD_MATCHES[NETWORK] && (killer.address !== null || victim.address !== null)
+    const onChain = !this.survival && RECORD_MATCHES[NETWORK] && (killer.address !== null || victim.address !== null)
     this.shared.push({ e: 'kill', index, matchId, killer: killer.id, victim: victim.id, head, pot: this.pot, moved, onChain })
     if (this.duel && killer.kills >= DUEL_GOAL) this.finishDuel('score')
     if (!onChain) return
@@ -521,7 +598,9 @@ export class Room {
       for (const q of this.players) {
         if (q !== p && q.alive) near = Math.min(near, Math.hypot(q.state.x - s.x, (q.state.y - s.y) * 2, q.state.z - s.z))
       }
-      const score = near + this.random() * 4
+      // Prefer a clear view of a breakable screen on the first spawn.
+      const dockStart = this.map.id === 'drydock' && !p.bot && p.spawnStep === 0 && s.z === -3.75 && near > 1.6
+      const score = near + this.random() * 4 + (dockStart ? 50 : 0)
       if (score > most) { most = score; best = s }
     }
     Object.assign(p.state, newPlayerState(p.character, p.weapon), { x: best.x, y: best.y, z: best.z, yaw: best.yaw })
@@ -732,6 +811,8 @@ export class Room {
   }
 
   private startMatch(): void {
+    this.cracked = 0
+    this.setPanels(INTACT)
     if (this.table) this.table = new Pinball()
     this.phase = 'play'
     this.phaseEnds = this.step + MATCH.seconds * TICK_RATE
@@ -752,6 +833,8 @@ export class Room {
   // ---- What everyone sees ----
 
   private publish(): void {
+    const state = this.survival?.change(this.step)
+    if (state) this.shared.push({ e: 'survival', state })
     const poses = this.players.map((p): Pose => [
       p.id, r3(p.state.x), r3(p.state.y), r3(p.state.z), r3(p.state.yaw), r3(p.state.pitch),
       (p.alive ? FLAG.alive : 0) | (p.state.running ? FLAG.running : 0) | (this.time < p.protectedUntil ? FLAG.protected : 0)
@@ -759,8 +842,9 @@ export class Room {
         | (p.state.crouched ? FLAG.crouched : 0),
     ])
     // The common part is written once. Only what is private to each player is added.
-    const table = this.table ? ',"tilt":' + JSON.stringify(this.table.frame()) : ''
-    const common = `"k":${this.step},"l":${r2(this.left)},"p":${JSON.stringify(poses)}${table}`
+    const table = this.table ? ',"tilt":' + JSON.stringify(this.table.frame(this.tableActive)) : ''
+    const dock = this.map.id === 'drydock' ? `,"panels":${this.panels},"cracked":${this.cracked}` : ''
+    const common = `"k":${this.step},"l":${r2(this.left)},"p":${JSON.stringify(poses)}${table}${dock}`
     const events = this.shared.map((e) => JSON.stringify(e)).join(',')
     this.shared = []
     for (const p of [...this.players]) {

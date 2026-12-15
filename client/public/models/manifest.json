@@ -42,6 +42,26 @@
       "firstPerson": "higgsfield/weapons/rifle_c.glb",
       "name": "Lancer"
     },
+    "arx160": {
+      "file": "sketchfab/arx160.glb",
+      "firstPerson": "sketchfab/arx160.glb",
+      "name": "ARX-160"
+    },
+    "scifi2": {
+      "file": "sketchfab/scifi2.glb",
+      "firstPerson": "sketchfab/scifi2.glb",
+      "name": "Sci-Fi No.2"
+    },
+    "scifi_rifle": {
+      "file": "sketchfab/scifi_rifle.glb",
+      "firstPerson": "sketchfab/scifi_rifle.glb",
+      "name": "Sci-Fi Rifle"
+    },
+    "blade": {
+      "file": "sketchfab/blade.glb",
+      "firstPerson": "sketchfab/blade.glb",
+      "name": "Sci-Fi Blade"
+    },
     "karambit": {
       "file": "higgsfield/weapons/karambit.glb",
       "firstPerson": "higgsfield/weapons/karambit.glb",

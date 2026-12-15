@@ -30,24 +30,39 @@ export const PLAYER = {
 export const eyeHeight = (crouched: boolean) => PLAYER.eyes - (crouched ? PLAYER.crouchDrop : 0)
 
 /** Free loadouts. A skin can change a model, never its gameplay. */
+const arc = {
+  name: 'Arc', legDamage: 16, damage: 20, headDamage: 44, shotsPerSecond: 8,
+  magazine: 30, reload: 1.5, range: 60, firingSpeedPct: 100,
+} as const
+const lancer = {
+  name: 'Lancer', legDamage: 29, damage: 36, headDamage: 66, shotsPerSecond: 4,
+  magazine: 16, reload: 2, range: 60, firingSpeedPct: 85,
+} as const
+const knife = {
+  legDamage: 32, damage: 40, headDamage: 48, shotsPerSecond: 2,
+  magazine: 1, reload: 0, range: 2.1, firingSpeedPct: 100,
+} as const
+
 export const WEAPONS = {
-  gun: {
-    name: 'Arc', legDamage: 16, damage: 20, headDamage: 44, shotsPerSecond: 8,
-    magazine: 30, reload: 1.5, range: 60, firingSpeedPct: 100,
+  gun: arc,
+  rifle_c: lancer,
+  arx160: { ...arc, name: 'ARX-160' },
+  scifi2: { ...lancer, name: 'Sci-Fi No.2' },
+  scifi_rifle: {
+    name: 'Sci-Fi Rifle', legDamage: 11, damage: 14, headDamage: 24, shotsPerSecond: 12,
+    magazine: 36, reload: 1.8, range: 60, firingSpeedPct: 90,
   },
-  rifle_c: {
-    name: 'Lancer', legDamage: 29, damage: 36, headDamage: 66, shotsPerSecond: 4,
-    magazine: 16, reload: 2, range: 60, firingSpeedPct: 85,
-  },
-  // A single renewable charge. Only selectable during play.
-  pulse: {
-    name: 'Knife', legDamage: 32, damage: 40, headDamage: 48, shotsPerSecond: 2,
-    magazine: 1, reload: 0, range: 2.1, firingSpeedPct: 100,
-  },
+  pulse: { ...knife, name: 'Karambit' },
+  blade: { ...knife, name: 'Sci-Fi Blade' },
 } as const
 export type WeaponId = keyof typeof WEAPONS
-export function weaponId(value: unknown): WeaponId {
-  return value === 'rifle_c' ? 'rifle_c' : 'gun'
+export const WEAPON_IDS = Object.keys(WEAPONS) as WeaponId[]
+export const isWeaponId = (id: unknown): id is WeaponId => WEAPON_IDS.some(value => value === id)
+export const isKnife = (id: unknown): id is 'pulse' | 'blade' => id === 'pulse' || id === 'blade'
+
+/** A player always joins with a primary. Both knife models use the same renewable charge. */
+export function weaponId(value: unknown) {
+  return isWeaponId(value) && !isKnife(value) ? value : 'gun'
 }
 /** Default for the standalone LOOK preview and clients without a selection. */
 export const GUN = WEAPONS.gun

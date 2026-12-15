@@ -35,7 +35,7 @@ Open the local URL Vite prints in 2 browser windows. Press START in both and loo
 
 Claude Code helped build the game, contracts and tests. Codex helped with the environment, lighting, sound, browser checks and entry materials. Kevin used [Hunyuan3D-2mini and Blender](assets-src/claude-blender/README.md) for the 5 characters. The rig and animations are CC0 assets from Quaternius.
 
-Before 12:30 we had the idea, plan, arena measurements, prompts and [2D character concepts](assets-src/sheets/). We built the game code, environment, character meshes and sound during the event.
+Before 12:30 we had the idea, plan, arena measurements, prompts and [2D character concepts](assets-src/sheets/). We built the game code, environment, character meshes and sound during the event. The post-event loadout adds [4 licensed Sketchfab models](docs/ASSETS.md#post-event-loadout).
 
 | To | Open |
 |---|---|

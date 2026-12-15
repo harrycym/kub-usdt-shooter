@@ -27,7 +27,7 @@ export class RoomObject extends DurableObject<Env> {
     if (!this.room?.humans) this.room = new Room({ name, map, chain: createChain(this.env), stakes: name.startsWith('duel-') ? createStakes(this.env) : null })
     const room = this.room
     // Public rooms can retry via the lobby. An invited guest needs the actual reason.
-    if (!room.accepting && !name.startsWith('trio-')) return new Response('Full', { status: 409 })
+    if (!room.accepting && !/^(trio|survival)-/.test(name)) return new Response('Full', { status: 409 })
 
     const [client, server] = Object.values(new WebSocketPair())
     server.accept()
@@ -81,7 +81,7 @@ export class RoomObject extends DurableObject<Env> {
 
   private report(name: string): void {
     this.reported = Date.now()
-    if (name.startsWith('trio-')) return
+    if (/^(trio|survival)-/.test(name)) return
     const room = this.room
     if (!room) return
     // A finished duel cannot refill the seat of someone who left.

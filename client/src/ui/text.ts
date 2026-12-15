@@ -18,7 +18,7 @@ export const TEXT = {
     reserved: 'Key unavailable. Use a letter, Space, Shift or a free number.',
     failed: 'Unable to save. Check local storage.', reset: 'Reset defaults', save: 'Save', cancel: 'Cancel',
   },
-  slot: { knife: 'Knife', ready: 'Ready', charging: 'Charging', equip: (name: string) => 'Switch to ' + name },
+  slot: { ready: 'Ready', charging: 'Charging', equip: (name: string) => 'Switch to ' + name },
   view: { first: '1st', third: '3rd', toFirst: 'Switch to first person', toThird: 'Switch to third person' },
   lobby: 'Back to lobby',
   menu: 'Menu',

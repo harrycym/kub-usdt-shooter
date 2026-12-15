@@ -1,6 +1,6 @@
 // Landscape phone: the left thumb walks, the right one looks, and the action buttons stay within reach.
 import { useRef, useState, type PointerEvent } from 'react'
-import { WEAPONS } from '@killpot/shared'
+import { WEAPONS, isKnife } from '@killpot/shared'
 import type { Game } from '../game/game.ts'
 import { useGame } from '../game/store.ts'
 import { TEXT } from './text.ts'
@@ -13,9 +13,10 @@ const capture = (e: PointerEvent) => { try { e.currentTarget.setPointerCapture(e
 export function TouchControls({ game }: { game: Game }) {
   const crouched = useGame(s => s.crouched)
   const alive = useGame(s => s.alive)
-  const knife = useGame(s => s.players.find(p => p.id === s.me)?.weapon === 'pulse')
-  const primary = useGame(s => s.weapon === 'rifle_c' && s.lancer === 'ready' ? 'rifle_c' : 'gun')
-  const next = knife ? WEAPONS[primary].name : TEXT.slot.knife
+  const knife = useGame(s => isKnife(s.players.find(p => p.id === s.me)?.weapon))
+  const primary = useGame(s => s.weaponModels[s.weapon] === 'ready' ? s.weapon : 'gun')
+  const secondary = useGame(s => s.knife)
+  const next = WEAPONS[knife ? primary : secondary].name
   const third = useGame(s => s.thirdPerson)
   const toggle = () => { game.input.touch.crouch = !crouched }
   return (

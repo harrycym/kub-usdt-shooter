@@ -135,10 +135,10 @@ export class Remotes {
   }
 
   /** The first player on a ray, as they are drawn right now. */
-  hit(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, reach: number): { remote: Remote; distance: number } | null {
+  hit(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, reach: number, botsOnly = false): { remote: Remote; distance: number } | null {
     let best: { remote: Remote; distance: number } | null = null
     for (const remote of this.all.values()) {
-      if (!remote.alive) continue
+      if (!remote.alive || (botsOnly && !remote.info.bot)) continue
       const h = rayPlayer(ox, oy, oz, dx, dy, dz, remote.x, remote.y, remote.z, remote.crouched)
       if (h && h.distance < (best?.distance ?? reach)) best = { remote, distance: h.distance }
     }

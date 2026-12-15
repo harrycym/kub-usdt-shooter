@@ -1,7 +1,7 @@
 // One step of a player: movement and gun. The server runs it to decide, and the client to not wait for the server.
 import { BUMPERS, FOUNDRY, GATE } from './arena.ts'
 import { blocked, moveBody, type Body } from './physics.ts'
-import { PLAYER, WEAPONS, profileFor, type CharacterId, type WeaponId } from './settings.ts'
+import { PLAYER, WEAPONS, isKnife, profileFor, type CharacterId, type WeaponId } from './settings.ts'
 
 export const KEY = { jump: 1, run: 2, fire: 4, reload: 8, crouch: 16 } as const
 export const KEY_MASK = Object.values(KEY).reduce<number>((all, key) => all | key, 0)
@@ -60,7 +60,7 @@ export function stepPlayer(p: PlayerState, c: Command, dt: number, map = FOUNDRY
   // Carry fractional steps only while firing. Arc's 7.5-step interval alternates 8 and 7.
   const remaining = p.cooldown > 0 ? p.cooldown - dt : 0
   p.cooldown = remaining > 1e-6 ? remaining : 0
-  if (p.weapon === 'pulse') {
+  if (isKnife(p.weapon)) {
     // The charge is a view of the shared action timer. No separate ammo pool or reload.
     if (c.keys & KEY.fire && p.cooldown === 0) {
       p.cooldown = 1 / weapon.shotsPerSecond + remaining
@@ -90,7 +90,7 @@ export function stepPlayer(p: PlayerState, c: Command, dt: number, map = FOUNDRY
   const profile = profileFor(p.character)
   const mobility = p.cooldown > 0 ? weapon.firingSpeedPct / 100 : 1
   const pace = p.crouched ? profile.walk * PLAYER.crouchSpeed : p.running ? profile.run : profile.walk
-  const speed = pace * mobility * (p.running && p.weapon === 'pulse' ? PLAYER.knifeSprint : 1)
+  const speed = pace * mobility * (p.running && isKnife(p.weapon) ? PLAYER.knifeSprint : 1)
   const sin = Math.sin(p.yaw)
   const cos = Math.cos(p.yaw)
   const wx = (right * cos - forward * sin) * speed
@@ -126,7 +126,7 @@ export function direction(yaw: number, pitch: number): [number, number, number] 
 export function shotDirection(p: PlayerState): [number, number, number] {
   const { yaw, pitch, weapon, ammo, crouched } = p
   // A steady crouch and the opening shot retain the exact center of the reticle.
-  if (weapon === 'pulse' || crouched || ammo === WEAPONS[weapon].magazine - 1) return direction(yaw, pitch)
+  if (isKnife(weapon) || crouched || ammo === WEAPONS[weapon].magazine - 1) return direction(yaw, pitch)
   const angle = ammo * 2.399963229728653
   const spread = weapon === 'gun' ? 0.008 : 0.005
   return direction(yaw + Math.cos(angle) * spread, pitch + Math.sin(angle) * spread)

@@ -1,6 +1,6 @@
 // What the screens can know about the game. The game writes it, React reads it and nothing else is shared.
 import { useSyncExternalStore } from 'react'
-import { mapId, type MapId, GUN, PLAYER, weaponId, type DuelState, type Hash, type Hex, type PlayerInfo, type Result, type WeaponId } from '@killpot/shared'
+import { mapId, type MapId, GUN, PLAYER, weaponId, type DuelState, type Hash, type Hex, type PlayerInfo, type Result, type SurvivalState, type WeaponId } from '@killpot/shared'
 
 export interface FeedItem {
   /** matchId and index, so it never repeats. */
@@ -15,20 +15,26 @@ export interface FeedItem {
   hash: Hash | null
 }
 
-export type GameMode = 'arena' | 'duel' | 'trio'
+export type GameMode = 'arena' | 'duel' | 'trio' | 'survival'
 
 export interface GameState {
   /** The selection survives a trip to the arena and back to the lobby. */
   map: MapId
+  broken: number
   bumpers: number
   multiball: number
   kick: boolean
+  pinAction?: 'magnet' | 'star'
   onStar: boolean
   pinPoints: number
   mode: GameMode
-  weapon: WeaponId
-  lancer: 'loading' | 'ready' | 'missing'
+  weapon: ReturnType<typeof weaponId>
+  knife: 'pulse' | 'blade'
+  previewKnife: boolean
+  weaponModels: Partial<Record<WeaponId, 'ready' | 'missing'>>
   trioRoom: string
+  survivalRoom: string
+  survival: SurvivalState | null
   /** idle: start screen. lost: the connection dropped and it is coming back. away: the room freed the seat. */
   status: 'loading' | 'idle' | 'connecting' | 'playing' | 'lost' | 'away' | 'error' | 'full'
   phase: 'play' | 'break'
@@ -75,11 +81,14 @@ export interface GameState {
 
 const requested = new URLSearchParams(location.search).get('room') ?? ''
 const trioRoom = /^trio-/i.test(requested) ? requested.toLowerCase() : ''
+const survivalRoom = /^survival-/i.test(requested) ? requested.toLowerCase() : ''
 const initial: GameState = {
-  pinPoints: 0, bumpers: 0, multiball: 0, kick: false, onStar: false,
+  broken: 0, pinPoints: 0, bumpers: 0, multiball: 0, kick: false, onStar: false,
   map: mapId(new URLSearchParams(location.search).get('map')),
-  mode: trioRoom ? 'trio' : 'arena', trioRoom,
-  weapon: weaponId(localStorage.getItem('killpot.weapon')), lancer: 'loading',
+  mode: survivalRoom ? 'survival' : trioRoom ? 'trio' : 'arena', trioRoom, survivalRoom, survival: null,
+  weapon: weaponId(localStorage.getItem('killpot.weapon')),
+  knife: localStorage.getItem('killpot.knife') === 'blade' ? 'blade' : 'pulse',
+  previewKnife: false, weaponModels: { gun: 'ready', pulse: 'ready' },
   status: 'loading', phase: 'play', duel: null, left: 0, room: '', me: -1, players: [], pot: 0,
   health: PLAYER.health, ammo: GUN.magazine, reloading: false, alive: false, respawn: 0,
   feed: [], records: [], killedBy: null, hit: null, plusOne: null, hurt: [], results: null, ticket: null,

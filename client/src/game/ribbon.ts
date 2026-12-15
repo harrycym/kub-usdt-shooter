@@ -36,8 +36,16 @@ export class Ribbon {
 
   update(item: Object3D, dt: number, carrier?: Object3D): void {
     const lifespan = carrier ? 0.105 : 0.065
-    this.edge.set(0.138, 0.16, 0.099)
-    this.inner.set(0.052, 0.115, 0.046)
+    const prop = item.children[0]
+    const length = prop.userData.bladeLength
+    if (length) {
+      prop.updateMatrix()
+      this.edge.set(0, 0, length).applyMatrix4(prop.matrix)
+      this.inner.set(0, 0, length * 0.55).applyMatrix4(prop.matrix)
+    } else {
+      this.edge.set(0.138, 0.16, 0.099)
+      this.inner.set(0.052, 0.115, 0.046)
+    }
     for (let node: Object3D | undefined = item; node; node = node === item ? carrier : undefined) {
       node.updateMatrix()
       this.edge.applyMatrix4(node.matrix)

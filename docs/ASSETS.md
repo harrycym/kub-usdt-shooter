@@ -2,7 +2,7 @@
 
 Kevin makes the characters, the cover and the video. GPT-6.3 Astra makes the map, weapon, light, effects and sound. The game does not wait for them: while one is missing, a grey dummy of the same size appears.
 
-**All the 3D is made from 12:30 on.** The concept sheets of the characters are from before, and the README says so.
+The original brief called for new 3D work from 12:30 on. The character concepts predate the event. The [post-event loadout](#post-event-loadout) includes licensed third-party models.
 
 ## Before 12:30
 
@@ -141,6 +141,19 @@ The form asks what each AI did, so write it down as it happens.
 | `map_arena.glb`, `map_arena_light.webp` | OpenAI Codex (GPT), Blender 5.2, Cycles Metal, glTF Transform and cwebp | 0 paid credits | 80,952 triangles. 4096 px, 96 samples, UV1. 2048 px upload for mobile |
 | `gun.glb`, `gun_fp.glb`, `gun_gold.glb`, `gun_fp_gold.glb` | OpenAI Codex (GPT), Blender 5.2 and glTF Transform | 0 paid credits | 3,356 triangles per world model, 9,732 in first person |
 | `client/src/look/` | OpenAI Codex (GPT), Three.js, GLSL and Web Audio | 0 paid credits | Self-reviewed in Chromium at 1920 by 1080 and 844 by 390, including the shared pilot dissolve and a 48-impact burst |
+
+## Post-event loadout
+
+These 4 models are by the credited Sketchfab artists and are shared under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The lobby comparison links to each original. The source GLBs in `assets-src/sketchfab/` are from the [Objaverse mirror](https://huggingface.co/datasets/allenai/objaverse). Each filename matches its runtime copy in `client/public/models/sketchfab/`.
+
+| Model | Creator | File | Runtime bytes |
+| --- | --- | --- | ---: |
+| [ARX-160 Weapon](https://sketchfab.com/3d-models/arx-160-weapon-d0fdd93f90bb47eea8c98bbb2ae85d40) | o0ozexo0o | `arx160.glb` | 570392 |
+| [SciFi Weapon No.2](https://sketchfab.com/3d-models/scifi-weapon-no2-c44822dbdbc84a0197b37107940bd4cf) | SixSong (formerly No.cccccc) | `scifi2.glb` | 968600 |
+| [Sci-Fi Rifle](https://sketchfab.com/3d-models/sci-fi-rifle-a78881c37ceb4303814279c0807f2f0f) | Slayver | `scifi_rifle.glb` | 971024 |
+| [Sci-Fi Blade](https://sketchfab.com/3d-models/sci-fi-blade-adee8ff6f569493ea27667f0f9f5c917) | KBLevasseur577 | `blade.glb` | 125476 |
+
+Run `node assets-src/sketchfab/prepare.mjs` after `npm ci` to reproduce the runtime files. Codex used glTF Transform and Three.js to bake the transforms and align each model, then Sharp and Meshopt to compress textures and geometry. The blade uses an opaque emissive finish. Both knives use the existing gesture and gloves. Karambit is Killpot's existing `higgsfield/weapons/karambit.glb`.
 
 ## Plan B
 

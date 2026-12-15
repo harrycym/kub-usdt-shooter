@@ -32,7 +32,7 @@ function setup(initial: WeaponId = 'gun') {
   const one = connect('One', initial)
   one.equip(initial === 'gun' ? 'rifle_c' : 'gun')
   room.tick()
-  assert.equal(room.players[0].weapon, initial === 'pulse' ? 'gun' : initial, 'no changes while waiting')
+  assert.equal(room.players[0].weapon, initial === 'pulse' || initial === 'blade' ? 'gun' : initial, 'no changes while waiting')
   const two = connect('Two', 'gun')
   room.tick()
   const [a, b] = room.players
@@ -261,6 +261,25 @@ test('the room honors posture when resolving the same follow-up shot', () => {
       const shot = one.events().find(e => e.e === 'shot')
       assert(shot)
       assert.equal(shot.from[1] === shot.to[1] && shot.from[2] === shot.to[2], !!crouch)
+    }
+  }
+})
+
+test('a knife is a secondary and changing models preserves the primary on both clients', () => {
+  assert.equal(setup('blade').a.weapon, 'gun')
+  for (const [id, capacity] of [['arx160', 30], ['scifi2', 16], ['scifi_rifle', 36]] as const) {
+    const { room, one, two, a } = setup(id)
+    assert.equal(a.state.ammo, capacity)
+    one.input(KEY.fire)
+    room.tick()
+    assert.equal(a.state.ammo, capacity - 1)
+    for (const next of ['blade', 'pulse', id]) {
+      one.equip(next)
+      room.tick()
+      assert.equal(a.state.weapon, next)
+      assert.equal(a.state.ammo, next === id ? capacity - 1 : 0)
+      assert.deepEqual(one.changes().at(-1), [a.id, next])
+      assert.deepEqual(two.changes().at(-1), [a.id, next])
     }
   }
 })

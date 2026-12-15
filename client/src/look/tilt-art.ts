@@ -284,3 +284,108 @@ export function orbitArt() {
     }
   })
 }
+
+/** Twin poles, brass terminals and guide arrows printed into the magnetic switch. */
+function magnetSymbol(c: Ink) {
+  for (const s of [-1, 1]) {
+    c.save()
+    c.scale(s, 1)
+    c.strokeStyle = c.shadowColor = s > 0 ? pink : mint
+    c.shadowBlur = 23
+    c.lineWidth = 56
+    c.beginPath()
+    c.moveTo(85, -55)
+    c.lineTo(85, 11)
+    c.arc(0, 11, 85, 0, Math.PI / 2 + 0.015)
+    c.stroke()
+    c.shadowBlur = 0
+    c.fillStyle = '#fff9ef'
+    c.fillRect(57, -97, 56, 35)
+    for (let i = 0; i < 2; i++) {
+      c.lineWidth = 10
+      c.beginPath(); c.moveTo(156 + 23 * i, -22); c.lineTo(139 + 23 * i, 0); c.lineTo(156 + 23 * i, 22); c.stroke()
+    }
+    c.restore()
+  }
+  c.fillStyle = gold
+  c.beginPath()
+  c.moveTo(28, -136); c.lineTo(-32, -58); c.lineTo(-7, -58)
+  c.lineTo(-19, -5); c.lineTo(36, -81); c.lineTo(11, -81); c.closePath(); c.fill()
+}
+
+// A marker above each charged plate keeps it readable from a shallow camera angle.
+export function chargeArt() {
+  return print(448, 448, c => {
+    c.translate(224, 180)
+    c.fillStyle = '#19113fee'
+    c.beginPath()
+    c.arc(0, 0, 153, 0, tau)
+    c.fill()
+    circle(c, 0, 0, 153, '#c4ffff', 9)
+    magnetSymbol(c)
+    c.strokeStyle = c.shadowColor = mint
+    c.shadowBlur = 14
+    c.lineWidth = 20
+    c.beginPath()
+    c.moveTo(-62, 185)
+    c.lineTo(0, 225)
+    c.lineTo(62, 185)
+    c.stroke()
+  })
+}
+
+export function magnetArt() {
+  return print(512, 512, c => {
+    const bg = c.createRadialGradient(256, 256, 5, 256, 256, 254)
+    bg.addColorStop(0, '#49198a')
+    bg.addColorStop(0.7, '#231755')
+    bg.addColorStop(1, '#0a1030')
+    c.fillStyle = bg
+    c.fillRect(0, 0, 512, 512)
+    circle(c, 256, 256, 239, '#81aeff', 7)
+    circle(c, 256, 256, 223, '#542d9d', 12)
+    for (let i = 0; i < 40; i++) {
+      const a = i * tau / 40
+      circle(c, 256 + 223 * Math.cos(a), 256 + 223 * Math.sin(a), 4.4, i % 2 ? mint : '#786aff')
+    }
+    c.translate(256, 256)
+    magnetSymbol(c)
+    c.fillStyle = '#fff'
+    c.textAlign = 'center'
+    c.font = '900 44px Arial Black,Arial,sans-serif'
+    c.fillText('PULL', 0, 180)
+    c.rotate(Math.PI)
+    c.fillText('PULL', 0, 180)
+  })
+}
+
+export function pointsArt(points: 1 | 3) {
+  return print(256, 256, c => {
+    c.translate(128, 128)
+    c.rotate(-0.12)
+    c.font = 'italic 900 148px Arial Black,Arial,sans-serif'
+    c.lineJoin = 'round'
+    c.textAlign = 'center'
+    const label = '+' + points
+    c.strokeStyle = points === 3 ? pink : '#6932bd'
+    c.lineWidth = 31
+    c.strokeText(label, -5, 58)
+    c.strokeStyle = '#130f36'
+    c.lineWidth = 24
+    c.strokeText(label, -5, 48)
+    c.fillStyle = inkColors(c, -56, 100, ['#ffffff', '#fffaca', gold])
+    c.fillText(label, -5, 48)
+  })
+}
+
+export function gleamArt() {
+  return print(96, 96, c => {
+    const halo = c.createRadialGradient(48, 48, 1, 48, 48, 47)
+    halo.addColorStop(0, '#ffffff')
+    halo.addColorStop(0.3, '#ffffff66')
+    halo.addColorStop(1, '#ffffff00')
+    c.fillStyle = halo
+    c.fillRect(0, 0, 96, 96)
+    star(c, 48, 48, 45, '#fff')
+  })
+}
