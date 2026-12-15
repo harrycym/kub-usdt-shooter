@@ -8,6 +8,7 @@ import { DuelResult, Waiting } from './Duel.tsx'
 import { EndScreen } from './EndScreen.tsx'
 import { Lobby, savedPilot, trioInvite, type Pilot } from './Lobby.tsx'
 import { Hud } from './Hud.tsx'
+import { LiveStandings } from './Standings.tsx'
 import { Pause } from './Pause.tsx'
 import { TouchControls } from './TouchControls.tsx'
 import { TEXT } from './text.ts'
@@ -58,7 +59,7 @@ export function App({ game }: { game: Game | null }) {
   return (
     <>
       <Hud />
-      {touch ? <TouchMenu game={game} /> : !locked && <Pause game={game} />}
+      {touch ? <TouchMenu game={game} /> : locked ? <LiveStandings /> : <Pause game={game} />}
       {touch && <Rotate game={game} />}
     </>
   )
@@ -69,6 +70,7 @@ function TouchMenu({ game }: { game: Game }) {
   if (open) return <Pause game={game} onResume={() => setOpen(false)} />
   return <>
     <TouchControls game={game} />
+    <LiveStandings touch />
     <button className="touch-menu" data-testid="menu" onClick={() => { game.input.release(); setOpen(true) }}>{TEXT.menu}</button>
   </>
 }

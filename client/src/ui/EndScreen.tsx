@@ -3,9 +3,7 @@ import type { Game } from '../game/game.ts'
 import { useGame } from '../game/store.ts'
 import { ChainLink } from './Hud.tsx'
 import { TEXT } from './text.ts'
-import './results.css'
-
-const delta = (value: number) => (value > 0 ? '+' : '') + value
+import { Standings } from './Standings.tsx'
 
 export function EndScreen({ game }: { game: Game }) {
   const trio = useGame(s => s.room.startsWith('trio-'))
@@ -43,7 +41,7 @@ export function EndScreen({ game }: { game: Game }) {
           {mine && <div className="totals">
             <div><small>{TEXT.rank}</small><b>#{rank + 1}</b></div>
             <div><small>{TEXT.columns.kills}</small><b>{mine.kills}</b></div>
-            <div><small>{TEXT.net}</small><b>{delta(mine.change)}</b></div>
+            <div><small>{TEXT.net}</small><b>{TEXT.delta(mine.change)}</b></div>
           </div>}
           <small>{TEXT.noValue}</small>
           {records.length > 0 && (
@@ -58,23 +56,7 @@ export function EndScreen({ game }: { game: Game }) {
             {records.map(k => <div key={k.key}>
               <span>{k.killer.name} › {k.victim.name}</span><ChainLink kill={k} />
             </div>)}
-          </div> : <table aria-label={TEXT.standings}>
-            <thead><tr>
-              <th scope="col">#</th><th scope="col">{TEXT.columns.name}</th>
-              <th scope="col">{TEXT.columns.kills}</th><th scope="col">{TEXT.columns.deaths}</th>
-              <th scope="col">{TEXT.columns.chips}</th>
-            </tr></thead>
-            <tbody>
-              {results.map((r, i) => (
-                <tr key={r.id} className={r.id === me ? 'me' : ''}>
-                  <td>{i + 1}</td>
-                  <th scope="row"><span>{r.name}</span>{r.id === me ? <em>{TEXT.you}</em> : r.bot && <em>{TEXT.bot}</em>}</th>
-                  <td>{r.kills}</td><td>{r.deaths}</td>
-                  <td>{r.chips} <span className="delta">{delta(r.change)}</span></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>}
+          </div> : <Standings rows={results} me={me} />}
         </div>
         <div className="round-actions">
           <button data-testid="lobby" onClick={() => game.leave()}>{TEXT.lobby}</button>

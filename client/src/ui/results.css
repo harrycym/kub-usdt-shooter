@@ -54,3 +54,29 @@
 @media (max-width: 530px) {
   #ui .scoreboard .round-actions button { flex: 1; padding-inline: 6px; }
 }
+
+.live-board {
+  position: absolute; inset: 0; pointer-events: none; z-index: 1; display: grid; place-items: center;
+  padding: var(--t) var(--r) var(--b) var(--l); background: #02091355;
+}
+.live-board .standings {
+  width: min(100%, 680px); border-top: 2px solid var(--amber); box-shadow: 0 10px 36px #02081066;
+}
+.live-board .kicker { color: var(--amber); padding: 14px 12px 4px; }
+.live-board th span { max-width: min(33vw, 240px); }
+#ui button.touch-scores {
+  position: absolute; top: var(--t); right: calc(var(--r) + 80px); z-index: 2;
+  display: grid; place-items: center; width: 44px; padding: 0; touch-action: none;
+  background: var(--panel); -webkit-touch-callout: none;
+}
+#ui button.touch-scores[aria-expanded=true] { color: var(--amber); border-color: var(--amber); }
+@media (max-height: 550px) {
+  .live-board { padding-top: calc(var(--t) + 48px); font-size: 13px; }
+  .live-board .kicker { padding: 6px 6px 0; }
+  .live-board :is(td, th) { height: min(7.5vh, calc((100vh - 110px) / 9)); }
+}
+@media (max-width: 559px) and (orientation: landscape) {
+  #ui button.touch-scores { right: var(--r); top: calc(var(--t) + 50px); }
+  .live-board { padding-right: calc(var(--r) + 50px); }
+  .live-board th span { max-width: 24vw; }
+}

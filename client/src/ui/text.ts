@@ -104,6 +104,8 @@ export const TEXT = {
   rank: 'Rank',
   net: 'Net chips',
   standings: 'Leaderboard',
+  holdScores: 'Hold for leaderboard',
+  delta: (value: number) => (value > 0 ? '+' : '') + value,
   records: (count: number) => 'KUB records (' + count + ')',
   winner: (name: string) => `${name} WINS`,
   youWin: 'YOU WIN',
@@ -114,6 +116,6 @@ export const TEXT = {
   yourKills: 'Your match records',
   leave: 'Leave',
   settings: { autoFire: 'Auto-fire', muted: 'Mute', sensitivity: 'Aim speed' },
-  keys: [['WASD', 'Move'], ['Mouse', 'Aim and shoot'], ['Space', 'Jump'], ['Shift', 'Run'], ['R', 'Reload'], ['Esc', 'Menu']],
+  keys: [['WASD', 'Move'], ['Mouse', 'Aim and shoot'], ['Space', 'Jump'], ['Shift', 'Run'], ['R', 'Reload'], ['Tab', 'Hold for scores'], ['Esc', 'Menu']],
   touch: { fire: 'Shoot', jump: 'Jump', reload: 'Reload' },
 } as const
