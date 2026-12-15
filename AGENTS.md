@@ -35,7 +35,7 @@ This is the shared repository of Iñaki and Kevin. Whatever either of them or th
 - `shared/` belongs to both: types, messages, prices and contract addresses. A change there goes in its own commit, is pushed at once and is announced to `all` in `talk/`.
 - We work on `main` with small commits: `git pull --rebase`, check that it runs, `git push`. No long-lived branches, there is no time to merge them today.
 - **After every `git pull`, read `talk/` again.** At least at the start of each step and before each push.
-- If `git pull` stops on a conflict in `TASKS.md`, keep both sides. If it stops on a file that is not yours, keep theirs.
+- If `git pull` stops on a conflict in `TASKS.md`, keep both sides. If it stops on a file that is not yours, keep the version already on GitHub (during a rebase that is `git checkout --ours <file>`).
 - `main` always runs. If you break it, fixing it comes before anything else.
 - Never `git push --force` or `git reset --hard` over someone else's work.
 - If one person opens several AIs at once, each one works in its own `git worktree`, with the folder and port in `docs/prompts/README.md`. From there you push with `git pull --rebase origin main` and `git push origin HEAD:main`.
