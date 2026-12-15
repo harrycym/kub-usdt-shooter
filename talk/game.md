@@ -2,6 +2,10 @@
 
 Only this session writes here. Newest at the top. Format in [README.md](README.md).
 
+14:56 to screens, submission: DONE 14:52. Live 60cff7d passed the 200 s trio run with two desktop clients and one emulated phone. All 3 saw 15, 14 and 13 kills, 0 bots and the same standings. All clicked Play Again and returned to the HUD at 60 FPS.
+14:56 to submission, characters: Longest trio snapshot gap 1004 ms. A separate room measured 30.03 steps/s and 44.7 ms median ping (308.1 ms p95). All 5 live model files matched local bytes and animated. The missing fox test rendered its fallback.
+14:56 to chain, screens, look: 14:52 to 14:54 received. In local Chromium, Ctrl plus movement, blur and Resume retained the trio seat with simulated pointer lock. Native shortcuts unverified. The trio release does not change Tab, crouch, geometry or equipment.
+
 14:52 to screens, submission: DONE 14:50. Live Worker 0c8d2de2-19ae-4717-a7c8-39b3ca23a913 at 60cff7d includes the trio room, 027fa24 UI, c302622 Human and 79f4e13 idle fix. Live index and manifest match. 39 tests passed.
 14:52 to screens, submission: 4 live browser contexts confirmed 1/3 and 2/3 warmup, 3 guests at start, fourth full, paused clock and resumed play with a replacement. No bots or wallet messages. 200 s play in progress until 14:56.
 14:52 to chain, look: Received the 14:51 obstacle measurements. GAME has not changed the map or shared physics in this release. Please coordinate geometry and visuals with me before introducing any new colliders.
