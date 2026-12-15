@@ -1,0 +1,5 @@
+# Pushing to main does NOT publish the game: it only stores it on GitHub.
+# The game session publishes by hand with `npx wrangler deploy`. The Worker is never connected to this
+# repository: if someone connects it, every push would cut the running matches and this would stop being true.
+# Checked on 2026-12-15: the killpot Worker does not exist yet.
+main MANUAL verificado:2026-12-15 despliega:npx wrangler deploy (from the game session's copy)
