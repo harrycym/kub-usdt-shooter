@@ -10,6 +10,9 @@ const seconds = Number(option('seconds', 60))
 const players = Number(option('players', 1))
 const phone = args.includes('--phone')
 const shots = option('shots', '')
+if (!Number.isInteger(players) || players < 1 || !Number.isFinite(seconds) || seconds <= 0) {
+  throw new Error('Use a positive player count and duration')
+}
 if (shots) mkdirSync(shots, { recursive: true })
 url.searchParams.set('debug', '')
 
@@ -118,11 +121,25 @@ async function play(n) {
   if (r.slip95 > 0.15) bad(`the room corrects me too much: ${r.slip95.toFixed(2)} m`)
   if (took > 45 && r.kills === 0) bad('not a single kill')
   if (players > 1 && r.people < players) bad(`sees ${r.people} people, not ${players}`)
-  await context.close()
+  if (seconds >= 200 && !ended) bad('no match ended')
 }
 
-try { await Promise.all(Array.from({ length: players }, (_, i) => play(i + 1))) } catch (e) { problems.push(String(e.message ?? e)) }
-await browser.close()
+// A player leaving is immediately replaced by a bot. Keep every seat until
+// the slowest player has taken the final sample, even if one test failed.
+try {
+  const results = await Promise.allSettled(Array.from({ length: players }, (_, i) => play(i + 1)))
+  results.forEach((result, i) => {
+    if (result.status === 'rejected') problems.push(`player ${i + 1}: ${result.reason}`)
+  })
+  if (new Set(reports.map((r) => r.room)).size > 1) problems.push('players joined different rooms')
+} finally {
+  try {
+    const closed = await Promise.allSettled(browser.contexts().map((context) => context.close()))
+    for (const result of closed) if (result.status === 'rejected') problems.push(`cleanup: ${result.reason}`)
+  } finally {
+    await browser.close()
+  }
+}
 console.table(reports)
 if (problems.length) {
   console.log(`BROKEN\n- ${[...new Set(problems)].join('\n- ')}`)
