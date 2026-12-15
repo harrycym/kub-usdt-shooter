@@ -43,7 +43,7 @@ One session per part, each with its folder and its prompt: [docs/prompts/README.
 
 Game:
 
-- [ ] Base that starts with a single command, and `shared/` written
+- [x] Base that starts with a single command, and `shared/` written. Try it: `npm install && npm run dev`
 - [ ] Published at a link, even if it is grey
 - [ ] Move, run, aim and shoot in first person, with grey dummies
 - [ ] Room: health, death and respawn decided by the server

@@ -1,0 +1,25 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "killpot",
+  "main": "server/src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "assets": {
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/ws"]
+  },
+  // Public values only. Secrets go in with deploy.sh --secret
+  "vars": { "KUB_NETWORK": "testnet" },
+  "durable_objects": {
+    "bindings": [
+      { "name": "ROOMS", "class_name": "RoomObject" },
+      { "name": "LOBBY", "class_name": "LobbyObject" },
+      { "name": "CHAIN", "class_name": "ChainQueue" }
+    ]
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["RoomObject", "LobbyObject", "ChainQueue"] }
+  ],
+  "observability": { "enabled": true }
+}
