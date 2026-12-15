@@ -1,24 +1,35 @@
 // The Worker: the page is served by Cloudflare, /ws puts a player in a room and /api answers small questions.
-import { DurableObject } from 'cloudflare:workers'
 import { SEATS } from '@killpot/shared'
 import type { Env } from './env.ts'
+import { lobbyOf, roomOf } from './places.ts'
 
 export { ChainQueue } from './chain/index.ts'
+export { LobbyObject } from './lobby.ts'
+export { RoomObject } from './room/object.ts'
 
-/** Sends each player to a room with free seats. There is only one. */
-export class LobbyObject extends DurableObject<Env> {}
+const MAX_TRIES = 5
 
-/** One room. The rules live in room/room.ts, which knows nothing about Cloudflare. */
-export class RoomObject extends DurableObject<Env> {
-  async fetch(): Promise<Response> {
-    return new Response('Not yet', { status: 501 })
+/** Asks the lobby for a room and hands the socket over to it. /ws?room=room-2 goes to that one, to play with friends. */
+async function play(request: Request, env: Env): Promise<Response> {
+  if (request.headers.get('Upgrade') !== 'websocket') return new Response('Expected a WebSocket', { status: 426 })
+  const url = new URL(request.url)
+  const wanted = url.searchParams.get('room')
+  const full: string[] = []
+  for (let i = 0; i < MAX_TRIES; i++) {
+    const name = i === 0 && wanted && /^room-\d{1,3}$/.test(wanted) ? wanted : await lobbyOf(env).assign(full)
+    url.searchParams.set('room', name)
+    const answer = await roomOf(env, name).fetch(new Request(url, request))
+    if (answer.status !== 409) return answer
+    full.push(name)
   }
+  return new Response('Every room is full', { status: 503 })
 }
 
 export default {
   async fetch(request, env) {
-    const url = new URL(request.url)
-    if (url.pathname === '/api/health') return Response.json({ ok: true, seats: SEATS, network: env.KUB_NETWORK })
+    const { pathname } = new URL(request.url)
+    if (pathname === '/ws') return play(request, env)
+    if (pathname === '/api/health') return Response.json({ ok: true, seats: SEATS, network: env.KUB_NETWORK })
     return new Response('Not found', { status: 404 })
   },
 } satisfies ExportedHandler<Env>

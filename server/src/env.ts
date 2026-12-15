@@ -1,5 +1,6 @@
 import type { ChainQueue } from './chain/index.ts'
-import type { LobbyObject, RoomObject } from './index.ts'
+import type { LobbyObject } from './lobby.ts'
+import type { RoomObject } from './room/object.ts'
 
 /** What Cloudflare hands to the server. Names match wrangler.jsonc and .env.example. */
 export interface Env {

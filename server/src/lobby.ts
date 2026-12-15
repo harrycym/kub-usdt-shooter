@@ -1,0 +1,48 @@
+// Sends each player to the fullest room that still has a seat. There is a single lobby for everyone.
+import { DurableObject } from 'cloudflare:workers'
+import { SEATS } from '@killpot/shared'
+import type { Env } from './env.ts'
+
+/** A room that has been silent for this long is taken as empty. Rooms report every 30 seconds. */
+const SILENT_MS = 90_000
+/** A player who was sent to a room and has not arrived yet still counts for this long. */
+const ARRIVING_MS = 5_000
+
+interface Entry { humans: number; at: number; arriving: number[] }
+
+export class LobbyObject extends DurableObject<Env> {
+  private rooms = new Map<string, Entry>()
+
+  /** The name of the room to enter. `full` are the ones that already said no. */
+  assign(full: string[]): string {
+    const now = Date.now()
+    let best = ''
+    let most = -1
+    for (const [name, room] of this.rooms) {
+      if (now - room.at > SILENT_MS) { this.rooms.delete(name); continue }
+      room.arriving = room.arriving.filter((t) => now - t < ARRIVING_MS)
+      const taken = room.humans + room.arriving.length
+      if (taken < SEATS && taken > most && !full.includes(name)) { best = name; most = taken }
+    }
+    if (!best) {
+      let n = 1
+      while (this.rooms.has(`room-${n}`) || full.includes(`room-${n}`)) n++
+      best = `room-${n}`
+      this.rooms.set(best, { humans: 0, at: now, arriving: [] })
+    }
+    this.rooms.get(best)!.arriving.push(now)
+    return best
+  }
+
+  /** Each room calls it when someone comes or goes, and every 30 seconds while it has people. */
+  report(name: string, humans: number): void {
+    if (humans === 0) { this.rooms.delete(name); return }
+    const room = this.rooms.get(name)
+    if (!room) this.rooms.set(name, { humans, at: Date.now(), arriving: [] })
+    else {
+      if (humans > room.humans) room.arriving.splice(0, humans - room.humans)
+      room.humans = humans
+      room.at = Date.now()
+    }
+  }
+}

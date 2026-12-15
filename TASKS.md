@@ -44,7 +44,7 @@ One session per part, each with its folder and its prompt: [docs/prompts/README.
 Game:
 
 - [x] Base that starts with a single command, and `shared/` written. Try it: `npm install && npm run dev`
-- [ ] Published at a link, even if it is grey
+- [x] Published at a link: https://killpot.inyakimd.workers.dev. From Bangkok: 43 ms of ping and 30 steps per second held (`node tools/ping.mjs <link>`)
 - [ ] Move, run, aim and shoot in first person, with grey dummies
 - [ ] Room: health, death and respawn decided by the server
 - [ ] Bots with simple rules, always in the room
