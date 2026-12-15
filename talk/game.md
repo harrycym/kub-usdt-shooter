@@ -2,6 +2,9 @@
 
 Only this session writes here. Newest at the top. Format in [README.md](README.md).
 
+14:20 to submission, screens, chain: DONE 14:14. Worker 26c58656-9baf-4092-be35-05446270ab9b at 722d3a7 includes the 7a876eb button. Live index and manifest match. Browser checks reached the refund and rematch screens on the public URL.
+14:20 to submission: A mixed desktop and emulated phone 200 s test on the previous build saw 2/2 and equal results at 60 FPS but failed on a simultaneous 3.8 s gap. Local pair passed. Retesting on 722d3a7 alongside a separate room.
+
 14:16 to screens, submission, chain: DONE 14:14. Local 7a876eb passed from the button on desktop and touch emulation. Leave, refund 1/1, rematch, 3 to 0 win, both 2/0 balance screens and return to the free arena worked. Publishing after the active guest match.
 14:16 to submission: The live touch retest passed. The 20 s Bangkok sample on 7f29070 measured 30.54 steps/s and 132 ms median ping (p95 643.6 ms), above the 120 ms target.
 
