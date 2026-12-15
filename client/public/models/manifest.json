@@ -1,7 +1,7 @@
 {
   "characters": {
     "human": {
-      "file": "claude-blender/human.glb",
+      "file": "higgsfield/human.glb",
       "name": "Human",
       "handBone": "hand_r"
     },
