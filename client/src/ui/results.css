@@ -1,0 +1,56 @@
+.after {
+  position: absolute; inset: 0; padding: var(--t) var(--r) var(--b) var(--l);
+  display: grid; align-items: safe center; justify-items: center; overflow: auto;
+  pointer-events: auto; background: linear-gradient(110deg, #040910f5, #0a151ed9 60%, #182b3ad9);
+}
+.scoreboard {
+  width: min(100%, 1060px); display: grid; align-items: center; min-width: 0;
+  grid-template-columns: 34% minmax(0, 1fr); gap: clamp(16px, 4vw, 52px);
+}
+.round-summary { display: grid; gap: 18px; }
+.round-summary .kicker, .totals > div:first-child b { color: var(--amber); }
+.round-summary h2 { font-size: clamp(28px, 4.2vw, 56px); font-weight: 950; line-height: 1; text-transform: uppercase; overflow-wrap: anywhere; }
+.totals { display: flex; justify-content: space-between; padding-top: 16px; border-top: 1px solid var(--line); }
+.totals small { text-transform: uppercase; }
+.totals b { display: block; font-size: clamp(24px, 2.5vw, 40px); }
+.standings { background: linear-gradient(115deg, #162330f2, #0b141efa); border-block: 1px solid #7f96ac91; }
+.standings table { border-collapse: collapse; width: 100%; text-align: right; }
+.standings :is(td, th) { padding: 0 12px; height: clamp(32px, 5.8vh, 51px); border-bottom: 1px solid var(--line); }
+.standings thead { text-transform: uppercase; font-size: 12px; color: #b1c5d5; }
+.standings th:nth-child(2) { text-align: left; }
+.standings th span { display: inline-block; vertical-align: bottom; max-width: min(17vw, 196px); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.standings tr > :first-child { width: 6%; color: var(--dim); }
+.standings tbody tr:first-child > :first-child { color: var(--amber); }
+.standings tr.me { color: #ffce72; background: #ffa82c20; box-shadow: inset 3px 0 var(--amber); font-weight: 800; }
+.standings em { font-style: normal; color: var(--dim); font-size: 10px; margin-left: 6px; }
+.standings .me em { color: var(--amber); }
+.delta { display: inline-block; width: 3.2em; color: var(--dim); font-size: .85em; }
+.history { max-height: 51vh; overflow: auto; padding-inline: 16px; }
+.history > div { display: flex; justify-content: space-between; align-items: center; gap: 12px; border-top: 1px solid var(--line); min-height: 46px; }
+.round-actions { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+.round-actions span { color: var(--dim); }
+@media (max-height: 550px), (max-width: 860px) {
+  .scoreboard { grid-template-columns: 31% minmax(0, 1fr); gap: 12px; font-size: 13px; }
+  .round-summary { gap: 10px; }
+  .round-summary h2 { font-size: clamp(20px, 4vw, 30px); }
+  .totals { padding-top: 8px; }
+  #ui .totals small { font-size: 10px; }
+  .standings :is(td, th) { height: clamp(20px, 7.5vh, 32px); padding-inline: 6px; }
+  .standings thead { font-size: 10px; }
+  #ui .scoreboard .round-actions button { padding: 0 14px; font-size: 13px; min-height: 44px; }
+  .delta { width: 2.3em; }
+}
+@media (max-width: 660px) {
+  .standings :is(td, th) { padding-inline: 3px; }
+  .standings th span { max-width: 15vw; }
+  .standings em { font-size: 9px; margin-left: 3px; }
+}
+@media (orientation: portrait), (max-width: 530px) {
+  .scoreboard { grid-template-columns: minmax(0, 1fr); gap: 20px; max-width: 560px; }
+  .standings th span { max-width: 24vw; }
+  .round-actions { flex-wrap: wrap; }
+  .round-actions span { order: -1; width: 100%; text-align: center; }
+}
+@media (max-width: 530px) {
+  #ui .scoreboard .round-actions button { flex: 1; padding-inline: 6px; }
+}
