@@ -71,7 +71,7 @@ export function Lobby({ game, dropped, play, pilot, edit, connected }: LobbyProp
   const [photos, setPhotos] = useState<Record<string, string>>({})
   const snapshot = useCallback((id: string, src: string) => setPhotos(old => ({ ...old, [id]: src })), [])
   const busy = !game || status === 'connecting' || status === 'lost'
-  const note = invalidInvite ? TEXT.trio.invalid : dropped ? TEXT.duel.dropped :
+  const note = dropped ? TEXT.duel.dropped :
     { full: TEXT.trio.full, lost: TEXT.lost, away: TEXT.away, error: TEXT.error }[status as string]
   const { name, character, skin } = pilot
   const market = product !== null
@@ -133,7 +133,8 @@ export function Lobby({ game, dropped, play, pilot, edit, connected }: LobbyProp
         <section className="modes">
           <div className="kicker"><i className="bars" />{trioInvite ? TEXT.trio.guests : TEXT.free}<span>{TEXT.duration}</span></div>
           <h2>{trioInvite ? TEXT.trio.title : TEXT.arenaName}</h2>
-          <p>{trioInvite ? TEXT.trio.pitch : TEXT.pitch}</p>
+          {invalidInvite ? <p className="note" role="alert">{TEXT.trio.invalid}</p> :
+            <p>{trioInvite ? TEXT.trio.pitch : TEXT.pitch}</p>}
           <button className="launch primary" disabled={busy || invalidInvite} data-testid="start" onClick={() => play(false)}>
             {!game ? TEXT.loading : busy ? TEXT.connecting : TEXT.start}<i aria-hidden="true" />
           </button>
