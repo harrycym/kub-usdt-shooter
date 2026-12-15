@@ -7,7 +7,7 @@ import {
 } from '@killpot/shared'
 import { keccak256 } from 'viem'
 import { MockDuelPot } from '../chain/duel.ts'
-import { stakeErrorText, type StakePort } from '../chain/stakes.ts'
+import { stakeErrorText, type StakePayout, type StakePort } from '../chain/stakes.ts'
 import { Bot } from './bots.ts'
 
 export interface Link { send(text: string): void; close(): void }
@@ -38,6 +38,10 @@ const DUEL_GOAL = 3
 const STAKE_SECONDS = 120
 /** How long a finished staked duel stays open to show the payout. The escrow refunds by itself after its deadline anyway. */
 const PAYOUT_SECONDS = 90
+/** How long the room waits for a browser to say whether its signed stake landed. */
+const STAKE_SEND_SECONDS = 75
+/** A payout's blockhash lasts about a minute: after this, a new request gets a freshly signed one. */
+const PAYOUT_RESIGN_SECONDS = 30
 
 const BOT_NAMES = [
   'Rusty', 'Nova', 'Blink', 'Tuk', 'Echo', 'Mango', 'Vex', 'Pixel', 'Orbit', 'Dash', 'Koi', 'Zap', 'Moss', 'Juno', 'Riff', 'Bolt',
@@ -94,8 +98,13 @@ export class Room {
   private readonly stakes: StakePort | null
   /** The prepared stake transaction per player id, to check the signed one against. */
   private readonly prepared = new Map<number, string>()
-  /** Stake calls still running. The payout waits for them, so a late stake is refunded too. */
-  private readonly stakeCalls = new Set<Promise<unknown>>()
+  /** Signature of each signed stake a browser is sending now, per player id. */
+  private readonly sending = new Map<number, { sig: string; since: number }>()
+  /** The winner's wallet once the duel is over (null: refund). */
+  private payWinner: string | null = null
+  /** Every payout signed so far, by signature. Only one can land: the duel closes. */
+  private readonly payouts = new Map<string, StakePayout>()
+  private lastPayout: { tx: string; step: number } | null = null
   private paying = false
   private payoutEnds = 0
   step = 0
@@ -170,8 +179,11 @@ export class Room {
     if (m.t === 'i') this.receive(p, m)
     else if (m.t === 'ping') send(p.link, { t: 'pong', c: m.c })
     else if (m.t === 'entered' && !this.guestOnly) this.askWallet(p)
-    else if (m.t === 'stake') this.stakeRequest(p, m.wallet)
+    else if (m.t === 'stake') this.stakeRequest(p, m.wallet, m.blockhash)
     else if (m.t === 'staked') this.stakeSigned(p, m.tx)
+    else if (m.t === 'stake-sent') this.stakeSent(p, m.ok, m.reason)
+    else if (m.t === 'stake-close') this.stakeClose(p, m.duel, m.blockhash)
+    else if (m.t === 'stake-paid') this.stakePaid(m.tx)
     else if (m.t === 'profile') {
       p.name = cleanName(m.name) || p.name
       // Character stats are fixed when the player joins. Only cosmetics and name can change here.
@@ -294,7 +306,12 @@ export class Room {
       if (this.duel?.phase === 'finished') {
         // Keep the screen up until the payout is on Solana, so both players see its link.
         if (this.paying && this.step < this.payoutEnds) this.phaseEnds = this.step + TICK_RATE
-        else {
+        else if (this.paying) {
+          // Nobody could send the payout. The escrow lets anyone refund after its deadline. Show it, then close.
+          this.paying = false
+          this.updateStake({ status: 'failed' })
+          this.phaseEnds = this.step + TICK_RATE
+        } else {
           for (const player of [...this.players]) player.link?.close()
           return
         }
@@ -490,22 +507,29 @@ export class Room {
     if (this.duelPot) this.duel.funds = this.duelPot.settle(winner, reason)
     if (stake) {
       this.duel.stake = { ...stake, status: 'paying' }
-      const wallet = winner === null ? null : stake.seats.find((s) => s.id === winner)?.wallet ?? null
-      this.payout(wallet)
+      this.payWinner = winner === null ? null : stake.seats.find((s) => s.id === winner)?.wallet ?? null
+      // Nothing was ever signed: nothing can be on chain.
+      if (stake.seats.some((s) => s.status === 'in' || s.status === 'sending')) {
+        this.paying = true
+        this.payoutEnds = this.step + PAYOUT_SECONDS * TICK_RATE
+      } else this.duel.stake.status = 'refunded'
     }
     this.shared.push({ e: 'duel', duel: this.duel })
     this.endMatch()
   }
 
-  // ---- Real stakes on Solana. The chain is slow: the game never waits on it, except to start the duel ----
+  // ---- Real stakes on Solana. The server never calls Solana: the players' browsers fetch the blockhash
+  // and the duel account, and send what the server signed. A browser can only send or not send: the
+  // escrow pays one of the two players or refunds both, whatever a browser claims.
 
   private startStaking(): void {
     const [a, b] = this.players
     const seat = (id: number) => ({ id, wallet: null, status: 'waiting' as const, tx: null })
+    const duelId = randomHex()
     this.duel = {
       phase: 'staking', winner: null, reason: null,
       stake: {
-        network: this.stakes!.network, amount: this.stakes!.amount, token: 'USDT', duelId: randomHex(),
+        network: this.stakes!.network, amount: this.stakes!.amount, token: 'USDT', rpc: this.stakes!.rpcUrl, duelId, account: this.stakes!.accountOf(duelId),
         seats: [seat(a.id), seat(b.id)], status: 'collecting',
       },
     }
@@ -521,53 +545,76 @@ export class Room {
     if (this.duel) this.shared.push({ e: 'duel', duel: { ...this.duel, stake: this.duel.stake && { ...this.duel.stake, seats: this.duel.stake.seats.map((s) => ({ ...s })) } } })
   }
 
-  private track<T>(call: Promise<T>): Promise<T> {
-    this.stakeCalls.add(call)
-    const done = () => { this.stakeCalls.delete(call) }
-    call.then(done, done)
-    return call
+  private updateStake(change: Partial<NonNullable<DuelState['stake']>>): void {
+    if (this.duel?.stake) this.duel.stake = { ...this.duel.stake, ...change }
+    this.pushStake()
   }
 
-  /** The player connected their wallet: prepare their stake transaction. */
-  private stakeRequest(p: Player, wallet: unknown): void {
+  /** The player connected their wallet: their stake transaction on the blockhash their browser fetched. */
+  private stakeRequest(p: Player, wallet: unknown, blockhash: unknown): void {
     const seat = this.seatOf(p)
     const stake = this.duel?.stake
     p.lastHeard = this.time
     // 'signing' again: the player cancelled in the wallet, or took too long, and presses Stake again.
     if (!seat || !stake || !this.stakes || seat.status === 'in' || seat.status === 'sending') return
-    if (typeof wallet !== 'string' || !/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(wallet)) return
+    if (typeof wallet !== 'string' || !/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(wallet) || typeof blockhash !== 'string') return
     if (stake.seats.some((s) => s !== seat && s.wallet === wallet)) {
       p.events.push({ e: 'stake-error', reason: 'Your rival already uses this wallet' })
       return
     }
+    let tx: string
+    try {
+      tx = this.stakes.prepare(stake.duelId, wallet, blockhash)
+    } catch (e) {
+      this.stakeFailed(p, seat, e)
+      return
+    }
     seat.wallet = wallet
     seat.status = 'signing'
+    this.prepared.set(p.id, tx)
+    p.events.push({ e: 'stake-tx', tx })
     this.pushStake()
-    this.prepared.delete(p.id)
-    this.track(this.stakes.prepare(stake.duelId, wallet)).then((tx) => {
-      if (this.seatOf(p) !== seat || seat.status !== 'signing' || seat.wallet !== wallet) return
-      this.prepared.set(p.id, tx)
-      p.events.push({ e: 'stake-tx', tx })
-    }).catch((e) => this.stakeFailed(p, seat, e))
   }
 
-  /** The player's wallet signed: send it and start the duel once both stakes are in. */
+  /** The player's wallet signed. Their browser sends it now and tells us with `stake-sent`. */
   private stakeSigned(p: Player, tx: unknown): void {
     const seat = this.seatOf(p)
-    const stake = this.duel?.stake
     const prepared = this.prepared.get(p.id)
     p.lastHeard = this.time
-    if (!seat || !stake || !this.stakes || seat.status !== 'signing' || !prepared || !seat.wallet || typeof tx !== 'string' || tx.length > 2048) return
+    if (!seat || !this.stakes || seat.status !== 'signing' || !prepared || !seat.wallet || typeof tx !== 'string' || tx.length > 2048) return
+    let sig: string
+    try {
+      sig = this.stakes.check(seat.wallet, tx, prepared)
+    } catch (e) {
+      this.stakeFailed(p, seat, e)
+      return
+    }
     this.prepared.delete(p.id)
+    this.sending.set(p.id, { sig, since: this.step })
     seat.status = 'sending'
     this.pushStake()
-    this.track(this.stakes.submit(stake.duelId, seat.wallet, tx, prepared)).then((sig) => {
-      seat.tx = sig
-      seat.status = 'in'
-      if (this.duel?.phase !== 'staking') return // ended meanwhile: the payout refunds it
-      this.pushStake()
-      if (this.duel.stake!.seats.every((s) => s.status === 'in')) this.startStakedDuel()
-    }).catch((e) => this.stakeFailed(p, seat, e))
+  }
+
+  /** The browser sent the signed stake: it landed, or not. */
+  private stakeSent(p: Player, ok: unknown, reason: unknown): void {
+    const pending = this.sending.get(p.id)
+    const seat = this.duel?.stake?.seats.find((s) => s.id === p.id)
+    p.lastHeard = this.time
+    if (!pending || !seat || seat.status !== 'sending') return
+    this.sending.delete(p.id)
+    if (ok !== true) {
+      seat.status = 'failed'
+      if (this.duel?.phase === 'staking') {
+        p.events.push({ e: 'stake-error', reason: typeof reason === 'string' && reason ? reason.slice(0, 80) : stakeErrorText(reason) })
+        this.pushStake()
+      }
+      return
+    }
+    seat.tx = pending.sig
+    seat.status = 'in'
+    if (this.duel?.phase !== 'staking') return // ended meanwhile: the payout refunds it
+    this.pushStake()
+    if (this.duel.stake!.seats.every((s) => s.status === 'in')) this.startStakedDuel()
   }
 
   private stakeFailed(p: Player, seat: { status: string }, e: unknown): void {
@@ -585,30 +632,51 @@ export class Room {
     for (const player of this.players) this.spawn(player)
   }
 
-  /** Pays the winner's wallet, or refunds every stake that is in. Then writes the KUB record. */
-  private payout(winner: string | null): void {
-    const stakes = this.stakes!
-    const duelId = this.duel!.stake!.duelId
-    this.paying = true
-    this.payoutEnds = this.step + PAYOUT_SECONDS * TICK_RATE
-    const update = (change: Partial<NonNullable<DuelState['stake']>>) => {
-      if (this.duel?.stake) this.duel.stake = { ...this.duel.stake, ...change }
-      this.pushStake()
+  /** A browser read the duel account (null: there is none): sign the payout for it, or call it done. */
+  private stakeClose(p: Player, account: unknown, blockhash: unknown): void {
+    const stake = this.duel?.stake
+    p.lastHeard = this.time
+    if (!this.paying || !stake || !this.stakes || typeof blockhash !== 'string') return
+    // A stake still on its way: wait for it, so it is refunded too.
+    if ([...this.sending.values()].some((s) => this.step - s.since < STAKE_SEND_SECONDS * TICK_RATE)) return
+    if (account === null) {
+      // Gone: nothing landed, or a payout we signed did (`stake-paid` names it when its sender is still here).
+      const first = this.payouts.values().next().value
+      this.paying = false
+      this.updateStake({ status: first ? first.status : 'refunded' })
+      return
     }
-    // A stake still being sent must land first, so it is refunded too.
-    Promise.allSettled([...this.stakeCalls]).then(() => stakes.close(duelId, winner)).then(async (r) => {
-      update({ status: r.status, ...(r.tx && { payoutTx: r.tx }) })
-      this.paying = false
-      if (!r.tx || r.recordable === false || !this.chain.recordSolanaDuel) return
-      const kubTx = await this.chain.recordSolanaDuel({
-        duelId, outcome: r.outcome, winner: r.winner, pot: String(r.pot), solanaTx: r.tx, network: stakes.network,
-      })
-      if (kubTx) update({ kubTx })
-    }).catch((e) => {
+    if (typeof account !== 'string' || account.length > 400) return
+    // Every browser asks every few seconds: sign again only once the last one may have expired.
+    if (this.lastPayout && this.step - this.lastPayout.step < PAYOUT_RESIGN_SECONDS * TICK_RATE) {
+      p.events.push({ e: 'stake-payout', tx: this.lastPayout.tx })
+      return
+    }
+    let r: StakePayout
+    try {
+      const wallets = stake.seats.flatMap((s) => (s.wallet ? [s.wallet] : []))
+      r = this.stakes.close(stake.duelId, account, wallets, this.payWinner, blockhash)
+    } catch (e) {
       console.log(`[stakes] payout: ${(e as Error)?.message ?? e}`)
-      update({ status: 'failed' })
-      this.paying = false
-    })
+      return
+    }
+    this.payouts.set(r.signature, r)
+    this.lastPayout = { tx: r.tx, step: this.step }
+    this.shared.push({ e: 'stake-payout', tx: r.tx })
+  }
+
+  /** A browser saw one of our payouts land. Then the KUB record. */
+  private stakePaid(sig: unknown): void {
+    const r = typeof sig === 'string' ? this.payouts.get(sig) : undefined
+    const stake = this.duel?.stake
+    if (!r || !stake || !this.stakes || stake.payoutTx) return
+    this.paying = false
+    this.updateStake({ status: r.status, payoutTx: r.signature })
+    if (!this.chain.recordSolanaDuel) return
+    const duelId = stake.duelId
+    this.chain.recordSolanaDuel({
+      duelId, outcome: r.outcome, winner: r.winner, pot: String(r.pot), solanaTx: r.signature, network: this.stakes.network,
+    }).then((kubTx) => { if (kubTx) this.updateStake({ kubTx }) }).catch((e) => console.log(`[stakes] KUB record: ${(e as Error)?.message ?? e}`))
   }
 
   private endMatch(): void {

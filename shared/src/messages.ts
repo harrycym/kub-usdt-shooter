@@ -28,10 +28,18 @@ export type ClientMessage =
   /** The player signed `enter` with their ticket, so the server should look up their wallet. */
   | { t: 'entered' }
   | { t: 'ping'; c: number }
-  /** Staked duels only: the player's Solana wallet address (base58). The room answers with `stake-tx`. */
-  | { t: 'stake'; wallet: string }
-  /** Staked duels only: the `stake-tx` transaction after the player's wallet signed it (base64). */
+  // Staked duels only. The server never reaches Solana: the browser fetches what it needs and sends
+  // the transactions the server signed, through the public RPC in `DuelStake.rpc`.
+  /** The player's Solana wallet address (base58) and a recent blockhash. The room answers with `stake-tx`. */
+  | { t: 'stake'; wallet: string; blockhash: string }
+  /** The `stake-tx` transaction after the player's wallet signed it (base64). The browser sends it next. */
   | { t: 'staked'; tx: string }
+  /** Whether the signed stake landed on Solana. */
+  | { t: 'stake-sent'; ok: boolean; reason?: string }
+  /** While the stake is `paying`: the duel account as read now (base64, null if gone) and a recent blockhash. */
+  | { t: 'stake-close'; duel: string | null; blockhash: string }
+  /** The `stake-payout` transaction landed (its signature). */
+  | { t: 'stake-paid'; tx: string }
 
 // ---- Room to client ----
 
@@ -91,6 +99,10 @@ export interface DuelStake {
   /** Per player, for display: "0.10". */
   amount: string
   token: 'USDT'
+  /** The public Solana RPC the browsers use. */
+  rpc: string
+  /** The duel's account in the escrow program (base58), for the browsers to read. */
+  account: string
   /** The duel's id in the escrow program and on the KUB ledger. */
   duelId: Hex
   seats: StakeSeat[]
@@ -119,6 +131,8 @@ export type RoomEvent =
   | { e: 'stake-tx'; tx: string }
   /** Only for one player: why their stake did not go through. They can press Stake again. */
   | { e: 'stake-error'; reason: string }
+  /** The payout or refund, signed by the server (base64). Every browser sends it; the same signature lands once. */
+  | { e: 'stake-payout'; tx: string }
   /** hit is the id of who it hit, or -1. nx, ny, nz is the surface. */
   | { e: 'shot'; by: number; from: [number, number, number]; to: [number, number, number]; hit: number; n?: [number, number, number] }
   /** Only for who shot. */

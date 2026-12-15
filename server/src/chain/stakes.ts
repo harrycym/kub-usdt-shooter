@@ -4,33 +4,49 @@
 // The server key is the escrow's "settler": it co-signs each stake and pays the Solana fee and the rent
 // (players need only USDT), and it can only pay one of the two players or refund both.
 import {
-  OUTCOME, Rpc, addr, addrStr, b58decode, buildJoin, duelIdFromHex, escrowErrorCode, ESCROW_ERRORS, keypairFromJson, keypairFromSeed,
-  deserializeTransaction, fromBase64, readDuel, refund, sameAddr, settle, submitJoin, transactionId, type Keypair, type ServerCtx,
+  addr, addrStr, b58decode, duelAddress, checkJoin, closeTransaction, decodeDuel, duelIdFromHex, fromBase64, joinTransaction, keypairFromJson, keypairFromSeed,
+  sameAddr, stakeErrorText, type Keypair,
 } from '@killpot/solana'
 import type { Hex } from '@killpot/shared'
 import type { Env } from '../env.ts'
 
-export interface StakeResult {
-  status: 'paid' | 'refunded'
-  tx: string | null
-  pot: bigint
-  outcome: 0 | 1 | 2
-  winner: string
-  /** false when the payout is known only from the chain afterwards: no KUB record then. */
-  recordable?: boolean
-}
+export { stakeErrorText }
 
+/**
+ * The room's port to the escrow. It never reaches Solana itself: the free public RPCs refuse
+ * Cloudflare, and the free plan allows 50 outgoing calls per invocation. The players' browsers
+ * fetch the blockhash and the duel account, and send the transactions signed here.
+ */
 export interface StakePort {
   readonly network: 'devnet' | 'mainnet'
   /** Per player, for display: "0.10". */
   readonly amount: string
-  /** The stake transaction for one player, signed by the server first (base64). */
-  prepare(duelId: Hex, wallet: string): Promise<string>
-  /** Checks the wallet-signed transaction is the one prepared, sends it and waits. Returns the Solana signature. */
-  submit(duelId: Hex, wallet: string, signed: string, prepared: string): Promise<string>
-  /** Pays the winner's wallet, or refunds whatever is in when winner is null. */
-  close(duelId: Hex, winner: string | null): Promise<StakeResult>
+  /** The public RPC the browsers use. */
+  readonly rpcUrl: string
+  /** The duel's account address (base58). */
+  accountOf(duelId: Hex): string
+  /** The stake transaction for one player on the browser's blockhash, signed by the server first (base64). */
+  prepare(duelId: Hex, wallet: string, blockhash: string): string
+  /** Checks the wallet-signed transaction is the one prepared. Returns its Solana signature. */
+  check(wallet: string, signed: string, prepared: string): string
+  /**
+   * The payout from the duel account a browser read (base64): the pot to the winner when both stakes
+   * are in, otherwise every stake back. Throws if the account is not this duel's.
+   */
+  close(duelId: Hex, account: string, wallets: string[], winner: string | null, blockhash: string): StakePayout
 }
+
+export interface StakePayout {
+  /** Signed by the server, base64. Anyone can send it. */
+  tx: string
+  signature: string
+  status: 'paid' | 'refunded'
+  outcome: 0 | 1 | 2
+  winner: string
+  pot: bigint
+}
+
+const BLOCKHASH = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/
 
 const DECIMALS = 6
 
@@ -54,73 +70,35 @@ export function toUnits(amount: string): bigint {
   return BigInt(whole) * 10n ** BigInt(DECIMALS) + BigInt(frac.padEnd(DECIMALS, '0'))
 }
 
-/** Short words for the player. */
-export function stakeErrorText(e: unknown): string {
-  const code = escrowErrorCode(e)
-  if (code && ESCROW_ERRORS[code]) return ESCROW_ERRORS[code]
-  const m = String((e as Error)?.message ?? e)
-  if (/insufficient funds|0x1\b|"Custom":1}/i.test(m)) return 'Not enough USDT in this wallet'
-  if (/could not find account|AccountNotFound|InvalidAccountData|"Custom":3}/i.test(m)) return 'This wallet has no USDT account yet'
-  if (/changed the transaction/i.test(m)) return 'The wallet changed the transaction. Try again.'
-  if (/blockhash|expired|not confirmed in time/i.test(m)) return 'Took too long. Press Stake again.'
-  return 'The stake did not go through. Try again.'
-}
-
 export function createSolanaStakes(opts: { rpcUrl: string; programId: string; mint: string; key: Keypair; amount: string; network: 'devnet' | 'mainnet' }): StakePort {
-  const ctx: ServerCtx = { rpc: new Rpc(opts.rpcUrl), ids: { programId: addr(opts.programId), mint: addr(opts.mint) }, settler: opts.key }
+  const ids = { programId: addr(opts.programId), mint: addr(opts.mint) }
   const units = toUnits(opts.amount)
+  const settler = opts.key
+  const hash = (h: string) => {
+    if (!BLOCKHASH.test(h) || b58decode(h).length !== 32) throw new Error('Bad blockhash')
+    return h
+  }
   return {
     network: opts.network,
     amount: opts.amount,
-    prepare: (duelId, wallet) => buildJoin(ctx, addr(wallet), duelIdFromHex(duelId), units),
-    async submit(duelId, wallet, signed, prepared) {
-      try {
-        return await submitJoin(ctx, signed, addr(wallet), prepared)
-      } catch (e) {
-        // The answer can be lost (a busy RPC) while the stake did land: the chain decides.
-        if (!(e as { txError?: unknown }).txError && (await isIn(duelId, wallet))) return transactionId(deserializeTransaction(fromBase64(signed)))
-        throw e
-      }
-    },
-    async close(duelId, winner) {
-      for (let attempt = 0; ; attempt++) {
-        try {
-          return await closeOnce(duelId, winner)
-        } catch (e) {
-          // Lost answer: if the duel is gone from the chain, our payout went through.
-          const sig = (e as { signature?: string }).signature
-          if (sig && !(e as { txError?: unknown }).txError && !(await readDuel(ctx.rpc, ctx.ids.programId, duelIdFromHex(duelId)).catch(() => 1))) {
-            return { status: winner ? 'paid' : 'refunded', tx: sig, pot: 0n, outcome: OUTCOME.DRAW, winner: '', recordable: false }
-          }
-          if (attempt >= 2) throw e
-        }
-      }
-    },
-  }
-
-  async function isIn(duelId: Hex, wallet: string): Promise<boolean> {
-    const d = await readDuel(ctx.rpc, ctx.ids.programId, duelIdFromHex(duelId)).catch(() => null)
-    const w = addr(wallet)
-    return !!d && (sameAddr(d.playerA, w) || (!!d.playerB && sameAddr(d.playerB, w)))
-  }
-
-  async function closeOnce(duelId: Hex, winner: string | null): Promise<StakeResult> {
-    {
+    rpcUrl: opts.rpcUrl,
+    accountOf: (duelId) => addrStr(duelAddress(ids.programId, duelIdFromHex(duelId))),
+    prepare: (duelId, wallet, blockhash) => joinTransaction(ids, settler, addr(wallet), duelIdFromHex(duelId), units, hash(blockhash)),
+    check: (wallet, signed, prepared) => checkJoin(signed, prepared, settler.address, addr(wallet)),
+    close(duelId, account, wallets, winner, blockhash) {
       const id = duelIdFromHex(duelId)
-      const d = await readDuel(ctx.rpc, ctx.ids.programId, id)
-      if (!d) return { status: 'refunded', tx: null, pot: 0n, outcome: OUTCOME.DRAW, winner: '' }
-      const pot = d.stake * (d.playerB ? 2n : 1n)
-      if (d.status === 'locked' && winner) {
-        const outcome = sameAddr(addr(winner), d.playerA) ? OUTCOME.A : d.playerB && sameAddr(addr(winner), d.playerB) ? OUTCOME.B : null
-        if (outcome !== null) {
-          const tx = await settle(ctx, id, outcome)
-          return { status: 'paid', tx, pot, outcome, winner: addrStr(outcome === OUTCOME.A ? d.playerA : d.playerB!) }
-        }
-      }
-      const tx = d.status === 'locked' ? await settle(ctx, id, OUTCOME.DRAW) : await refund(ctx, id)
-      return { status: 'refunded', tx, pot, outcome: OUTCOME.DRAW, winner: '' }
-    }
+      const d = decodeDuel(fromBase64(account))
+      if (!sameBytes(d.duelId, id)) throw new Error('Not this duel')
+      const known = (a: Uint8Array) => wallets.some((w) => sameAddr(addr(w), a))
+      if (!known(d.playerA) || (d.playerB && !known(d.playerB))) throw new Error('Unknown player in the duel')
+      if (!sameAddr(d.rentPayer, settler.address)) throw new Error('Not paid by this server')
+      return closeTransaction(ids, settler, id, d, winner ? addr(winner) : null, hash(blockhash))
+    },
   }
+}
+
+function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
+  return a.length === b.length && a.every((x, i) => x === b[i])
 }
 
 /** Each room calls this once. null keeps the duel simulated. */

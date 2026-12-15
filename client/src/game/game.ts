@@ -14,6 +14,7 @@ import { Predictor } from './predict.ts'
 import { Remotes } from './remotes.ts'
 import { getState, setState, type FeedItem, type GameState } from './store.ts'
 import type { ConnectedWallet } from '@killpot/solana/wallet'
+import type { StakeRelay } from '@killpot/solana/relay'
 
 const FEED = 5
 const RETRIES = 6
@@ -34,6 +35,11 @@ export class Game {
   private readonly net = new Net()
   /** Staked duels: the player's Solana wallet (Phantom), kept for a rematch. */
   private wallet: ConnectedWallet | null = null
+  /** Staked duels: this browser talks to Solana for the server (the server cannot reach it). */
+  private relay: { url: string; relay: StakeRelay; errorText: (e: unknown) => string } | null = null
+  /** The payout this browser is sending now, and the duel it is asking a payout for. */
+  private payoutSending: string | null = null
+  private closing: string | null = null
   private readonly renderer: WebGLRenderer
   private readonly scene: Scene
   private readonly camera: PerspectiveCamera
@@ -147,22 +153,70 @@ export class Game {
       const { connectSolanaWallet } = await import('@killpot/solana/wallet')
       this.wallet ??= await connectSolanaWallet(stake.network)
       setState({ staking: { ...getState().staking, wallet: this.wallet.address } })
-      this.net.send({ t: 'stake', wallet: this.wallet.address })
+      const blockhash = await (await this.solana(stake.rpc)).relay.blockhash()
+      this.net.send({ t: 'stake', wallet: this.wallet.address, blockhash })
     } catch (e) {
       const noWallet = (e as Error)?.name === 'NoWalletError'
       setState({ staking: { ...getState().staking, busy: false, noWallet, error: noWallet ? null : stakeMessage(e) } })
     }
   }
 
-  /** The room sent this player's stake transaction: the wallet asks the player to approve it. */
+  private async solana(url: string) {
+    if (this.relay?.url !== url) {
+      const { stakeRelay, stakeErrorText } = await import('@killpot/solana/relay')
+      this.relay = { url, relay: stakeRelay(url), errorText: stakeErrorText }
+    }
+    return this.relay
+  }
+
+  /** The room sent this player's stake transaction: the wallet asks the player to approve it, then this browser sends it. */
   private async signStake(tx: string): Promise<void> {
-    if (!this.wallet) return
+    const stake = getState().duel?.stake
+    if (!this.wallet || !stake) return
+    let signed: string
     try {
-      const signed = await this.wallet.signTransactionBase64(tx)
-      this.net.send({ t: 'staked', tx: signed })
+      signed = await this.wallet.signTransactionBase64(tx)
     } catch (e) {
       setState({ staking: { ...getState().staking, busy: false, error: stakeMessage(e) } })
+      return
     }
+    this.net.send({ t: 'staked', tx: signed })
+    const solana = await this.solana(stake.rpc)
+    try {
+      await solana.relay.send(signed)
+      this.net.send({ t: 'stake-sent', ok: true })
+    } catch (e) {
+      this.net.send({ t: 'stake-sent', ok: false, reason: solana.errorText(e) })
+    }
+  }
+
+  /** The duel is over and the room waits for its payout: read the duel account for it, every few seconds until it is done. */
+  private async askPayout(stake: NonNullable<DuelState['stake']>): Promise<void> {
+    if (this.closing === stake.duelId) return
+    this.closing = stake.duelId
+    const solana = await this.solana(stake.rpc)
+    while (getState().duel?.stake?.duelId === stake.duelId && getState().duel?.stake?.status === 'paying' && this.closing === stake.duelId) {
+      if (!this.payoutSending) {
+        try {
+          const [duel, blockhash] = await Promise.all([solana.relay.account(stake.account), solana.relay.blockhash()])
+          this.net.send({ t: 'stake-close', duel, blockhash })
+        } catch { /* the RPC was busy: ask again */ }
+      }
+      await new Promise((r) => setTimeout(r, 5000))
+    }
+    if (this.closing === stake.duelId) this.closing = null
+  }
+
+  /** The room signed the payout: every browser sends it, and the first that lands closes the duel. */
+  private async sendPayout(tx: string): Promise<void> {
+    const stake = getState().duel?.stake
+    if (!stake || this.payoutSending === tx) return
+    this.payoutSending = tx
+    try {
+      const sig = await (await this.solana(stake.rpc)).relay.send(tx)
+      this.net.send({ t: 'stake-paid', tx: sig })
+    } catch { /* expired or already closed by another payout: the next stake-close asks again */ }
+    if (this.payoutSending === tx) this.payoutSending = null
   }
 
   set<K extends Setting>(key: K, value: GameState[K]): void {
@@ -297,8 +351,11 @@ export class Game {
       setState({ duel: e.duel, ...(e.duel.stake && { staking: { ...s.staking, busy, error: seat?.status === 'failed' ? s.staking.error : null } }) })
       // A staked duel stays connected after the end, until its payout (and KUB record) is known.
       if (e.duel.phase === 'finished' && e.duel.stake && s.phase === 'break' && payoutKnown(e.duel.stake)) this.net.close()
+      if (e.duel.stake?.status === 'paying') void this.askPayout(e.duel.stake)
     } else if (e.e === 'stake-tx') {
       void this.signStake(e.tx)
+    } else if (e.e === 'stake-payout') {
+      void this.sendPayout(e.tx)
     } else if (e.e === 'stake-error') {
       setState({ staking: { ...s.staking, busy: false, error: e.reason } })
     } else if (e.e === 'start') {

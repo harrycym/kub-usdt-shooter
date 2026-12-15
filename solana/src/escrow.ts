@@ -7,6 +7,9 @@
 //   const sig = await settle(...)            -> pays the winner (or a draw refunds both)
 //   const sig = await refund(...)            -> gives both stakes back
 //   const d = await readDuel(...)            -> who is in, the stake, the deadline
+//
+// Without a network on the server (joinTransaction, checkJoin, closeTransaction): the players'
+// browsers fetch the blockhash and the duel account and send what the server signed.
 import {
   type Address,
   type Instruction,
@@ -30,6 +33,7 @@ import {
   serializeTransaction,
   signTransaction,
   toBase64,
+  transactionId,
 } from './solana.ts'
 
 export * from './solana.ts'
@@ -281,6 +285,64 @@ export async function refund(ctx: ServerCtx, duelId: Uint8Array): Promise<string
   const d = await readDuel(ctx.rpc, ctx.ids.programId, duelId)
   if (!d) throw new Error('No such open duel')
   return sendAsServer(ctx, ixRefund(ctx.ids, ctx.settler.address, duelId, d))
+}
+
+// ---------------------------------------------------------------- the same, without a network
+// For a server that cannot reach Solana (the free public RPCs refuse Cloudflare): the players'
+// browsers fetch the blockhash and the duel account, and send the transactions the server signed.
+
+/** The stake transaction for one player on a blockhash the browser fetched, signed by the server. */
+export function joinTransaction(ids: EscrowIds, settler: Keypair, player: Address, duelId: Uint8Array, stake: bigint, blockhash: string): string {
+  const tx = compileTransaction(settler.address, [ixJoin(ids, settler.address, player, duelId, stake)], blockhash)
+  signTransaction(tx, settler)
+  return toBase64(serializeTransaction(tx))
+}
+
+/** Checks a wallet-signed stake transaction is exactly the one prepared and fully signed. Returns its signature. */
+export function checkJoin(signedBase64: string, unsignedBase64: string, settler: Address, player: Address): string {
+  const tx = deserializeTransaction(fromBase64(signedBase64))
+  const original = deserializeTransaction(fromBase64(unsignedBase64))
+  if (toBase64(tx.message) !== toBase64(original.message)) throw new Error('The wallet changed the transaction')
+  if (!isSigned(tx, settler)) throw new Error('Server signature missing')
+  if (!isSigned(tx, player)) throw new Error('Player signature missing')
+  return transactionId(tx)
+}
+
+/**
+ * The payout for a duel as a browser read it: the whole pot to the winner when both stakes are in,
+ * otherwise every stake back. Signed by the server; anyone can send it.
+ */
+export function closeTransaction(ids: EscrowIds, settler: Keypair, duelId: Uint8Array, d: Duel, winner: Address | null, blockhash: string) {
+  let outcome: Outcome | null = null
+  if (d.status === 'locked') {
+    outcome = OUTCOME.DRAW
+    if (winner && sameAddr(winner, d.playerA)) outcome = OUTCOME.A
+    else if (winner && d.playerB && sameAddr(winner, d.playerB)) outcome = OUTCOME.B
+  }
+  const ix = outcome === null ? ixRefund(ids, settler.address, duelId, d) : ixSettle(ids, settler.address, duelId, d, outcome)
+  const tx = compileTransaction(settler.address, [ix], blockhash)
+  signTransaction(tx, settler)
+  const paid = outcome === OUTCOME.A || outcome === OUTCOME.B
+  return {
+    tx: toBase64(serializeTransaction(tx)),
+    signature: transactionId(tx),
+    status: paid ? ('paid' as const) : ('refunded' as const),
+    outcome: outcome ?? OUTCOME.DRAW,
+    winner: paid ? addrStr(outcome === OUTCOME.A ? d.playerA : d.playerB!) : '',
+    pot: d.stake * (d.playerB ? 2n : 1n),
+  }
+}
+
+/** Short words for the player. */
+export function stakeErrorText(e: unknown): string {
+  const code = escrowErrorCode(e)
+  if (code && ESCROW_ERRORS[code]) return ESCROW_ERRORS[code]
+  const m = String((e as Error)?.message ?? e)
+  if (/insufficient funds|0x1\b|"Custom":1}/i.test(m)) return 'Not enough USDT in this wallet'
+  if (/could not find account|AccountNotFound|InvalidAccountData|"Custom":3}/i.test(m)) return 'This wallet has no USDT account yet'
+  if (/changed the transaction/i.test(m)) return 'The wallet changed the transaction. Try again.'
+  if (/blockhash|expired|not confirmed in time/i.test(m)) return 'Took too long. Press Stake again.'
+  return 'The stake did not go through. Try again.'
 }
 
 export function explorerTx(sig: string, cluster: 'devnet' | 'mainnet-beta' = 'devnet'): string {

@@ -1,5 +1,6 @@
 // End to end on Solana devnet with the game's real room code: two players (no SOL, 1 test USDT each)
 // join a duel, each signs their stake like Phantom would, player A scores 3 kills, and the room pays A.
+// As in the game, the room never calls Solana: this script plays both browsers (relay.ts) for it.
 // The KUB record goes to a stand-in (printed), since the ledger is not deployed yet.
 //   node --env-file=.env solana/scripts/room-devnet.ts <programId>    (SOLANA_DEVNET_SEED, see keys.ts)
 import assert from 'node:assert/strict'
@@ -10,6 +11,7 @@ import {
   Rpc, addrStr, associatedTokenAddress, compileTransaction, deserializeTransaction, explorerTx, fromBase64, ixCreateAta, ixMintTo,
   randomKeypair, serializeTransaction, signTransaction, toBase64, type Keypair,
 } from '../src/escrow.ts'
+import { stakeRelay } from '../src/relay.ts'
 import { devnetKey } from './keys.ts'
 
 const RPC = process.env.SOLANA_RPC ?? 'https://api.devnet.solana.com'
@@ -52,20 +54,30 @@ const a = connect('A', walletA)
 const b = connect('B', walletB)
 room.tick()
 
-// The phones: press Stake, sign in the wallet, send back.
-for (const seat of [a, b]) {
-  seat.send({ t: 'stake', wallet: addrStr(seat.wallet.address) })
-  let tx: string | undefined
-  for (let i = 0; i < 200 && !tx; i++) {
+const relay = stakeRelay(RPC)
+const waitFor = async <T>(get: () => T | undefined, what: string): Promise<T> => {
+  for (let i = 0; i < 1200; i++) {
+    const v = get()
+    if (v !== undefined) return v
     await flush()
     room.tick()
-    const e = seat.events().find((x) => x.e === 'stake-tx')
-    if (e && e.e === 'stake-tx') tx = e.tx
   }
-  assert.ok(tx, 'stake tx arrived')
+  throw new Error('no ' + what)
+}
+
+// The phones: press Stake (with a blockhash), sign in the wallet, hand it back, send it, say it landed.
+for (const seat of [a, b]) {
+  seat.send({ t: 'stake', wallet: addrStr(seat.wallet.address), blockhash: await relay.blockhash() })
+  room.tick()
+  const tx = await waitFor(() => { const e = seat.events().find((x) => x.e === 'stake-tx'); return e?.e === 'stake-tx' ? e.tx : undefined }, 'stake tx')
   const signed = deserializeTransaction(fromBase64(tx))
   signTransaction(signed, seat.wallet) // what Phantom does
-  seat.send({ t: 'staked', tx: toBase64(serializeTransaction(signed)) })
+  const b64 = toBase64(serializeTransaction(signed))
+  seat.send({ t: 'staked', tx: b64 })
+  room.tick()
+  await relay.send(b64)
+  seat.send({ t: 'stake-sent', ok: true })
+  room.tick()
 }
 const lastDuel = () => a.events().filter((e) => e.e === 'duel').at(-1) as Extract<RoomEvent, { e: 'duel' }> | undefined
 for (let i = 0; i < 1200 && lastDuel()?.duel.phase !== 'playing'; i++) {
@@ -91,10 +103,13 @@ for (let i = 0; i < 60 * TICK_RATE && room.phase === 'play'; i++) {
   room.tick()
 }
 console.log('match over: A', left.kills, 'kills, B', right.kills)
-for (let i = 0; i < 1200 && !['paid', 'refunded', 'failed'].includes(lastDuel()!.duel.stake!.status); i++) {
-  await flush()
-  room.tick()
-}
+// Player B's browser reads the duel account, gets the signed payout, sends it and reports it.
+const account = lastDuel()!.duel.stake!.account
+b.send({ t: 'stake-close', duel: await relay.account(account), blockhash: await relay.blockhash() })
+room.tick()
+const payout = await waitFor(() => { const e = b.events().find((x) => x.e === 'stake-payout'); return e?.e === 'stake-payout' ? e.tx : undefined }, 'payout')
+b.send({ t: 'stake-paid', tx: await relay.send(payout) })
+await waitFor(() => (['paid', 'refunded', 'failed'].includes(lastDuel()!.duel.stake!.status) ? true : undefined), 'paid')
 const final = lastDuel()!.duel
 console.log('result', final.reason, 'winner seat', final.winner, 'stake', final.stake?.status, final.stake?.payoutTx && explorerTx(final.stake.payoutTx))
 const balA = await rpc.tokenBalance(associatedTokenAddress(walletA.address, mint))

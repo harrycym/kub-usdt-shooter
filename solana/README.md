@@ -57,8 +57,19 @@ node --env-file=.env solana/scripts/devnet.ts give <phantom address> 1     # tes
 ```
 
 Server settings: `SOLANA_NETWORK=devnet`, `SOLANA_PROGRAM_ID`, `SOLANA_USDT_MINT`, `SOLANA_SERVER_KEY`
-(the settler), `SOLANA_RPC_URL`. The public Solana RPC answers 403 to requests from Cloudflare Workers,
-also from `npm run dev` (workerd adds the `CF-Worker` header), so the server needs an RPC provider URL.
+(the settler), and optionally `SOLANA_RPC_URL`.
+
+**The server never calls Solana.** The free public RPCs refuse Cloudflare Workers (403 or 429), and the
+free Workers plan allows 50 outgoing calls per invocation. So the players' browsers do it, through
+`src/relay.ts` and the public RPC in `SOLANA_RPC_URL` (default `api.devnet.solana.com`):
+1. Stake: the browser sends a recent blockhash; the server builds the join on it and signs it
+   (`joinTransaction`); the wallet signs; the server checks it (`checkJoin`); the browser sends it and
+   reports whether it landed.
+2. Payout: the browser reads the duel account and sends it with a blockhash; the server signs the
+   payout or refund for it (`closeTransaction`); every browser sends it (the same signature lands once).
+
+A browser can only send or not send. The escrow pays one of the two players or refunds both, whatever a
+browser claims, and anyone can refund after the deadline if nobody sends the payout.
 
 The current devnet deployment: program `EUAVEFz7EVEBqMHEA4mpG587SAgdQgN4GDR58iPgwmMH`,
 test USDT `DuCzB5p1sc3HFvbG8WVMHKWAJCwnYtLxXefdbwA8TSSi`, stake cap 1.00, refund after 30 minutes.
