@@ -4,6 +4,7 @@ import { COLORS } from '@killpot/shared'
 import type { Game } from '../game/game.ts'
 import { useGame } from '../game/store.ts'
 import { ConnectWallet, useWallet } from '../wallet/index.tsx'
+import { DuelEntry, DuelResult, Waiting } from './Duel.tsx'
 import { EndScreen } from './EndScreen.tsx'
 import { Hud } from './Hud.tsx'
 import { Pause } from './Pause.tsx'
@@ -26,25 +27,44 @@ export function App({ game }: { game: Game | null }) {
   const phase = useGame((s) => s.phase)
   const touch = useGame((s) => s.touch)
   const locked = useGame((s) => s.locked)
+  const duel = useGame(s => s.duel)
+  const [duelMode, setDuelMode] = useState(false)
   const { skins } = useWallet()
-  const skin = skins[0] ?? 0
-  useEffect(() => { if (skin) game?.setProfile({ skin }) }, [game, skin])
+  const play = (simulation: boolean) => {
+    if (!game) return
+    setDuelMode(simulation)
+    if (touch) void fillScreen()
+    if (simulation) game.startDuel({ skin: 0 })
+    else game.start({ skin: skins[0] ?? 0 })
+  }
 
-  if (status !== 'playing') return <Start game={game} />
+  if (game && duel?.phase === 'waiting') return <Waiting game={game} />
+  if (!game || status !== 'playing') return <Start game={game} dropped={duelMode && status === 'away'} play={play} />
+  if (duel?.phase === 'finished') return <DuelResult game={game} duel={duel} replay={() => play(true)} />
+  if (phase === 'break') return <EndScreen game={game} />
   return (
     <>
       <Hud />
-      {phase === 'break' ? <EndScreen game={game!} /> : touch ? <TouchControls game={game!} /> : !locked && <Pause game={game!} />}
+      {touch ? <TouchMenu game={game} /> : !locked && <Pause game={game} />}
       {touch && <Rotate />}
     </>
   )
 }
 
-function Start({ game }: { game: Game | null }) {
+function TouchMenu({ game }: { game: Game }) {
+  const [open, setOpen] = useState(false)
+  if (open) return <Pause game={game} onResume={() => setOpen(false)} />
+  return <>
+    <TouchControls game={game} />
+    <button className="touch-menu" data-testid="menu" onClick={() => { game.input.release(); setOpen(true) }}>{TEXT.menu}</button>
+  </>
+}
+
+function Start({ game, dropped, play }: { game: Game | null; dropped: boolean; play: (simulation: boolean) => void }) {
   const status = useGame((s) => s.status)
   const touch = useGame((s) => s.touch)
   const busy = !game || status === 'connecting' || status === 'lost'
-  const note = { lost: TEXT.lost, away: TEXT.away, error: TEXT.error }[status as string] ?? TEXT.pitch
+  const note = dropped ? TEXT.duel.dropped : { lost: TEXT.lost, away: TEXT.away, error: TEXT.error }[status as string] ?? TEXT.pitch
   return (
     <main className="start">
       <div className="wallet"><ConnectWallet /></div>
@@ -52,11 +72,13 @@ function Start({ game }: { game: Game | null }) {
       <p>{note}</p>
       <button
         className="primary" disabled={busy} data-testid="start"
-        onClick={() => { if (touch) void fillScreen(); game!.start() }}
+        onClick={() => play(false)}
       >
-        {!game ? TEXT.loading : busy ? TEXT.connecting : status === 'idle' ? TEXT.start : TEXT.again}
+        {!game ? TEXT.loading : busy ? TEXT.connecting : TEXT.start}
       </button>
       <small>{TEXT.guest} {TEXT.noValue}</small>
+      <DuelEntry disabled={busy} onPlay={() => play(true)} />
+      <small>{TEXT.duel.demo}</small>
       {!touch && <Keys />}
     </main>
   )

@@ -5,13 +5,15 @@ import { ConnectWallet, EnterMatch } from '../wallet/index.tsx'
 import { Keys } from './App.tsx'
 import { TEXT } from './text.ts'
 
-export function Pause({ game }: { game: Game }) {
+export function Pause({ game, onResume }: { game: Game; onResume?: () => void }) {
+  const duel = useGame(s => s.duel)
+  const resume = onResume ?? (() => game.resume())
   return (
-    <section className="pause" onClick={(e) => { if (e.target === e.currentTarget) game.resume() }}>
-      <button className="primary" data-testid="resume" onClick={() => game.resume()}>{TEXT.resume}</button>
-      <Wallet game={game} />
+    <section className="pause" onClick={(e) => { if (e.target === e.currentTarget) resume() }}>
+      <button className="primary" data-testid="resume" onClick={resume}>{TEXT.resume}</button>
+      {duel ? <p>{TEXT.duel.title} · {TEXT.duel.exit}</p> : <Wallet game={game} />}
       <Settings game={game} />
-      <Keys />
+      {!onResume && <Keys />}
       <button onClick={() => game.leave()}>{TEXT.leave}</button>
     </section>
   )

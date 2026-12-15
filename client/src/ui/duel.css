@@ -1,0 +1,39 @@
+#ui button.duel-entry {
+  display: grid; gap: 4px; padding: 12px 20px; text-align: left;
+  border-radius: 0; border-left: 3px solid #b4cbd9;
+  background: linear-gradient(100deg, #2d3c49, #121c26);
+}
+.duel-entry strong { font-size: 16px; font-weight: 850; }
+.duel-entry span { font-size: 13px; letter-spacing: .01em; color: #d3e0eb; }
+.duel-screen {
+  position: absolute; inset: 0; display: grid; align-items: safe center; justify-items: center;
+  padding: var(--t) var(--r) var(--b) var(--l); overflow: auto; pointer-events: auto;
+  background: radial-gradient(ellipse, #1e354594, #050a10f5);
+}
+.duel-box {
+  display: grid; width: min(100%, 580px); box-sizing: border-box; gap: 16px; text-align: center;
+  justify-items: center; padding: clamp(16px, 5vh, 48px) 20px;
+  border-block: 1px solid #7492a8; background: linear-gradient(110deg, #192632f5, #080e15fa);
+}
+.duel-box > strong { color: var(--amber); letter-spacing: .12em; font-size: 14px; }
+.duel-box h2 { font-size: clamp(25px, 5vmin, 46px); line-height: 1.1; font-weight: 900; text-transform: uppercase; }
+.duel-box kbd { display: grid; align-items: center; min-height: 44px; font: inherit; color: #d4e0eb; }
+.search-clock { font-size: clamp(36px, 9vmin, 80px); line-height: 1; font-weight: 900; }
+.duel-scores { display: flex; width: 100%; border-block: 1px solid var(--line); }
+.duel-scores > div { width: 50%; padding: 12px 0; display: grid; }
+.duel-scores span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 0 5px; }
+.duel-scores b { font-size: 38px; line-height: 1; }
+.duel-scores strong { font-size: 18px; color: #77ffab; margin-top: 6px; }
+.duel-scores .won { background: #ffb02e16; color: var(--amber); }
+.duel-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+#ui .duel-actions button.primary { font-size: 16px; min-height: 46px; padding: 0 20px; }
+#ui button.touch-menu { position: absolute; right: var(--r); top: var(--t); background: #0b1118da; padding: 0 14px; }
+#ui .duel-top > div:last-child b { color: #77ffab; font-size: 17px; }
+@media (max-height: 480px) {
+  .duel-box { gap: 7px; padding-block: 10px; }
+  .duel-scores > div { padding: 6px 0; }
+  .duel-scores b { font-size: 28px; }
+  .duel-scores strong { font-size: 15px; margin: 2px 0 0; }
+  #ui button.duel-entry { padding-block: 7px; }
+  .start { justify-content: safe center; }
+}

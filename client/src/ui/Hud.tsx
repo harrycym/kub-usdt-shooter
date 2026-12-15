@@ -22,9 +22,18 @@ export function Hud() {
 }
 
 function Top() {
+  const duel = useGame(s => s.duel)
+  const rival = useGame(s => s.duel && s.players.find(p => p.id !== s.me))
   const pot = useGame((s) => s.pot)
   const left = useGame((s) => s.left)
   const me = useGame((s) => s.players.find((p) => p.id === s.me))
+  if (duel) return (
+    <header className="top duel-top">
+      <div><small>{TEXT.duel.goal}</small><b>{me?.kills ?? 0} : {rival?.kills ?? 0}</b></div>
+      <div className="pot"><small>{TEXT.duel.live}</small><b>{clock(left)}</b></div>
+      {duel.funds && <div><small>{TEXT.pot}</small><b>{TEXT.duel.balance(duel.funds.pot)}</b></div>}
+    </header>
+  )
   return (
     <header className="top">
       <div className="chips"><small>{TEXT.columns.chips}</small><b data-testid="chips">{me?.chips ?? 0}</b></div>
@@ -87,6 +96,7 @@ function PlusOne() {
 }
 
 function KilledBy() {
+  const duel = useGame(s => s.duel)
   const by = useGame((s) => s.killedBy)
   const respawn = useGame((s) => s.respawn)
   if (!by) return null
@@ -94,7 +104,7 @@ function KilledBy() {
     <section className="killed" data-testid="killed">
       <small>{TEXT.killedBy}</small>
       <b style={{ color: cssColor(by.killer.color) }}>{by.killer.name}</b>
-      <ChainLink kill={by} />
+      {!duel && <ChainLink kill={by} />}
       <small>{TEXT.back(respawn)}</small>
     </section>
   )
