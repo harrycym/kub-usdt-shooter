@@ -14,6 +14,8 @@ export type ClientMessage =
     }
   | {
       t: 'i'
+      /** Optional client clock sample, echoed without sending a separate ping request. */
+      ping?: number
       /** Number of the first step in `c`. */
       s: number
       /** Room step the player was looking at, with decimals. The server goes back to it to judge shots. */
@@ -55,7 +57,15 @@ export type OwnState = [
 
 export interface Result { id: number; name: string; bot: boolean; kills: number; deaths: number; chips: number; change: number }
 
+/** A separate two-player simulation. No wallet or chain state is involved. */
+export interface DuelState {
+  phase: 'waiting' | 'playing' | 'finished'
+  winner: number | null
+  reason: 'score' | 'time' | 'disconnect' | 'timeout' | null
+}
+
 export type RoomEvent =
+  | { e: 'duel'; duel: DuelState }
   /** hit is the id of who it hit, or -1. nx, ny, nz is the surface. */
   | { e: 'shot'; by: number; from: [number, number, number]; to: [number, number, number]; hit: number; n?: [number, number, number] }
   /** Only for who shot. */
@@ -75,6 +85,7 @@ export type RoomEvent =
 export type RoomMessage =
   | {
       t: 'welcome'
+      duel?: DuelState
       id: number
       room: string
       /** Secret. Never shown and never sent to the chain. */
