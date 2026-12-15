@@ -25,7 +25,8 @@ export class Input {
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas
     addEventListener('keydown', (e) => {
-      if (!this.active || e.target instanceof HTMLInputElement) return
+      // Desktop menus own the keyboard until Resume captures the mouse again.
+      if (!this.active || (!this.locked && !getState().touch) || e.target instanceof HTMLInputElement) return
       this.down.add(e.code)
       if (e.code === 'Space' || e.code === 'Tab' || e.code.startsWith('Arrow')) e.preventDefault()
     })

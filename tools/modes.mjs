@@ -96,6 +96,18 @@ try {
     assert(await p.evaluate(() => window.killpot.getState().players.some(g => g.name === 'Amber' && g.character === 'robot')))
   }
   await shot(phone, 'playing-phone')
+  // Leaving mouse capture opens the match menu without leaving the trio.
+  await host.evaluate(() => document.exitPointerLock())
+  await host.getByTestId('resume').waitFor()
+  await host.keyboard.down('w')
+  await host.keyboard.down('Space')
+  const paused = await host.evaluate(() => window.killpot.game.input.command())
+  await host.keyboard.up('Space')
+  await host.keyboard.up('w')
+  assert.equal(paused.forward, 0, 'movement leaked through the menu')
+  assert.equal(paused.keys, 0, 'jump leaked through the menu')
+  await host.keyboard.press('Tab')
+  assert(await host.evaluate(() => !!document.activeElement?.closest('.pause')), 'Tab did not focus the menu')
   await Promise.all(pages.map(leave))
   await phone.getByTestId('mode-arena').tap()
   assert.equal(new URL(phone.url()).searchParams.has('room'), false)
@@ -113,7 +125,7 @@ try {
   assert(duel.duel && !duel.ticket && duel.seats <= 2)
   await leave(host)
   assert.deepEqual(errors, [])
-  console.log('PASS lobby selection, clean invitation, three guests, touch arena and simulated duel')
+  console.log('PASS lobby selection, clean invitation, three guests, match menu, touch arena and simulated duel')
 } finally {
   await browser.close()
 }
