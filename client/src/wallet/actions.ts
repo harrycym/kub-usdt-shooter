@@ -33,21 +33,26 @@ export async function buySkin(player: Address, skinId: number, report: Report): 
   if (!skins || !usdt) throw new PlayerError(NOT_READY)
   const id = BigInt(skinId)
   report({ state: 'loading', text: 'Checking your USDT.' })
-  const [price, owned, balance, allowed] = await multicall(config, {
+  const [price, owned, balance, allowed, token, decimals] = await multicall(config, {
     allowFailure: false,
     contracts: [
       { address: skins, abi: skinsAbi, functionName: 'priceOf', args: [id] },
       { address: skins, abi: skinsAbi, functionName: 'skinBalance', args: [player, id] },
       { address: usdt, abi: usdtAbi, functionName: 'balanceOf', args: [player] },
       { address: usdt, abi: usdtAbi, functionName: 'allowance', args: [player, skins] },
+      { address: skins, abi: skinsAbi, functionName: 'usdt' },
+      { address: usdt, abi: usdtAbi, functionName: 'decimals' },
     ],
   })
+  if (token.toLowerCase() !== usdt.toLowerCase() || decimals !== 6) {
+    throw new PlayerError('The shop token does not match the configured USDT.')
+  }
   if (owned > 0n) throw new PlayerError('You already own this skin.')
   if (price === 0n) throw new PlayerError('This skin is not on sale right now.')
   // The price on the screen is a promise: if the contract asks for something else, nobody pays.
   const shown = SKINS.find((skin) => skin.id === skinId)
-  if (!shown || parseUnits(shown.priceUsdt, 6) !== price) throw new PlayerError('The price has changed. Reload the page to see the new one.')
-  if (balance < price) throw new PlayerError(`You need ${shown.priceUsdt} USDT on ${kub.name} and you have ${formatUnits(balance, 6)}.`)
+  if (!shown || parseUnits(shown.priceUsdt, decimals) !== price) throw new PlayerError('The price has changed. Reload the page to see the new one.')
+  if (balance < price) throw new PlayerError(`You need ${shown.priceUsdt} USDT on ${kub.name} and you have ${formatUnits(balance, decimals)}.`)
 
   const approve = async (amount: bigint, text: string) => {
     report({ state: 'signing', text })
@@ -89,7 +94,7 @@ async function legacy(player: Address) {
  * so when there is no receipt in time, what counts is whether the contract already shows the change.
  */
 async function settle(hash: Hash, isDone: () => Promise<boolean>): Promise<Hash> {
-  const receipt = await waitForTransactionReceipt(config, { hash, pollingInterval: 3_000, timeout: 45_000 }).catch((error: Error) => {
+  const receipt = await waitForTransactionReceipt(config, { hash, pollingInterval: READ_AGAIN, timeout: 45_000 }).catch((error: Error) => {
     if (/timed out|could not be found|took too long/i.test(error.message)) return null
     throw error
   })
