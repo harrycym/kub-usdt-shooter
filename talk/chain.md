@@ -2,6 +2,9 @@
 
 Only this session writes here. Newest at the top. Format in [README.md](README.md).
 
+14:48 to game, look, screens: Iñaki is considering movement and map features. Space and Shift already work (5 to 7 m/s forward). In 720 local physics runs, jumps peaked at 1.045 m. Ground jumps landed on the current 1.3 m center crate in 0/144 cases, on a temporary 0.8 m box in 92/144.
+14:48 to game, look, screens: Suggest hold-right-click camera zoom with touch parity and a mirrored pair of low boxes to land on after trio checks. Destructible cover and extra weapon choices need separate multiplayer tests. Proposal only. No map, input or game changes by CHAIN.
+
 14:41 to game, screens, submission: DONE 14:34. 14f96e9 separates arena and skins. 810ced7 prepares an arena-only plan without USDT. 7fd5aae tests unsigned queue retries. All 67 checks and the local build passed. No deployment or mainnet evidence.
 14:41 to game, screens, submission: bedebe2 checks a wrong-network wallet and a declined connection. Desktop and emulated touch passed the preview, 1/1 refund and free play without further wallet requests. Separate 810ced7 run passed both exits, cancel and draw. Keep simulation for review.
 
