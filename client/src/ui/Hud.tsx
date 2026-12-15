@@ -1,4 +1,5 @@
 // What is on the screen while playing. Nothing that does not help to survive the next two seconds.
+import { useRef } from 'react'
 import { NETWORK, txLink } from '@killpot/shared'
 import { useGame, type FeedItem } from '../game/store.ts'
 import { cssColor } from './App.tsx'
@@ -29,9 +30,9 @@ function Top() {
   const me = useGame((s) => s.players.find((p) => p.id === s.me))
   if (duel) return (
     <header className="top duel-top">
-      <div><small>{TEXT.duel.goal}</small><b>{me?.kills ?? 0} : {rival?.kills ?? 0}</b></div>
+      <div><small>{TEXT.duel.scoreboard}</small><b>{me?.kills ?? 0} : {rival?.kills ?? 0}</b></div>
       <div className="pot"><small>{TEXT.duel.live}</small><b>{clock(left)}</b></div>
-      {duel.funds && <div><small>{TEXT.pot}</small><b>{TEXT.duel.balance(duel.funds.pot)}</b></div>}
+      {duel.funds && <div><small>{TEXT.duel.goal}</small><b>{TEXT.duel.balance(duel.funds.pot)}</b></div>}
     </header>
   )
   return (
@@ -61,10 +62,11 @@ function Feed() {
 function Crosshair() {
   const on = useGame((s) => s.onTarget)
   const hit = useGame((s) => s.hit)
+  const previous = useRef(hit?.id)
   return (
     <div className={`cross${on ? ' on' : ''}`}>
       <i /><i /><i /><i />
-      {hit && <b key={hit.id} className={hit.killed ? 'killed' : hit.head ? 'head' : ''} />}
+      {hit && hit.id !== previous.current && <b key={hit.id} className={hit.killed ? 'finish' : hit.head ? 'head' : ''} />}
     </div>
   )
 }
@@ -76,10 +78,10 @@ function Body() {
   return (
     <>
       <div className={`health${health <= 40 ? ' low' : ''}`} data-testid="health">
-        <b>{health}</b><span><i style={{ width: `${health}%` }} /></span>
+        <b aria-label={TEXT.health}>{health}</b><span><i style={{ width: `${health}%` }} /></span>
       </div>
       <div className={`ammo${ammo <= 6 ? ' low' : ''}`} data-testid="ammo">
-        {reloading ? <small>{TEXT.reloading}</small> : <b>{ammo}</b>}
+        {reloading ? <small>{TEXT.reloading}</small> : <b aria-label={TEXT.ammo}>{ammo}</b>}
       </div>
     </>
   )
@@ -92,7 +94,8 @@ function Hurt() {
 
 function PlusOne() {
   const plus = useGame((s) => s.plusOne)
-  return plus && <div key={plus.id} className="plus"><b>{TEXT.plusOne}</b><small>{plus.name}</small></div>
+  const previous = useRef(plus?.id)
+  return plus && plus.id !== previous.current && <div key={plus.id} className="plus"><b>{TEXT.plusOne}</b><small>{TEXT.kill} · {plus.name}</small></div>
 }
 
 function KilledBy() {
@@ -101,7 +104,7 @@ function KilledBy() {
   const respawn = useGame((s) => s.respawn)
   if (!by) return null
   return (
-    <section className="killed" data-testid="killed">
+    <section className="killed" role="status" data-testid="killed">
       <small>{TEXT.killedBy}</small>
       <b style={{ color: cssColor(by.killer.color) }}>{by.killer.name}</b>
       {!duel && <ChainLink kill={by} />}

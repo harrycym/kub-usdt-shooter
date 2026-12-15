@@ -1,4 +1,5 @@
 // The mouse is free: a click gives it back to the game.
+import { ADDRESSES, NETWORK } from '@killpot/shared'
 import type { Game } from '../game/game.ts'
 import { useGame } from '../game/store.ts'
 import { ConnectWallet, EnterMatch } from '../wallet/index.tsx'
@@ -10,18 +11,26 @@ export function Pause({ game, onResume }: { game: Game; onResume?: () => void })
   const resume = onResume ?? (() => game.resume())
   return (
     <section className="pause" onClick={(e) => { if (e.target === e.currentTarget) resume() }}>
-      <button className="primary" data-testid="resume" onClick={resume}>{TEXT.resume}</button>
-      {duel ? <p>{TEXT.duel.title} · {TEXT.duel.exit}</p> : <Wallet game={game} />}
-      <Settings game={game} />
-      {!onResume && <Keys />}
-      <button onClick={() => game.leave()}>{TEXT.leave}</button>
+      <div className="console">
+        <div className="kicker"><i className="bars" />{duel ? TEXT.duel.title : TEXT.free}</div>
+        <h2>{TEXT.matchMenu}</h2>
+        <small>{TEXT.live}</small>
+        <Settings game={game} />
+        {!onResume && <Keys />}
+        {duel ? <p>{TEXT.duel.exit}</p> : <Wallet game={game} />}
+        <div className="menu-actions">
+          <button onClick={() => game.leave()}>{TEXT.leave}</button>
+          <button className="primary" data-testid="resume" onClick={resume}>{TEXT.resume}</button>
+        </div>
+      </div>
     </section>
   )
 }
 
 export function Wallet({ game }: { game: Game }) {
   const ticket = useGame((s) => s.ticket)
-  return <div className="wallet"><ConnectWallet /><EnterMatch ticket={ticket} onEntered={() => game.entered()} /></div>
+  return <div className="wallet"><ConnectWallet />
+    {ADDRESSES[NETWORK].arena && <EnterMatch ticket={ticket} onEntered={() => game.entered()} />}</div>
 }
 
 export function Settings({ game }: { game: Game }) {

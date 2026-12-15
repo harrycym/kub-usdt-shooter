@@ -18,7 +18,7 @@ export function TouchControls({ game }: { game: Game }) {
       <LookArea game={game} className="fire" button="fire" label={TEXT.touch.fire} />
       <LookArea game={game} className="jump" button="jump" label={TEXT.touch.jump} />
       <LookArea game={game} className="reload" button="reload" label={TEXT.touch.reload} />
-      <button className={`auto${autoFire ? ' on' : ''}`} onClick={() => game.set('autoFire', !autoFire)}>{TEXT.settings.autoFire}</button>
+      <button aria-pressed={autoFire} className={`auto${autoFire ? ' on' : ''}`} onClick={() => game.set('autoFire', !autoFire)}>{TEXT.settings.autoFire}</button>
     </div>
   )
 }

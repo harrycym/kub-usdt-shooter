@@ -1,4 +1,4 @@
-/* Dark metal, white light, and amber for the pot, the chips and what you can press. Nothing else is amber. */
+/* Shared controls, menu and in-game overlay. */
 #ui {
   --amber: #ffb02e; --ink: #edf5fb; --dim: #b0c0cd; --panel: #0a1119eb; --line: #ffffff24; --bad: #ff5a5a;
   --l: max(16px, env(safe-area-inset-left)); --r: max(16px, env(safe-area-inset-right));
@@ -18,10 +18,26 @@
 #ui a { color: var(--amber); font-weight: 700; display: inline-flex; align-items: center; min-height: 44px; }
 
 .pause {
-  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 12px;
   padding: var(--t) var(--r) var(--b) var(--l); text-align: center; pointer-events: auto; overflow: auto;
 }
-.pause { background: #080b0ca6; }
+.pause { background: #03080f9e; }
+.console {
+  width: min(720px, 100%); display: grid; justify-items: center; gap: 16px; padding: 30px 18px; box-sizing: border-box;
+  border-block: 1px solid #8ea7bb; background: linear-gradient(115deg, #1a2936f5, #071019fa);
+}
+.console h2 { text-transform: uppercase; font-size: 32px; font-weight: 950; }
+.console .kicker { color: var(--amber); }
+.console > small { margin-top: -12px; }
+.console .settings { border-block: 1px solid var(--line); padding-block: 8px; width: 100%; }
+.menu-actions { display: flex; gap: 10px; }
+#ui .menu-actions button.primary { min-height: 46px; font-size: 16px; padding-inline: 32px; }
+@media (max-height: 490px) {
+  .console { padding-block: 12px; gap: 8px; }
+  .console h2 { font-size: 23px; }
+  .console > small { margin-top: -6px; }
+  .console .settings { padding-block: 0; }
+}
 .keys { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 18px; margin-top: 8px !important; }
 .keys div { display: flex; gap: 6px; align-items: center; }
 .keys dt { border: 1px solid var(--line); border-radius: 3px; padding: 2px 7px; font-weight: 700; font-size: 13px; }
@@ -32,13 +48,16 @@
 .settings input[type=range] { width: 130px; }
 
 .hud { position: absolute; inset: 0; overflow: hidden; text-shadow: 0 1px 3px #000c; }
-.top { position: absolute; top: var(--t); left: 50%; translate: -50%; display: flex; align-items: stretch; }
+.top { border-top: 2px solid #d7ecff99; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px)); position: absolute; top: var(--t); left: 50%; translate: -50%; display: flex; align-items: stretch; }
 .top > div { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 86px; padding: 4px 12px; background: var(--panel); }
 .top b { font-size: 20px; line-height: 1.1; }
 .top .pot { min-width: 110px; border-bottom: 2px solid var(--amber); }
 .top .pot b { font-size: 32px; color: var(--amber); }
 .top .chips b { color: var(--amber); }
-.top small { white-space: nowrap; }
+#ui .top small { white-space: nowrap; text-transform: uppercase; font-size: 11px; font-weight: 750; color: #c8daea; }
+.top .pot { background: linear-gradient(180deg, #0b121af2, #23323fe8); }
+.top > div + div { border-left: 1px solid #bbd8ed26; }
+.feed li span { max-width: 12vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .feed { position: absolute; top: var(--t); right: var(--r); list-style: none; display: flex; flex-direction: column; gap: 3px; align-items: flex-end; font-size: 13px; font-weight: 600; }
 .feed li { display: flex; gap: 7px; align-items: center; padding: 2px 8px; background: #0e131599; animation: gone 7s forwards; }
 .feed li.mine { background: #0e1315e6; outline: 1px solid #ffffff59; }
@@ -57,13 +76,16 @@
   background: linear-gradient(var(--c), var(--c)) 50% 0 / 2.5px 10px no-repeat, linear-gradient(var(--c), var(--c)) 50% 100% / 2.5px 10px no-repeat,
     linear-gradient(var(--c), var(--c)) 0 50% / 10px 2.5px no-repeat, linear-gradient(var(--c), var(--c)) 100% 50% / 10px 2.5px no-repeat; }
 .cross > b.head { scale: 1.25; }
-.cross > b.killed { --c: var(--bad); scale: 1.35; animation-duration: .5s; }
+.cross > b.finish { --c: var(--bad); scale: 1.35; animation-duration: .5s; }
 @keyframes mark { 0% { opacity: 1; transform: scale(1.25) } 60% { opacity: 1; transform: scale(1) } 100% { opacity: 0 } }
 
+.health, .ammo { background: #060d15cf; padding: 6px 12px; border-bottom: 2px solid #b5d8e68c; }
+.health::before { content: ''; display: block; width: 18px; height: 18px; background: currentColor; clip-path: polygon(33% 0,67% 0,67% 33%,100% 33%,100% 67%,67% 67%,67% 100%,33% 100%,33% 67%,0 67%,0 33%,33% 33%); }
+.health.low::before { color: var(--bad); }
 .health { position: absolute; left: var(--l); bottom: var(--b); display: flex; align-items: center; gap: 10px; }
 .health b { font-size: 34px; line-height: 1; min-width: 60px; }
 .health span { width: 150px; height: 8px; background: #0009; border: 1px solid var(--line); }
-.health i { display: block; height: 100%; background: #fff; transition: width .12s; }
+.health i { mask-image: repeating-linear-gradient(90deg, black 0 calc(10% - 2px), transparent calc(10% - 2px) 10%); display: block; height: 100%; background: #fff; transition: width .12s; }
 .health.low b { color: var(--bad); } .health.low i { background: var(--bad); }
 .ammo { position: absolute; right: var(--r); bottom: var(--b); }
 .ammo b { font-size: 34px; line-height: 1; } .ammo.low b { color: var(--bad); } .ammo small { color: var(--ink) !important; font-size: 14px !important; font-weight: 700; }
@@ -72,11 +94,12 @@
   background: radial-gradient(60px 34px at 50% 100%, transparent 70%, #ff3b3be6 74%); }
 @keyframes hurt { 0%, 40% { opacity: 1 } 100% { opacity: 0 } }
 .plus { position: absolute; left: 50%; top: 58%; translate: -50%; display: flex; flex-direction: column; align-items: center; animation: plus 1.1s forwards; }
-.plus b { font-size: 44px; line-height: 1; color: var(--amber); } .plus small { color: var(--ink) !important; }
+.plus b { font-size: 44px; line-height: 1; color: var(--amber); } #ui .plus small { padding: 2px 6px; background: #09121dd9; font-weight: 650; color: var(--ink); }
 @keyframes plus { 0% { opacity: 0; transform: scale(.6) } 12% { opacity: 1; transform: scale(1.15) } 22% { transform: none } 70% { opacity: 1 } 100% { opacity: 0; transform: translateY(-26px) } }
-.killed { position: absolute; left: 50%; top: 24%; translate: -50%; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 28px; background: var(--panel); }
-.killed b { font-size: 32px; line-height: 1.1; }
+.killed { z-index: 1; position: absolute; left: 50%; top: 24%; border-top: 2px solid #ff7048; translate: -50%; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 28px; background: var(--panel); }
+.killed b { max-width: 45vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 32px; line-height: 1.1; }
 
+.pause, .rotate, .touch-menu { z-index: 2; }
 .touch, .stick-area, .look-area { position: absolute; inset: 0; touch-action: none; -webkit-touch-callout: none; }
 .touch > * { pointer-events: auto; }
 .stick-area { right: 55%; top: 20%; } .look-area { left: 45%; top: 14%; }
@@ -91,17 +114,27 @@
 .fire i { width: 26px; height: 26px; border-radius: 50%; border: 3px solid #fff; box-shadow: inset 0 0 0 6px #0000, inset 0 0 0 12px #fff; }
 .jump i { width: 16px; height: 16px; border: solid #fff; border-width: 4px 0 0 4px; rotate: 45deg; margin-top: 8px; }
 .reload i { width: 20px; height: 20px; border-radius: 50%; border: 3px solid #fff; border-right-color: transparent; }
-.auto { position: absolute; left: calc(var(--l)); top: var(--t); font-size: 12px !important; opacity: .75; }
-.auto.on { color: var(--amber) !important; }
-.rotate { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 22px; background: #0c0f10; font-size: 20px; font-weight: 700; pointer-events: auto; }
+#ui button.auto { padding-inline: 12px; background: #0b1118da; position: absolute; left: calc(var(--l)); top: var(--t); font-size: 12px; }
+#ui button.auto.on { color: var(--amber); border-color: #ffb02e77; }
+.rotate { padding: 24px; text-align: center; position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 22px; background: #0c0f10; font-size: 20px; font-weight: 700; pointer-events: auto; }
 .rotate i { width: 46px; height: 82px; border: 3px solid #fff; border-radius: 8px; animation: turn 1.8s infinite; }
 @keyframes turn { 0%, 25% { rotate: 0deg } 60%, 100% { rotate: -90deg } }
 
+@media (pointer: fine) and (max-width: 940px) {
+  .feed { top: calc(var(--t) + 66px); }
+}
 @media (pointer: coarse) {
-  .health { left: 50%; translate: -50%; bottom: calc(var(--b) - 4px); } .health b { font-size: 24px; min-width: 42px; }
-  .ammo { right: calc(var(--r) + 8px); bottom: calc(var(--b) + 30px); } .ammo b { font-size: 26px; } .ammo small { font-size: 10px !important; }
-  .feed { font-size: 12px; } .top .pot b { font-size: 25px; } .top b { font-size: 17px; } .top > div { min-width: 70px; padding: 2px 10px; }
-  .killed { top: 20%; padding: 8px 22px; } .killed b { font-size: 26px; }
+  .health, .ammo { padding: 3px 7px; }
+  .health::before { width: 14px; height: 14px; }
+  .health span { width: clamp(84px, 17vw, 135px); }
+  .health { gap: 6px; left: 50%; translate: -50%; bottom: calc(var(--b) - 4px); } .health b { font-size: 24px; min-width: 42px; }
+  .ammo { right: calc(var(--r) + 8px); bottom: var(--b); } .ammo b { font-size: 26px; } .ammo small { font-size: 10px !important; }
+  .feed { font-size: 11px; top: calc(var(--t) + 49px); }
+  .feed li { background: #070f19e6; padding: 3px 6px; }
+  .feed li span { max-width: 11vw; }
+  .feed li:nth-child(n + 4) { display: none; }
+  .top .pot b { font-size: 25px; } .top b { font-size: 17px; } .top > div { min-width: 70px; padding: 2px 10px; }
+  .killed { top: max(20%, 68px); padding: 8px 15px; } .killed b { max-width: 45vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 26px; }
 }
 @media (max-height: 480px) { .pause { gap: 6px; } .pause .keys { display: none; } }
 
@@ -109,3 +142,20 @@
 #ui button:not(:disabled):active { filter: brightness(.86); }
 #ui .launch:focus-visible { box-shadow: inset 0 0 0 4px white; }
 #ui input:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+
+@media (pointer: coarse) and (max-width: 700px) {
+  .top > div, .top .pot { min-width: 66px; padding-inline: 6px; }
+  #ui .top small { font-size: 10px; }
+  .killed b { font-size: 22px; }
+  .health b { font-size: 20px; min-width: 36px; }
+}
+@media (pointer: coarse) and (max-height: 360px) {
+  .feed li:nth-child(n + 3) { display: none; }
+}
+@media (pointer: coarse) and (max-height: 315px) {
+  .feed li:nth-child(n + 2) { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rotate i { animation: none; rotate: -90deg; }
+  .health i { transition: none; }
+}

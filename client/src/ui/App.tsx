@@ -59,7 +59,7 @@ export function App({ game }: { game: Game | null }) {
     <>
       <Hud />
       {touch ? <TouchMenu game={game} /> : !locked && <Pause game={game} />}
-      {touch && <Rotate />}
+      {touch && <Rotate game={game} />}
     </>
   )
 }
@@ -81,12 +81,19 @@ export function Keys() {
   )
 }
 
-function Rotate() {
+function Rotate({ game }: { game: Game }) {
+  const duel = useGame(s => s.duel)
   const [portrait, setPortrait] = useState(() => innerHeight > innerWidth)
   useEffect(() => {
     const look = () => setPortrait(innerHeight > innerWidth)
     addEventListener('resize', look)
     return () => removeEventListener('resize', look)
   }, [])
-  return portrait ? <div className="rotate"><i />{TEXT.rotate}</div> : null
+  return portrait ? (
+    <div className="rotate">
+      <i />{TEXT.rotate}
+      {duel && <small>{TEXT.duel.exit}</small>}
+      <button onClick={() => game.leave()}>{TEXT.lobby}</button>
+    </div>
+  ) : null
 }
