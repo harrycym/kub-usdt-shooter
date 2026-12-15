@@ -25,7 +25,7 @@ const ticket: Hex = `0x${'12'.repeat(32)}`
 
 function setup(t: TestContext, addresses: Pick<Addresses, 'arena' | 'skins'>) {
   const original = ADDRESSES[NETWORK]
-  ADDRESSES[NETWORK] = { ...addresses, usdt: null }
+  ADDRESSES[NETWORK] = { ...addresses, usdt: null, solanaLedger: null }
   t.after(() => { ADDRESSES[NETWORK] = original })
   const batches: string[][] = []
   t.mock.method(globalThis, 'fetch', async (_url: unknown, init: { body: string }) => {

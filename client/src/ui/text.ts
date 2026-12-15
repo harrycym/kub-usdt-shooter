@@ -30,6 +30,31 @@ export const TEXT = {
     live: 'SIMULATED 1v1',
     goal: 'First to 3',
     scoreboard: 'You / Rival',
+    // Real stakes on Solana (only when the server has them on).
+    staked: (amount: string, network: string) => `1v1 DUEL · ${amount} USDT${network === 'devnet' ? ' · TEST' : ''}`,
+    stakedTerms: (amount: string) => `Stake ${amount} USDT · Winner takes ${pot(amount)} USDT`,
+    stakedDemo: (network: string) => network === 'devnet' ? 'Solana devnet test USDT · No real money' : 'Real USDT on Solana',
+    stakedLive: (amount: string) => `1v1 · ${pot(amount)} USDT POT`,
+    stakeNow: (amount: string) => `Stake ${amount} USDT to start`,
+    stakeButton: (amount: string) => `Stake ${amount} USDT with Phantom`,
+    rivalStaking: 'Waiting for your rival to stake',
+    rival: 'Rival',
+    seat: { waiting: 'Not staked yet', signing: 'Approving in wallet…', sending: 'Sending…', in: 'Staked ✓', failed: 'Not staked' },
+    openPhantom: 'Open in Phantom',
+    noWallet: 'No Solana wallet in this browser. On a phone, open Killpot inside the Phantom app.',
+    feePaid: 'You only need USDT: Killpot pays the Solana fee.',
+    stakeRules: 'Stakes sit in an escrow program that can only pay the winner or refund both. No result in 30 minutes: anyone can refund.',
+    stakeCancelled: 'Stake cancelled in the wallet. Press Stake to try again.',
+    stakeFailed: 'The wallet could not sign. Try again.',
+    unstaked: 'Stakes not completed',
+    leaveStaking: 'Leave (any stake comes back)',
+    paying: 'Paying out on Solana…',
+    paidOut: (amount: string) => `Winner received ${pot(amount)} USDT on Solana.`,
+    refundedOut: 'Stakes returned to both wallets on Solana.',
+    payoutFailed: 'Payout delayed. The escrow refunds both stakes within 30 minutes at the latest.',
+    solanaTx: 'Solana payout ↗',
+    kubRecord: 'KUB record ↗',
+    stakeTx: 'stake ↗',
   },
   trio: {
     title: 'Trio room',
@@ -131,3 +156,8 @@ export const TEXT = {
   keys: [['WASD', 'Move'], ['Mouse', 'Aim and shoot'], ['Space', 'Jump'], ['Shift', 'Run'], ['R', 'Reload'], ['Tab', 'Hold for scores'], ['Esc', 'Menu']],
   touch: { fire: 'Shoot', jump: 'Jump', reload: 'Reload' },
 } as const
+
+/** The pot of a staked duel: twice the stake, in USDT. */
+function pot(amount: string): string {
+  return (Number(amount) * 2).toFixed(2)
+}

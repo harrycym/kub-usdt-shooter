@@ -1,0 +1,14 @@
+{
+  "name": "@killpot/solana",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/escrow.ts", "./*": "./src/*.ts" },
+  "scripts": {
+    "build:program": "cd program && cargo build-sbf",
+    "test": "node --test test/*.test.ts"
+  },
+  "dependencies": {
+    "@noble/curves": "^2.0.0",
+    "@noble/hashes": "^2.0.0"
+  }
+}

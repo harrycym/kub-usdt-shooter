@@ -1,0 +1,22 @@
+[package]
+name = "killpot-escrow"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Killpot 1v1 duel stakes on Solana: two players stake the same USDT, the winner takes the pot"
+
+[lib]
+crate-type = ["cdylib"]
+
+[features]
+no-entrypoint = []
+
+[dependencies]
+pinocchio = { version = "0.12", features = ["cpi"] }
+pinocchio-system = "*"
+
+[profile.release]
+overflow-checks = true
+lto = "fat"
+codegen-units = 1
+opt-level = 3

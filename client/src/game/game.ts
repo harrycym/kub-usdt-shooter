@@ -1,9 +1,10 @@
 // The match as this player lives it: it joins the keys, the socket, the prediction, the others and the look.
 import { MathUtils, Matrix4, Quaternion, Vector3, type PerspectiveCamera, type Scene, type WebGLRenderer } from 'three'
 import {
-  FLAG, MATCH, NET, PLAYER, TICK_RATE, WEAPONS, direction, profileFor, raycast,
-  type CharacterId, type Hex, type PlayerInfo, type RoomEvent, type RoomMessage, type StepResult,
+  ADDRESSES, FLAG, MATCH, NET, NETWORK, PLAYER, TICK_RATE, WEAPONS, direction, profileFor, raycast,
+  type CharacterId, type DuelState, type Hex, type PlayerInfo, type RoomEvent, type RoomMessage, type StepResult,
 } from '@killpot/shared'
+import { TEXT } from '../ui/text.ts'
 import type { Look, Quality } from '../look/index.ts'
 import { Avatar, loadModels } from './avatars.ts'
 import { Equipment } from './equipment.ts'
@@ -12,6 +13,7 @@ import { Net } from './net.ts'
 import { Predictor } from './predict.ts'
 import { Remotes } from './remotes.ts'
 import { getState, setState, type FeedItem, type GameState } from './store.ts'
+import type { ConnectedWallet } from '@killpot/solana/wallet'
 
 const FEED = 5
 const RETRIES = 6
@@ -30,6 +32,8 @@ export class Game {
   readonly remotes: Remotes
   readonly self = new Predictor()
   private readonly net = new Net()
+  /** Staked duels: the player's Solana wallet (Phantom), kept for a rematch. */
+  private wallet: ConnectedWallet | null = null
   private readonly renderer: WebGLRenderer
   private readonly scene: Scene
   private readonly camera: PerspectiveCamera
@@ -134,6 +138,33 @@ export class Game {
     this.net.send({ t: 'entered' })
   }
 
+  /** Staked duels, from a click: connect Phantom and ask the room for this player's stake transaction. */
+  async stake(): Promise<void> {
+    const stake = getState().duel?.stake
+    if (getState().duel?.phase !== 'staking' || !stake) return
+    setState({ staking: { ...getState().staking, busy: true, error: null, noWallet: false } })
+    try {
+      const { connectSolanaWallet } = await import('@killpot/solana/wallet')
+      this.wallet ??= await connectSolanaWallet(stake.network)
+      setState({ staking: { ...getState().staking, wallet: this.wallet.address } })
+      this.net.send({ t: 'stake', wallet: this.wallet.address })
+    } catch (e) {
+      const noWallet = (e as Error)?.name === 'NoWalletError'
+      setState({ staking: { ...getState().staking, busy: false, noWallet, error: noWallet ? null : stakeMessage(e) } })
+    }
+  }
+
+  /** The room sent this player's stake transaction: the wallet asks the player to approve it. */
+  private async signStake(tx: string): Promise<void> {
+    if (!this.wallet) return
+    try {
+      const signed = await this.wallet.signTransactionBase64(tx)
+      this.net.send({ t: 'staked', tx: signed })
+    } catch (e) {
+      setState({ staking: { ...getState().staking, busy: false, error: stakeMessage(e) } })
+    }
+  }
+
   set<K extends Setting>(key: K, value: GameState[K]): void {
     localStorage.setItem(`killpot.${key}`, typeof value === 'boolean' ? (value ? 'on' : 'off') : String(value))
     setState({ [key]: value })
@@ -156,6 +187,8 @@ export class Game {
   }
 
   private dropped(byRoom: boolean): void {
+    // The room closes a finished staked duel once its payout is out: keep the result on screen.
+    if (getState().duel?.phase === 'finished') { this.input.release(); return }
     this.empty()
     this.input.release()
     if (byRoom) {
@@ -259,7 +292,15 @@ export class Game {
       const write = (f: FeedItem) => (f.key === key ? { ...f, hash: e.hash } : f)
       setState({ feed: s.feed.map(write), records: s.records.map(write), killedBy: s.killedBy && write(s.killedBy) })
     } else if (e.e === 'duel') {
-      setState({ duel: e.duel })
+      const seat = e.duel.stake?.seats.find((x) => x.id === me.id)
+      const busy = seat?.status === 'signing' || seat?.status === 'sending'
+      setState({ duel: e.duel, ...(e.duel.stake && { staking: { ...s.staking, busy, error: seat?.status === 'failed' ? s.staking.error : null } }) })
+      // A staked duel stays connected after the end, until its payout (and KUB record) is known.
+      if (e.duel.phase === 'finished' && e.duel.stake && s.phase === 'break' && payoutKnown(e.duel.stake)) this.net.close()
+    } else if (e.e === 'stake-tx') {
+      void this.signStake(e.tx)
+    } else if (e.e === 'stake-error') {
+      setState({ staking: { ...s.staking, busy: false, error: e.reason } })
     } else if (e.e === 'start') {
       setState({ phase: 'play', results: null, records: [], feed: [], killedBy: null })
       this.input.lock()
@@ -267,7 +308,7 @@ export class Game {
       this.input.unlock()
       if (s.duel) {
         // Keep the one-round result visible until the user leaves it.
-        this.net.close()
+        if (!s.duel.stake || payoutKnown(s.duel.stake)) this.net.close()
         this.input.release()
         this.look.weapon.setVisible(false)
       }
@@ -464,4 +505,17 @@ export class Game {
     } else if (this.scale > 0.5) this.scale -= 0.2
     this.resize()
   }
+}
+
+/** The payout is final once it is paid or refunded and the KUB record is in (or failed, or there is nothing to record). */
+function payoutKnown(stake: NonNullable<DuelState['stake']>): boolean {
+  if (stake.status === 'failed') return true
+  if (stake.status !== 'paid' && stake.status !== 'refunded') return false
+  return !!stake.kubTx || !stake.payoutTx || !ADDRESSES[NETWORK].solanaLedger
+}
+
+function stakeMessage(e: unknown): string {
+  const m = `${(e as Error)?.name ?? ''} ${(e as Error)?.message ?? e}`
+  if ((e as { code?: number })?.code === 4001 || /reject|cancel|denied|declined/i.test(m)) return TEXT.duel.stakeCancelled
+  return TEXT.duel.stakeFailed
 }

@@ -6,8 +6,8 @@
 //
 // This file knows nothing about Cloudflare: it gets a storage, and step() says how long to wait until the next step.
 import { encodeFunctionData, keccak256, zeroAddress, type PublicClient, type TransactionSerializableLegacy } from 'viem'
-import type { Address, Hash, Hex, KillRecord } from '@killpot/shared'
-import { arenaAbi } from '@killpot/shared/abi'
+import type { Address, Hash, Hex, KillRecord, SolanaDuelRecord } from '@killpot/shared'
+import { arenaAbi, solanaLedgerAbi } from '@killpot/shared/abi'
 import { backoff, reasonOf } from './network.ts'
 
 export interface QueueStorage {
@@ -17,7 +17,11 @@ export interface QueueStorage {
   list<T>(options: { prefix: string; limit?: number }): Promise<Map<string, T>>
 }
 
-export type Action = ({ kind: 'kill' } & KillRecord) | { kind: 'close'; matchId: Hex; winner: Address | null }
+export type Action =
+  | ({ kind: 'kill' } & KillRecord)
+  | { kind: 'close'; matchId: Hex; winner: Address | null }
+  /** A duel staked and paid on Solana. matchId is the duel id. Goes to the ledger, not the arena. */
+  | ({ kind: 'solana'; matchId: Hex } & Omit<SolanaDuelRecord, 'duelId'>)
 
 interface Tx { nonce: number; raw: Hex; gasPrice: string; signedAt: number; sentAt: number; accepted: boolean; lost?: boolean }
 /** `hashes` has every version that was ever signed, newest first: any of them could be the one in a block. */
@@ -28,6 +32,8 @@ export interface QueueOptions {
   client: PublicClient
   account: { address: Address; signTransaction: (tx: TransactionSerializableLegacy) => Promise<Hex> }
   arena: Address
+  /** KillpotSolanaLedger, for 'solana' actions. */
+  ledger?: Address | null
   chainId: number
   storage: QueueStorage
   now?: () => number
@@ -40,7 +46,7 @@ const RESEND_AFTER = 30_000
 const RAISE_GAS_AFTER = 120_000
 const MAX_VERSIONS = 5
 const GAS_PRICE_TTL = 60_000
-const GAS_LIMIT = { kill: 100_000n, close: 80_000n } // measured: 61,000 and 47,000 at most
+const GAS_LIMIT = { kill: 100_000n, close: 80_000n, solana: 100_000n } // measured: 61,000, 47,000 and 54,000 at most
 
 export class TxQueue {
   private readonly o: Required<QueueOptions>
@@ -53,7 +59,7 @@ export class TxQueue {
   private running?: Promise<number | null>
 
   constructor(options: QueueOptions) {
-    this.o = { now: Date.now, log: (message) => console.log(`[chain] ${message}`), ...options }
+    this.o = { now: Date.now, log: (message) => console.log(`[chain] ${message}`), ledger: null, ...options }
   }
 
   /** Adds an action once: repeating it changes nothing. Returns false when it has no place on the chain. */
@@ -66,6 +72,7 @@ export class TxQueue {
   private async addNow(action: Action): Promise<boolean> {
     const { storage } = this.o
     if (action.kind === 'kill' && !action.killer && !action.victim) return false
+    if (action.kind === 'solana' && !this.o.ledger) return false
     const id = idOf(action)
     if (await storage.get(`id:${id}`)) return true
     // A match where no wallet ever played leaves nothing to close.
@@ -164,7 +171,7 @@ export class TxQueue {
 
   private async sign(job: Job, nonce: number, gasPrice: bigint): Promise<void> {
     const raw = await this.o.account.signTransaction({
-      type: 'legacy', chainId: this.o.chainId, to: this.o.arena, data: dataOf(job.action),
+      type: 'legacy', chainId: this.o.chainId, to: job.action.kind === 'solana' ? this.o.ledger! : this.o.arena, data: dataOf(job.action),
       nonce, gasPrice, gas: GAS_LIMIT[job.action.kind],
     })
     const isNew = job.tx?.nonce !== nonce
@@ -261,10 +268,16 @@ export class TxQueue {
 }
 
 function idOf(action: Action): string {
-  return action.kind === 'kill' ? `kill:${action.matchId}:${action.killIndex}` : `close:${action.matchId}`
+  return action.kind === 'kill' ? `kill:${action.matchId}:${action.killIndex}` : `${action.kind}:${action.matchId}`
 }
 
 function dataOf(action: Action): Hex {
+  if (action.kind === 'solana') {
+    return encodeFunctionData({
+      abi: solanaLedgerAbi, functionName: 'record',
+      args: [action.matchId, action.outcome, action.winner, BigInt(action.pot), action.solanaTx, action.network],
+    })
+  }
   if (action.kind === 'close') {
     return encodeFunctionData({ abi: arenaAbi, functionName: 'closeMatch', args: [action.matchId, action.winner ?? zeroAddress] })
   }
