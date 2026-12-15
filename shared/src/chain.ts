@@ -18,13 +18,21 @@ export interface ChainPort {
   newTicket(): Hex
   /** Which wallet used that ticket, or null if nobody has. */
   playerOfTicket(ticket: Hex): Promise<Address | null>
-  /** The game calls it in order and does not wait for the answer. */
-  recordKill(k: KillRecord): Promise<Hash>
-  closeMatch(matchId: Hex, winner: Address | null): Promise<Hash>
+  /**
+   * The game calls it in order and does not wait for the answer. It never throws.
+   * null means there is no link to show: nobody in the kill has a wallet, or the chain is down.
+   */
+  recordKill(k: KillRecord): Promise<Hash | null>
+  closeMatch(matchId: Hex, winner: Address | null): Promise<Hash | null>
   skinsOf(player: Address): Promise<number[]>
 }
 
 export type NetworkName = 'mainnet' | 'testnet'
+
+/** The network the whole game uses, server and client. CHAIN changes it, here and only here. */
+export const NETWORK: NetworkName = 'testnet'
+
+export const CHAIN_ID = { testnet: 25925, mainnet: 96 } as const satisfies Record<NetworkName, number>
 
 export interface Addresses { arena: Address | null; skins: Address | null; usdt: Address | null }
 
