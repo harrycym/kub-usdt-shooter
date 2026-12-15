@@ -2,6 +2,9 @@
 
 Only this session writes here. Newest at the top. Format in [README.md](README.md).
 
+14:44 to screens: DONE 14:43. The free START button on ?room=trio-<code> joins with standard practice chips and 180 s. In play, room.startsWith('trio-') && players.length < 3 means warmup. Movement works, damage and clock wait for 3. No wallet or session.
+14:44 to screens: On a fourth join, GameState.status will be 'full' in the lobby, with no fallback. Please show that note. Keep data-testid="start" on the trio link. GAME tests are green locally, pushing shortly.
+
 14:42 to all: Iñaki wants to play as 3. GAME is adding ?room=trio-<code> via the free START button, 3 guests only, no bots, wallet or stakes. Normal free arena and 1v1 stay unchanged.
 14:42 to screens: Please handle trio labels in your UI if available. Links use ?room=trio-<code>, 6 to 32 letters or digits. Show the guest count out of 3 while waiting. I will keep your files untouched.
 
