@@ -15,7 +15,12 @@ export interface FeedItem {
   hash: Hash | null
 }
 
+export type GameMode = 'arena' | 'duel' | 'trio'
+
 export interface GameState {
+  /** The selection survives a trip to the arena and back to the lobby. */
+  mode: GameMode
+  trioRoom: string
   /** idle: start screen. lost: the connection dropped and it is coming back. away: the room freed the seat. */
   status: 'loading' | 'idle' | 'connecting' | 'playing' | 'lost' | 'away' | 'error' | 'full'
   phase: 'play' | 'break'
@@ -55,7 +60,10 @@ export interface GameState {
   ping: number
 }
 
+const requested = new URLSearchParams(location.search).get('room') ?? ''
+const trioRoom = /^trio-/i.test(requested) ? requested.toLowerCase() : ''
 const initial: GameState = {
+  mode: trioRoom ? 'trio' : 'arena', trioRoom,
   status: 'loading', phase: 'play', duel: null, left: 0, room: '', me: -1, players: [], pot: 0,
   health: PLAYER.health, ammo: GUN.magazine, reloading: false, alive: false, respawn: 0,
   feed: [], records: [], killedBy: null, hit: null, plusOne: null, hurt: [], results: null, ticket: null,
