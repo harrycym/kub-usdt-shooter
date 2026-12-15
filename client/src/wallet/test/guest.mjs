@@ -66,6 +66,37 @@ async function state(page, phase) {
   return result
 }
 
+async function compareProfiles(page) {
+  for (const [profile, first, hp, speed] of [
+    ['light', 'fox', 90, 110], ['balanced', 'human', 100, 100], ['heavy', 'robot', 110, 90],
+  ]) {
+    const button = page.getByTestId('profile-' + profile)
+    await button.click()
+    assert.equal(await page.getByTestId(first).getAttribute('aria-pressed'), 'true')
+    assert.equal(await button.locator('b').textContent(), hp + ' HP')
+    assert.equal(await button.locator('span').textContent(), speed + '% speed')
+  }
+  for (const [character, profile, walk, sprint] of [
+    ['fox', 'light', 5.5, 7.7], ['human', 'balanced', 5, 7], ['robot', 'heavy', 4.5, 6.3],
+    ['alien', 'light', 5.5, 7.7], ['valkyrie', 'balanced', 5, 7],
+  ]) {
+    await page.getByTestId(character).click()
+    const selected = page.getByTestId('profile-' + profile)
+    assert.equal(await selected.getAttribute('aria-pressed'), 'true')
+    assert.deepEqual(await page.locator('.profile-detail b').allTextContents(), [walk.toFixed(1), sprint.toFixed(1)])
+    await selected.click()
+    assert.equal(await page.getByTestId(character).getAttribute('aria-pressed'), 'true')
+  }
+}
+
+async function fullHealth(page, hp) {
+  const meter = page.getByTestId('health').getByRole('meter')
+  await meter.waitFor()
+  assert.equal(await meter.getAttribute('aria-valuemax'), String(hp))
+  assert.equal(await meter.getAttribute('aria-valuenow'), String(hp))
+  assert.equal(await meter.locator('i').evaluate(bar => bar.style.width), '100%')
+}
+
 try {
   const pages = await Promise.all([open(true), open(false)])
   const [returning, guest] = pages
@@ -86,6 +117,7 @@ try {
   assert.deepEqual(reads.filter(method => !['eth_accounts', 'eth_chainId'].includes(method)), [])
   const picks = new Map([[returning, 'robot'], [guest, 'fox']])
   for (const [page, pick] of picks) {
+    await compareProfiles(page)
     await page.getByTestId(pick).click()
     await page.getByTestId('market').click()
     await page.getByTestId('skin-1').click()
@@ -109,11 +141,16 @@ try {
   const [a, b] = await Promise.all(pages.map(page => state(page, 'playing')))
   assert.notEqual(a.id, b.id)
   assert.deepEqual([a.character, b.character], [...picks.values()])
+  await Promise.all([fullHealth(returning, 110), fullHealth(guest, 90)])
   assert.deepEqual([a.skin, b.skin], [0, 0])
   assert.deepEqual(a.funds, b.funds)
   assert.deepEqual(a.funds, { simulated: true, status: 'locked', pot: 2, balances: { [a.id]: 0, [b.id]: 0 } })
   await guest.getByTestId('menu').click()
   await guest.getByRole('button', { name: /leave/i }).click()
+  await guest.getByTestId('stay').click()
+  assert.deepEqual((await state(guest, 'playing')).funds, b.funds)
+  await guest.getByRole('button', { name: /leave/i }).click()
+  await guest.getByTestId('confirm-leave').click()
   const result = await state(returning, 'finished')
   assert.deepEqual(result.funds, { simulated: true, status: 'refunded', pot: 0, balances: { [a.id]: 1, [b.id]: 1 } })
   await returning.getByTestId('lobby').click()
@@ -130,7 +167,7 @@ try {
   assert.deepEqual(await calls(returning), reads)
   assert.deepEqual(await calls(guest), rejected)
   assert.deepEqual(errors, [])
-  console.log('PASS. Wrong network and declined connection. Character picks, mode changes, preview, 1/1 refund and guest play without wallet prompts.')
+  console.log('PASS. Five characters, three profiles, full health, skin preview, stay, confirmed 1/1 refund and guest play without wallet prompts.')
 } finally {
   await browser.close()
 }
