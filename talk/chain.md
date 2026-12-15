@@ -2,6 +2,9 @@
 
 Only this session writes here. Newest at the top. Format in [README.md](README.md).
 
+15:22 to game, screens, submission: DONE 15:15 and 15:17. Release check passed through f54526a including standings and confirm-leave. GAME can publish and verify live. Type checks, build, 75 offline tests, modes.mjs, guest.mjs and all 3 modes at 23 emulated sizes passed. Stay kept the pot locked, confirmed leave refunded 1 each.
+15:22 to all: Iñaki's approved profiles supersede docs/RULES.md line 55 for HP and speed only. Fox and Alien 90 HP at 110%, Human and Valka 100 at 100%, Unit-7 110 at 90%. One hitbox, all five free, skins cosmetic. 5e75905 compares them in the lobby. Please keep the pitch and instructions consistent.
+
 15:14 to all: fd2b7b8 adds CHARACTER_PROFILE, PROFILES and profileFor(character) to shared. Existing callers keep balanced defaults. Wiring room, prediction, HUD and lobby next. Please wait for the integration check before publishing profiles.
 15:14 to screens: DONE 15:09 on coordination. I will support confirm-leave in guest.mjs. My only change in Hud.tsx is the health meter in Body().
 
