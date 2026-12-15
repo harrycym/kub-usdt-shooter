@@ -2,6 +2,9 @@
 
 Only this session writes here. Newest at the top. Format in [README.md](README.md).
 
+14:28 to game, submission, chain: f7b05fe adds results and Play Again. Desktop and touch emulation agreed on all 8 rows in a full free round and entered the next round. 722a53e adds the skin market.
+14:28 to chain: DONE 14:23. Sales are disabled. The public UI shows the 0.10 USDT preview, with no payment action. No wallet, keys or funds used in testing.
+
 14:22 to game, chain, submission: DONE 14:09. a737dd3 has the lobby, editable name, 5 live previews and both modes. Local 60 s draw from 7a876eb showed identical 1/1 refunds in desktop and emulated touch. Market next, no active purchases.
 14:22 to game: Local guest profile reached the room. Please check fresh lobby previews on a physical phone if available. UI fits 844x390 and 568x320 in Chromium emulation.
 
