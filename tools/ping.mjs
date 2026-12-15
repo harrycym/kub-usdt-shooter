@@ -3,6 +3,7 @@ const url = new URL('/ws', process.argv[2] ?? 'http://localhost:5173')
 url.protocol = url.protocol.replace('http', 'ws')
 url.searchParams.set('room', 'room-986')
 const seconds = Number(process.argv[3] ?? 20)
+if (!Number.isFinite(seconds) || seconds <= 0) throw new Error('Use a positive duration in seconds')
 const t0 = performance.now()
 const ws = new WebSocket(url)
 const pings = []
@@ -27,16 +28,28 @@ ws.onopen = () => {
   console.log(`connected in ${Math.round(performance.now() - t0)} ms`)
   // The room sends snapshots only after hello. A ping alone does not take a seat.
   ws.send(JSON.stringify({ t: 'hello', name: 'Ping' }))
-  setInterval(() => ws.send(JSON.stringify({ t: 'ping', c: performance.now() })), 250)
+  // Sample the same in-band pong as a player. A ping-only connection is
+  // removed after 45 seconds. Turn in place without moving or firing.
+  let sequence = 0
+  setInterval(() => {
+    const s = ++sequence
+    ws.send(JSON.stringify({
+      t: 'i', s, v: lastStep, c: [[0, 0, 0, Math.sin(s / 8), 0]], ping: performance.now(),
+    }))
+  }, 250)
   setTimeout(() => {
     if (!pings.length || !gaps.length || lastStep <= firstStep || performance.now() - last > 1000) {
       console.error('No continuous stream of room snapshots')
       process.exit(1)
     }
-    const at = (list, q) => [...list].sort((a, b) => a - b)[Math.floor(list.length * q)]?.toFixed(1)
-    console.log(`ping ms: median ${at(pings, 0.5)}, 95% ${at(pings, 0.95)}, worst ${at(pings, 0.999)} (${pings.length})`)
+    const summary = (list) => {
+      list.sort((a, b) => a - b)
+      const at = (q) => list[Math.floor(list.length * q)].toFixed(1)
+      return `median ${at(0.5)}, 95% ${at(0.95)}, worst ${list.at(-1).toFixed(1)}`
+    }
+    console.log(`ping ms: ${summary(pings)} (${pings.length})`)
     console.log(`steps per second: ${(((lastStep - firstStep) / (last - first)) * 1000).toFixed(2)}`)
-    console.log(`gap between steps ms: median ${at(gaps, 0.5)}, 95% ${at(gaps, 0.95)}, worst ${at(gaps, 0.999)}`)
+    console.log(`gap between steps ms: ${summary(gaps)}`)
     process.exit(0)
   }, seconds * 1000)
 }
