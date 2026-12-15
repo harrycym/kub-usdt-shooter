@@ -5,7 +5,7 @@
 // else it is signed again, and the contract itself rejects a kill it already has.
 //
 // This file knows nothing about Cloudflare: it gets a storage, and step() says how long to wait until the next step.
-import { encodeFunctionData, keccak256, zeroAddress, type LocalAccount, type PublicClient } from 'viem'
+import { encodeFunctionData, keccak256, zeroAddress, type PublicClient, type TransactionSerializableLegacy } from 'viem'
 import type { Address, Hash, Hex, KillRecord } from '@killpot/shared'
 import { arenaAbi } from '@killpot/shared/abi'
 import { backoff, reasonOf } from './network.ts'
@@ -26,7 +26,7 @@ interface Done { hash: Hash; ok: boolean }
 
 export interface QueueOptions {
   client: PublicClient
-  account: LocalAccount
+  account: { address: Address; signTransaction: (tx: TransactionSerializableLegacy) => Promise<Hex> }
   arena: Address
   chainId: number
   storage: QueueStorage

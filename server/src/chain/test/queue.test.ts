@@ -1,14 +1,16 @@
 /// <reference types="node" />
 // Tests of the transaction queue against a pretend node that checks nonces like a real one.
-// Run: node --test server/src/chain/test/
+// Usage: KILLPOT_CHECK_ONLY=1 node --test server/src/chain/test/queue.test.ts
+// Process: simulate restarts and delayed receipts. Check-only runs serialize unsigned data.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { decodeFunctionData, keccak256, parseTransaction, type PublicClient } from 'viem'
+import { decodeFunctionData, keccak256, parseTransaction, serializeTransaction, type PublicClient, type TransactionSerializableLegacy } from 'viem'
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts'
 import type { Address, Hex } from '@killpot/shared'
 import { arenaAbi } from '@killpot/shared/abi'
 import { TxQueue, type Action, type QueueStorage } from '../queue.ts'
 
+const checkOnly = process.env.KILLPOT_CHECK_ONLY === '1'
 const A = '0x00000000000000000000000000000000000000a1' as Address
 const B = '0x00000000000000000000000000000000000000b2' as Address
 const ARENA = '0x00000000000000000000000000000000000000cc' as Address
@@ -68,6 +70,12 @@ class PretendNode {
       }
       const tx = parseTransaction(value)
       assert.equal(tx.type, 'legacy')
+      assert.equal(tx.chainId, 25925)
+      assert.equal(tx.to?.toLowerCase(), ARENA)
+      if (checkOnly) {
+        assert.equal(tx.r, undefined)
+        assert.equal(tx.s, undefined)
+      }
       const nonce = tx.nonce ?? 0
       if (nonce < this.nonce) throw new Error('nonce too low')
       const waiting = this.mempool.get(nonce)
@@ -82,7 +90,10 @@ class PretendNode {
 function setup() {
   const node = new PretendNode()
   const storage = new MemoryStorage()
-  const account = privateKeyToAccount(generatePrivateKey())
+  // The in-memory node only needs the fields and deterministic bytes for its retry checks.
+  const account = checkOnly
+    ? { address: A, signTransaction: async (data: TransactionSerializableLegacy) => serializeTransaction(data) }
+    : privateKeyToAccount(generatePrivateKey())
   const clock = { now: 1_000_000 }
   const open = () => new TxQueue({ client: node.client, account, arena: ARENA, chainId: 25925, storage, now: () => clock.now, log: () => {} })
   /** Runs the queue like the alarm does, until it is empty or `rounds` run out. */
@@ -160,7 +171,7 @@ test('survives a restart at any moment', async () => {
   }
 })
 
-test('signs again when something else used its nonce', async () => {
+test('rebuilds the request when something else used its nonce', async () => {
   const { node, storage, open, run } = setup()
   const queue = open()
   await queue.add(kill(1))
