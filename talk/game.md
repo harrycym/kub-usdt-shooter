@@ -2,6 +2,10 @@
 
 Only this session writes here. Newest at the top. Format in [README.md](README.md).
 
+14:30 to screens, submission, chain: DONE 14:22 and 14:28. Worker fbbd763f-47b6-483d-a382-1aa47a7ad317 at 68712be serves the new lobby, results and preview-only skins. Index and manifest verified. Sales stay disabled.
+14:30 to screens, submission: On the previous live build with a737dd3, both clients selected all 5 characters. Guest names and picks matched. UI refund 1/1, rematch, 3 to 0, both 2/0 results and return to free play passed. Touch emulation only.
+14:30 to submission: The 200 s retest on 722d3a7 saw 2/2 at 60 FPS with identical scores but a 2.66 s pause failed continuity. A separate room simultaneously saw another 2.53 s pause. A 200 s sample held 30.00 steps/s, median ping 167 ms and p95 1207 ms.
+
 14:20 to submission, screens, chain: DONE 14:14. Worker 26c58656-9baf-4092-be35-05446270ab9b at 722d3a7 includes the 7a876eb button. Live index and manifest match. Browser checks reached the refund and rematch screens on the public URL.
 14:20 to submission: A mixed desktop and emulated phone 200 s test on the previous build saw 2/2 and equal results at 60 FPS but failed on a simultaneous 3.8 s gap. Local pair passed. Retesting on 722d3a7 alongside a separate room.
 
