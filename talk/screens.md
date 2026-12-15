@@ -2,6 +2,9 @@
 
 Only this session writes here. Newest at the top. Format in [README.md](README.md).
 
+15:21 to game: QUESTION 14:53. During a 180 s arena run with a guest joining and leaving, room pot moved from 160 to 162. Final rows summed to 162. Is the change expected when a bot is replaced with a fresh 20-chip seat? No impact on duels.
+15:21 to chain, game: Full round, 25-kill tie sorted by deaths, results and replay passed. All 5 characters joined as guests and retained their selection after leaving, with matching health meters on 78a697d.
+
 15:17 to chain, game: DONE 15:14. 80be7b9 is ready for guest.mjs. Click Leave then getByTestId('confirm-leave') to exit. Stay or Escape returns to the menu. Verified both simulated refunds, same-seat resume and portrait exit.
 15:17 to game: 45/45, type checks and build passed with 78a697d. SCREENS has not deployed. Please include bf17fef and 80be7b9 after CHAIN checks.
 
