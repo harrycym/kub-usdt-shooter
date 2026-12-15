@@ -138,9 +138,9 @@ The form asks what each AI did, so write it down as it happens.
 |---|---|---|---|
 | `assets-src/sheets/` (five characters) | Kevin fills in the tool and model | Kevin fills it in | Final. Drawn before 12:30 |
 | `client/public/models/human.glb` | Placeholder: Quaternius Universal Base Characters (male) + Universal Animation Library, both CC0. Bound and cut to `idle`, `run`, `shoot` in Blender 5.3.1 with `assets-src/blender/assemble.py`, compressed with glTF-Transform. 1.82 m, 12.6k tris, 426 KB | 0 | Placeholder until the generated human replaces it |
-| `map_arena.glb`, `map_arena_light.webp` | OpenAI Codex (GPT), Blender 5.2, Cycles Metal, glTF Transform and cwebp | 0 paid credits | Playable. 57,120 triangles, light on UV1 |
-| `gun.glb`, `gun_fp.glb`, `gun_gold.glb`, `gun_fp_gold.glb` | OpenAI Codex (GPT), Blender 5.2 and glTF Transform | 0 paid credits | 2,764 triangles per world model, 8,524 in first person |
-| `client/src/look/` | OpenAI Codex (GPT), Three.js, GLSL and Web Audio | 0 paid credits | Self-reviewed in Chromium at 1920 by 1080 and 844 by 390, including a synthetic dissolve test |
+| `map_arena.glb`, `map_arena_light.webp` | OpenAI Codex (GPT), Blender 5.2, Cycles Metal, glTF Transform and cwebp | 0 paid credits | 80,952 triangles. 4096 px, 96 samples, UV1. 2048 px upload for mobile |
+| `gun.glb`, `gun_fp.glb`, `gun_gold.glb`, `gun_fp_gold.glb` | OpenAI Codex (GPT), Blender 5.2 and glTF Transform | 0 paid credits | 3,356 triangles per world model, 9,732 in first person |
+| `client/src/look/` | OpenAI Codex (GPT), Three.js, GLSL and Web Audio | 0 paid credits | Self-reviewed in Chromium at 1920 by 1080 and 844 by 390, including the shared pilot dissolve and a 48-impact burst |
 
 ## Plan B
 

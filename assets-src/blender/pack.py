@@ -29,6 +29,9 @@ def pack(name):
         if name=='map_arena':
             assert all('TEXCOORD_1' in p['attributes'] for p in primitives)
             assert tris < 100000 and len(raw)<6000000
+            for p in primitives:
+                uv=data['accessors'][p['attributes']['TEXCOORD_1']]
+                assert uv['type']=='VEC2' and uv['count']==data['accessors'][p['attributes']['POSITION']]['count']
         else:
             assert {'muzzle','readout'} <= {n.get('name') for n in data['nodes']}
             assert tris <= (12000 if '_fp' in name else 5000) and len(raw)<1000000

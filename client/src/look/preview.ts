@@ -1,5 +1,7 @@
 import * as T from 'three'
 import { GUN, KEY, PLAYER, SPAWNS, newPlayerState, stepPlayer, raycast } from '@killpot/shared'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { createLook } from './index'
 
 const canvas = document.querySelector('canvas')!
@@ -22,6 +24,48 @@ let flying = false,
   pressed = false,
   clicked = false
 const keys = new Set<string>()
+let pilot: T.Group | undefined, mixer: T.AnimationMixer | undefined
+let loading = false
+// Optional test subject. Load the same pilot as the game, never a second copy
+// of the character art. Counters include it whenever it is visible.
+async function togglePilot() {
+  if (loading) return
+  if (pilot?.visible) {
+    look.audio.play('death', pilot.position)
+    look.audio.play('kill')
+    await look.fx.dissolve(pilot, 0x56deff)
+    return
+  }
+  if (!pilot) {
+    loading = true
+    try {
+      const manifest = await fetch('/models/manifest.json').then((r) => r.json())
+      const file = manifest.characters?.human?.file
+      if (!file) return
+      const actor = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('/models/' + file)
+      pilot = actor.scene
+      pilot.name = 'PreviewPilot'
+      mixer = new T.AnimationMixer(pilot)
+      const idle = actor.animations.find((c) => c.name === 'idle')
+      if (idle) mixer.clipAction(idle).play()
+      scene.add(pilot)
+    } catch (e) {
+      console.warn('Pilot unavailable', e)
+      return
+    } finally {
+      loading = false
+    }
+  }
+  const dir = camera.getWorldDirection(new T.Vector3())
+  dir.y = 0
+  dir.normalize()
+  const o = camera.position
+  const stop = raycast(o.x, o.y, o.z, dir.x, 0, dir.z, 4.8)
+  pilot.position.copy(o).addScaledVector(dir, Math.max(0.88, (stop?.distance ?? 4.8) - 0.53))
+  pilot.position.y -= PLAYER.eyes
+  pilot.rotation.y = player.yaw
+  pilot.visible = true
+}
 const views = [
   ...SPAWNS,
   { x: 0, y: 3, z: 7.4, yaw: Math.PI / 2 },
@@ -41,6 +85,7 @@ addEventListener('keydown', (e) => {
   keys.add(e.code)
   if (e.repeat) return
   if (/^Digit[1-8]$/.test(e.code)) go(Number(e.key))
+  if (e.code === 'KeyV') void togglePilot()
   if (e.code === 'KeyH') status.hidden = !status.hidden
   if (e.code === 'KeyF') {
     flying = !flying
@@ -121,16 +166,18 @@ function frame(now: number) {
       }
     }
   }
+  if (pilot?.visible) mixer?.update(dt)
   look.update(dt)
   look.render()
+  if (status.hidden && canvas.dataset.ready) return
   const info = renderer.info.render
   status.textContent = [
     mobile ? 'Mobile' : 'High',
     info.triangles + ' tris',
     info.calls + ' calls',
-    'WASD · F fly · Q/E height · 1 to 8 spawn · G gold · R reload · P quality · M mute · H hide',
+    'WASD · F fly · Q/E height · 1 to 8 spawn · G gold · V pilot/dissolve · R reload · P quality · M mute · H hide',
   ].join('   ')
-  canvas.dataset.ready = 'true'
+  if (!canvas.dataset.ready) canvas.dataset.ready = 'true'
 }
 renderer.setAnimationLoop(frame)
 if (import.meta.env.DEV) Object.assign(window, { preview: { go, look, scene, camera, renderer, frame } })

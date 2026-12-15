@@ -119,7 +119,8 @@ def mesh(name, atlas=False):
     base = data.uv_layers.new(name='Metal')
     for idx,w,h,uv in charts:
         for i,t in enumerate(uv):
-            base.data[idx+i].uv = (t[0]/2,t[1]/2)
+            pitch = 2 if atlas else .235
+            base.data[idx+i].uv = (t[0]/pitch,t[1]/pitch)
     if atlas:
         light = data.uv_layers.new(name='Light')
         charts.sort(key=lambda c: -c[2])
@@ -262,6 +263,108 @@ def turbine(side,z):
         box('white',side*22,y,z,.14,.13,6.2)
 
 
+def fittings():
+    # Shallow conduits along the playable perimeter. Their brackets, lenses and
+    # recessed service doors stay within the collision plane tolerance.
+    for s in (-1,1):
+        z=9*s
+        for i in range(3):
+            y=5.77+.145*i
+            beam('oxide' if i==1 else 'alloy',(-18,y,z-.042*s),(18,y,z-.042*s),.097,sides=8)
+        for j in range(12):
+            x=-16.5+3*j
+            box('seam',x,5.915,z-.045*s,.15,.5,.103,.037)
+            box('alloy',x,5.915,z-.094*s,.108,.48,.01)
+        for j in range(18):
+            x=-17+2*j
+            for y in [1.33,4.2]:
+                # Vents are recessed in the light painted wall cassettes.
+                box('seam',x+.46,y+.46,z-.081*s,.44,.264,.02,.04)
+                for k in range(4):
+                    box('iron',x+.46,y+.38+k*.055,z-.094*s,.38,.022,.01)
+                for a in [-1,1]:
+                    box('iron',x+a*.79,y+.45,z-.078*s,.032,.51,.029)
+                    box('alloy',x+a*.79,y+.18,z-.089*s,.071,.032,.017)
+        # Raised route and stair sides: a different cadence than the low passage.
+        for j in range(4):
+            x=s*4.089
+            z=5.5+j
+            box('seam',x,1.41,z,.015,.41,.64,.058,0)
+            for k in range(5):
+                box('iron',x+s*.008,1.279+.065*k,z,.005,.023,.58)
+            beam('jade',(s*4.091,1.95,z-.28),(s*4.091,2.25,z+.28),.012,.11)
+            box('white',x,2.58,z,.011,.034,.36)
+        for i in range(1,12):
+            h=(i+1)*.25
+            z=1.4+.4*i
+            x=s*15.981
+            box('seam',x,h*.5,z,.035,h-.06,.356,.06,0)
+            box('jade',x-.024*s,h*.5,z,.027,h-.16,.283,.05,0)
+            box('alloy',x-.038*s,h-.18,z,.038,.077,.18)
+        for j in range(7):
+            x=s*(5+2*j)
+            box('iron',x,2.802,5.977,1.98,.19,.05,.04)
+            for k in range(4):
+                box('seam',x-.69+.46*k,2.793,5.941,.21,.079,.027,.024)
+            box('iron',x,2.739,7.49,.21,.18,2.97,.042)
+            box('white',x,2.655,7.49,.105,.038,1.66)
+        # The lower passage and the vault have recessed service pipes.
+        for z in ([-5,-2.5,2.5] if s==1 else []):
+            face=1 if z==-2.5 else -1
+            for j in range(2):
+                beam('iron' if j==0 else 'alloy',(-4,.47+j*.12,z+face*.059),
+                     (4,.47+j*.12,z+face*.059),.078,sides=8)
+            for j in range(4):
+                box('iron',-3+j*2,.53,z+face*.06,.11,.28,.073)
+        # Box truss in the unoccupied space above each bank of lights.
+        for i in range(5):
+            x=s*(5+i*2.4)
+            for z in [-5.1,.74,5.32]:
+                beam('alloy',(x,6.14,z),(x+s*1.2,6.91,z),.13,.14)
+                beam('alloy',(x+s*1.2,6.91,z),(x+s*2.4,6.14,z),.13,.14)
+                box('iron',x+s*1.2,6.13,z,2.4,.115,.19)
+        # Vertical switchgear on the hall piers and narrow alignment lamps.
+        for z in [-3.75,3.75]:
+            for i in [-1,1]:
+                x=s*4.086
+                box('seam',x,4.96,z+i*.745,.02,1.41,.094)
+                for y in [4.41,5.52]:
+                    box('alloy',s*4.093,y,z+i*.745,.011,.113,.061)
+            for y in [1.02,2.25,4.6,5.86]:
+                for k in [-1,1]:
+                    beam('iron',(s*4.068,y,z+.62*k),(s*4.092,y,z+.62*k),.053,sides=6)
+        for j in range(5):
+            for z in [-7.17,1.91,5.49]:
+                x=s*(5.15+j*2.18)
+                box('seam',x,.008,z,.8,.008,.22,.041,1)
+                for k in range(7):
+                    box('iron',x+.104*(k-3),.016,z,.052,.01,.171)
+        # Thick pressure seals and diagonal cables behind the end windows.
+        for j in [-1,1]:
+            for y in [1.06,5.44]:
+                box('seam',s*18.18,y,j*4.48,.38,.17,8.99)
+                box('alloy',s*18.04,y,j*4.48,.155,.055,8.99)
+            for i in range(3):
+                z=j*(i*3+1.5)
+                for k in [-1,1]:
+                    beam('iron',(s*18.22,.81,z+1.38*k),(s*18.22,1.53,z+.64*k),.14,.27,.036)
+                    beam('iron',(s*18.22,5.74,z+1.38*k),(s*18.22,5.06,z+.64*k),.14,.27,.036)
+                box('white',s*18.048,1.19,z,.12,.031,.71)
+        for k in range(8):
+            x=s*(20.8+k*.41)
+            beam('iron',(x,-6,-9+k*.6),(x,11,6+k*.61),.1,sides=7)
+    # Projection rings and clamps sit on the glass housing.
+    for i in range(24):
+        a=i*tau/24
+        x,z=.725*cos(a),.725*sin(a)
+        beam('iron',(x,2.384,z),(x,2.426,z),.078,sides=8)
+    for s in [-1,1]:
+        for j in [-1,1]:
+            for y in [.58,1.91]:
+                box('alloy',s*.84,y,j*.51,.15,.1,.33,.03,0)
+                box('alloy',j*.51,y,s*.84,.33,.1,.15,.03)
+
+
 def hull():
     box('seam',0,-.105,0,36,.15,18)
     box('seam',0,7.14,0,36,.28,18)
@@ -397,11 +500,12 @@ def bake(obj):
         if target:
             o.rotation_euler=(V(xyz(target))-o.location).to_track_quat('-Z','Y').to_euler()
     for side in [-1,1]:
-        for x in [5.6,10.5,15.5]:
+        for x in [5,9.8,14.6]:
             for z in [-7,-1.8,3.6,7.32]:
-                light((side*x,5.96,z),215,2.3,(.76,.98,1))
+                light((side*x,5.96,z),195 if z==3.6 else 248,1.62,(.73,.97,1))
         for z in [-5,4]:
             light((side*19,5,z),820,3,(.48,.78,.94),(side*12,1,z))
+        light((side*11,2.5,7.6),83,1.4,(.59,.83,.94))
         light((side*1.5,3.3,0),124,1.6,(1,.41,.076))
         light((side*2.9,4.22,0),135,1.5,(.76,1,.98))
         light((side*2.25,2.94,-7),126,1.9,(.68,.89,1))
@@ -424,9 +528,11 @@ def bake(obj):
 if __name__=='__main__' and not os.getenv('GUN_ONLY'):
     clear()
     hull()
+    fittings()
     arena=mesh('Drydock',True)
     export('map_arena')
-    bake(arena)
+    if not os.getenv('SKIP_BAKE'):
+        bake(arena)
 
 
 def gauntlet(support):
@@ -512,6 +618,27 @@ def blaster(fp,gold):
             beam('alloy',(s*.044,y,-.154),(s*.044,y,-.149),.009,sides=6)
     for j in range(7):
         box('alloy',(j-3)*.011,.038,-.151,.006,.006,.003)
+    for sign in [-1,1]:
+        for i in range(4):
+            z=.009+i*.018
+            beam('seam',(sign*.086,.086,z),(sign*.086,.106,z-.006),.0045,.004)
+        for z in [-.047,.081]:
+            for y in [.06,.099]:
+                beam('alloy',(sign*.086,y,z),(sign*.089,y,z),.008,sides=6)
+                beam('seam',(sign*.089,y,z),(sign*.09,y,z),.004,sides=6)
+        box('seam',sign*.049,.163,.013,.017,.003,.055,.004,1)
+        box('mint',sign*.049,.165,.013,.005,.002,.047)
+        for i in range(4):
+            box('alloy',sign*.069,.055+i*.014,-.112,.015,.006,.024)
+        if fp:
+            for i in range(6):
+                z=.247+i*.023
+                box('seam',sign*.023,.165,z,.013,.005,.009,.002)
+            for y in [.039,.123]:
+                beam('seam',(sign*.044,y,-.155),(sign*.044,y,-.154),.005,sides=6)
+                beam('alloy',(sign*.044,y,-.156),(sign*.044,y,-.155),.002,sides=6)
+            for i in range(5):
+                box('grip',sign*.057,.06+.009*i,-.153,.005,.001,.002)
     if fp:
         gauntlet(False)
         gauntlet(True)

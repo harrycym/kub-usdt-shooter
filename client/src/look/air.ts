@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { detailPass } from './details'
 import { panel } from './finish'
 
 function stencils(scene: T.Scene) {
@@ -83,6 +84,7 @@ function loaders(scene: T.Scene) {
 
 export function atmosphere(scene: T.Scene, camera: T.Camera, glow: T.Texture, noise: T.Texture) {
   stencils(scene)
+  const details = detailPass(scene, noise, glow)
   const arms = loaders(scene)
   const mist = new T.InstancedMesh(
     new T.PlaneGeometry(),
@@ -178,6 +180,7 @@ export function atmosphere(scene: T.Scene, camera: T.Camera, glow: T.Texture, no
   }
   return (t: number, high: boolean) => {
     arms(t)
+    details(t, high)
     mist.material.uniforms.clock.value = t
     beam.material.uniforms.clock.value = t
     lights.count = mist.count = drops.count = 0

@@ -143,15 +143,26 @@ export function surface(root: T.Object3D, detail: T.Texture, light?: T.Texture) 
       m.emissiveIntensity = m.name === 'pot' ? 1.7 : 2.9
       return
     }
+    if (m.name === 'glass') {
+      m.transparent = true
+      m.opacity = 0.46
+      m.depthWrite = false
+      m.roughness = 0.145
+      m.metalness = 0.32
+    }
     if (light) {
       m.lightMap = light
       m.lightMapIntensity = 3.6
     }
     m.metalness *= 0.69
     m.roughness = Math.min(0.92, m.roughness * 1.54)
+    if (m.name === 'deck') {
+      m.roughness = 0.47
+      m.metalness = 0.55
+    }
     m.roughnessMap = detail
-    m.bumpScale = light ? 0.003 : 0.00062
-    m.customProgramCacheKey = () => (light ? 'plating' : 'gauntlet')
+    m.bumpScale = light ? 0.00185 : 0.00028
+    m.customProgramCacheKey = () => (m.name === 'deck' ? 'deck' : light ? 'plating' : 'gauntlet')
     m.onBeforeCompile = (shader) => {
       shader.fragmentShader = shader.fragmentShader.replace(
         '#include <color_fragment>',
@@ -161,6 +172,52 @@ export function surface(root: T.Object3D, detail: T.Texture, light?: T.Texture) 
         diffuseColor.rgb *= vec3(.94,1.,.98) * (patina * 1.15 - .12);
       `,
       )
+      if (m.name === 'deck') {
+        // Mirror the finite overhead strips at the correct parallax on the
+        // wet floor. One grid lookup covers both halls, with no screen pass.
+        shader.vertexShader =
+          'varying vec3 deckPoint;\n' +
+          shader.vertexShader.replace(
+            '#include <project_vertex>',
+            `
+          #include <project_vertex>
+          deckPoint=(modelMatrix*vec4(transformed,1.)).xyz;
+        `,
+          )
+        shader.fragmentShader =
+          'varying vec3 deckPoint;\n' +
+          shader.fragmentShader
+            .replace(
+              '#include <roughnessmap_fragment>',
+              `
+          #include <roughnessmap_fragment>
+          float damp = 1. - smoothstep(.4,.76,texture2D(roughnessMap,deckPoint.xz*.125).g);
+          roughnessFactor=mix(roughnessFactor,.115,damp*.87);
+          diffuseColor.rgb*=1.-.29*damp;
+        `,
+            )
+            .replace(
+              '#include <opaque_fragment>',
+              `
+          #ifdef USE_ENVMAP
+            vec3 eye=cameraPosition-deckPoint;
+            vec2 ceiling=deckPoint.xz-eye.xz*(6.19-deckPoint.y)/max(.05,eye.y);
+            float col=clamp(floor((abs(ceiling.x)-5.)/2.4+.5),0.,5.);
+            float across=abs(abs(ceiling.x)-(5.+col*2.4));
+            vec4 rows=abs(ceiling.y-vec4(-6.9,-1.8,3.6,7.32));
+            float along=min(min(rows.x,rows.y),min(rows.z,rows.w));
+            float blur=.16+roughnessFactor*2.9;
+            vec2 miss=max(vec2(across,along)-vec2(.225,1.27),0.);
+            float gleam=exp(-dot(miss,miss)/(blur*blur));
+            float facing=clamp(normalize(eye).y,0.,1.);
+            float fresnel=.045+.955*pow(1.-facing,5.);
+            float sameHall=step(16.,ceiling.x*deckPoint.x);
+            outgoingLight+=vec3(.77,.98,1.)*gleam*fresnel*sameHall*(.18+1.5*damp)*(.12/blur);
+          #endif
+          #include <opaque_fragment>
+        `,
+            )
+      }
       if (!light) {
         // Fixed soft boxes in view space keep the tool legible at any heading.
         shader.fragmentShader = shader.fragmentShader.replace(
@@ -169,8 +226,8 @@ export function surface(root: T.Object3D, detail: T.Texture, light?: T.Texture) 
           vec3 key = normalize(vec3(-.45,.84,.3));
           float edge = pow(1.-max(0., dot(normal,normalize(vViewPosition))),3.);
           float spec = pow(max(0.,dot(normal,normalize(key+normalize(vViewPosition)))),16.);
-          outgoingLight += diffuseColor.rgb * (.36 + .94*max(0.,dot(normal,key)));
-          outgoingLight += vec3(.57,.81,.84) * (.16*edge + .42*spec);
+          outgoingLight += diffuseColor.rgb * (.28 + .97*max(0.,dot(normal,key)));
+          outgoingLight += vec3(.57,.81,.84) * (.15*edge + .52*spec);
           #include <opaque_fragment>
         `,
         )
@@ -193,18 +250,18 @@ export function environment(scene: T.Scene, renderer: T.WebGLRenderer) {
   scene.fog = new T.FogExp2(0x456267, 0.027)
   const key = new T.DirectionalLight(0xeaffff, 0.59)
   key.position.set(-3, 8, 4)
-  const fill = new T.HemisphereLight(0xcefbff, 0x476462, 0.51)
   // A constant diffuse irradiance term for unbaked actors, including mobile.
   const probe = new T.LightProbe()
-  probe.sh.coefficients[0].set(0.72, 0.89, 0.88)
+  probe.sh.coefficients[0].set(0.89, 1.02, 1.0)
+  probe.sh.coefficients[1].set(0.29, 0.37, 0.39)
   scene.add(probe)
   let target: T.WebGLCubeRenderTarget | undefined
   return (high: boolean) => {
     if (!high) {
-      scene.remove(key, fill)
+      scene.remove(key)
       return
     }
-    scene.add(key, fill)
+    scene.add(key)
     if (!target) {
       target = new T.WebGLCubeRenderTarget(128, {
         generateMipmaps: true,

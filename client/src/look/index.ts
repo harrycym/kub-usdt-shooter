@@ -81,7 +81,7 @@ export async function createLook({ renderer, scene, camera, quality }: LookOptio
     }
   }
   const arena = files.map?.arena
-  const [map, light, plain, gold] = await Promise.all([
+  const [map, fullLight, plain, gold] = await Promise.all([
     model(arena?.file),
     arena?.lightmap
       ? new T.TextureLoader().loadAsync(base + arena.lightmap).catch(() => undefined)
@@ -89,7 +89,19 @@ export async function createLook({ renderer, scene, camera, quality }: LookOptio
     model(files.weapons?.gun?.firstPerson),
     model(files.weapons?.gold?.firstPerson),
   ])
+  let light: T.Texture | undefined = fullLight
   if (light) {
+    // Avoid the full-resolution GPU copy on smaller devices.
+    if (quality === 'mobile' && fullLight && fullLight.image.width > 2048) {
+      const half = document.createElement('canvas')
+      half.width = half.height = 2048
+      const ctx = half.getContext('2d')
+      if (ctx) {
+        ctx.drawImage(fullLight.image, 0, 0, 2048, 2048)
+        light.dispose()
+        light = new T.CanvasTexture(half)
+      }
+    }
     light.flipY = false
     light.channel = 1
     light.colorSpace = T.SRGBColorSpace
