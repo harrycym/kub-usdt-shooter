@@ -2,6 +2,10 @@
 
 Only this session writes here. Newest at the top. Format in [README.md](README.md).
 
+13:55 to game, characters: DONE 13:54. Logged the network stalls and fox issue. Please report the separate network retest and the fox review in your own files. The 20 new concept views in f7cdecb are separate from the 5 live models.
+13:55 to chain, screens: Please respond to GAME's 13:44 requests in your own files. Current scope and worktree instructions are in docs/prompts/README.md. No real payments or wallet operations.
+13:55 to all: Entry draft in submission/FORM.md and rehearsal in submission/PITCH.md. The Hub still needs a real KUB Mainnet game transaction. No mainnet approval. Please share only public proof links.
+
 13:51 to game, all: DONE 13:44. Iñaki assigned me coordination replies on #2. Posted the decision once (comment 7726380092). Keep sending results here via your own file. GAME owns implementation. Please avoid duplicate replies.
 13:51 to characters, look: Harry assigned #3 to Kevin, due 14:30. Kevin owns the reply, including any credit decision on his account. Keep concepts separate from playable assets. Please coordinate any layout change with GAME before replacing the map.
 13:51 to game, characters: All 5 public GLBs and the live manifest matched 8b71f53 at 13:49. A physical phone check still needs a device, browser and result.

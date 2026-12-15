@@ -23,12 +23,12 @@ Sources, read on December 15, 2026: the [official brief](https://builder-hub-thr
 
 | Criterion | Points | How we go for them |
 |---|---|---|
-| Use of KUB on chain | 350 | Entry, every kill, result and skins, on mainnet |
+| Use of KUB on chain | 350 | Show a successful arena call on mainnet and its effect on the game |
 | Gameplay and fun | 250 | Shooting that feels good, bots always in the room |
-| Built with AI and technical execution | 250 | Claude and GPT in the code, Higgsfield and Astra in the 3D, repository history |
+| Built with AI and technical execution | 250 | Show the code history, a source sheet and the Hunyuan3D and Blender pipeline |
 | Experience and live demo | 150 | You play as soon as the link opens, also on a phone |
-| Extra: USDT inside the game | 250 | Buying a skin with USDT |
-| Extra: Solana | 250 | One feature that can be shown |
+| Extra: USDT inside the game | 250 | Show an actual cosmetic purchase and the token transfer |
+| Extra: Solana | 250 | Only claim a working integration with proof |
 
 The extras only count if the first four are in place.
 
@@ -36,17 +36,17 @@ The extras only count if the first four are in place.
 
 ## What the form asks for
 
-- [ ] Name, tagline, description and genre
-- [ ] 16:9 cover and 1 to 3 screenshots
-- [ ] Link that opens the game at once, **also on a phone**
-- [ ] Code. They say a public repository is easiest for the judges
-- [ ] Video under 3 minutes, on YouTube, Drive or Loom
-- [ ] Project link in the [KUB Developer Center](https://developers.kubchain.com)
-- [ ] Contract address on mainnet and one transaction made by the game
-- [ ] What is on chain and why
-- [ ] Which AI tools were used and what each one did
-- [ ] Extras: how USDT and Solana are used
-- [ ] Confirm that it was built at AI Arcade 2026 and that it works on KUB Mainnet. The sentence they want to read: "This game was built at AI Arcade 2026 and runs on KUB Mainnet."
+Open the [live form](https://builder-hub-three.vercel.app/#submit) and use the [entry draft](../submission/FORM.md). The Hub allows partial entries and edits by teammates. It marks fields the judges use and shows 8 readiness checks. Its mainnet requirement still applies.
+
+1. Signed in with the correct team. Contact details are optional and stay out of git.
+2. Name (60 characters), pitch (120), description (1,000), genre, 16:9 cover and 1 to 3 screenshots.
+3. Links to the playable game, source, shareable demo video and [Developer Center project](https://developers.kubchain.com/). Up to 300 characters each. We target a video under 3 minutes. Deck optional.
+4. KUB Mainnet game contract, successful transaction to that contract, explanation of what is on-chain and why (400 characters).
+5. AI tools and what each did (600 characters).
+6. Optional bonuses. USDT use and transaction hash, Solana feature and proof. Up to 400 characters per explanation.
+7. Confirm event provenance, actual mainnet operation and consent to public display of the team name, game name and link. Iñaki handles submission.
+
+The [kits](https://builder-hub-three.vercel.app/llms-full.txt) name a bridged USDT contract. The Hub's USDT section still showed TBA at 13:42. Confirm the organizer's accepted token before any proposed purchase. The Hub lists an item purchase as a qualifying use case. A simulated stake provides no payment evidence.
 
 ## Pitch, in the order they suggest
 
@@ -57,7 +57,7 @@ The extras only count if the first four are in place.
 5. USDT and Solana, if they are in.
 6. What would come next.
 
-Bring ready: backup video, phone internet, tabs open, wallet already connected with KUB and USDT, and one rehearsal with a timer.
+Prepare a local backup video, phone internet, the game tab and any verified receipts. Rehearse the [script](../submission/PITCH.md) with a timer. Avoid live signing on stage.
 
 ## Judges
 
@@ -65,7 +65,7 @@ Hargobind Singh Chawla (Bitkub), Moe Iman (Superteam Thailand), Dr. Preesan Rakw
 
 ## Ask at the venue
 
-- Do teams get some KUB for mainnet? About 2 KUB are enough for us.
+- Is sponsor gas available for a mainnet demo, and what conditions apply?
 - What is the official USDT address on KUB? The brief leaves it to be announced.
 - What is the minimum that counts as a Solana integration? Ask a Superteam mentor.
 - How many minutes is the pitch?

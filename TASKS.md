@@ -15,7 +15,7 @@ Each person edits only their own section, so git has no conflicts. Tick what is 
 - [x] The characters are the five of Kevin's concept sheets, in `assets-src/sheets/`: human, robot, fox, alien and valkyrie. They were drawn before 12:30 and the README says so (Iñaki, Dec 15)
 - [x] Harry joins the team, and everything moves to his repository (Iñaki, Dec 15, 13:00)
 - [x] [Separate 1v1 duel](https://github.com/harrycym/kub-usdt-shooter/issues/2#issuecomment-7725855103). Harry and [Kevin](https://github.com/harrycym/kub-usdt-shooter/issues/2#issuecomment-7726001645) support the design. Iñaki approved **simulation only** at 13:44 Bangkok. Mock 1 USDT per player, 2 to the winner. No keys, real funds or mainnet.
-- [ ] At 16:00 Bangkok, keep the simulation only if the complete flow works. Otherwise use chips and skins. GAME reports the outcome once on #2.
+- [ ] At 16:00 Bangkok, keep the simulation only if the complete flow works. Otherwise use chips and skins. Submission reports the outcome once on #2 using GAME evidence.
 - [x] The repository becomes public at submission
 
 ## Before 12:30
@@ -73,7 +73,10 @@ Screens:
 
 Submission:
 
-- [ ] Form texts
+- [x] [Form copy](submission/FORM.md). Compare against the [Hub](https://builder-hub-three.vercel.app/#submit). Missing evidence is labeled.
+- [x] [Pitch and 5 judge questions](submission/PITCH.md). Rehearsal and stage timing still pending.
+- [ ] Collect a physical phone result, team/project confirmation, verified mainnet game receipt and judge-accessible links. See [evidence](README.md#submission-checklist).
+- [ ] Confirm Kevin and Harry reviewed the personal commit metadata before making the repository public.
 
 ## Kevin: everything players see
 
@@ -106,8 +109,8 @@ Submission:
 
 ## All, at the end
 
-- [ ] Pitch script
-- [ ] First submission sent at 16:00, even if things are missing
+- [x] [Pitch script](submission/PITCH.md). Run the timed rehearsal separately.
+- [ ] Review the draft with Iñaki at 16:00. Only confirm mainnet use with proof. Iñaki submits.
 - [ ] Try the link on a phone that is not yours
 - [ ] Final submission before 17:40
 - [ ] Rehearsal with a timer

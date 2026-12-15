@@ -4,27 +4,35 @@ Based on the [official brief](EVENT.md). Whatever Iñaki, Kevin and Harry decide
 
 ## What has to be seen
 
-Someone opens the link, on a computer or a phone, and is shooting within seconds. If they connect a wallet, their entry and every kill are recorded on KUB Mainnet and can be seen on KUB Scan. With USDT they buy a skin, and they wear it in the match.
+The public link opens the free arena without a wallet. The submission target is a verified arena event on KUB Mainnet and, if separately approved and proven, a cosmetic purchase with USDT. Check the [evidence](../README.md#submission-checklist) before describing either as live.
 
 The battle feels like The Forge Arena; the lobby, the market and the end of the match, like Mini Royale. What we take from each one is in [GAMES.md](GAMES.md). The map, the weapon, the light and the sound follow the Hollow Wake method with GPT-6.3 Astra: [HOLLOW-WAKE.md](HOLLOW-WAKE.md).
 
 ## Build order
 
-1. A first person room with grey dummies, bots with simple rules and one kill recorded on mainnet.
-2. Phone controls.
-3. Weapon with hands, map and characters. The dead dissolve into particles.
-4. Lobby, market and end of match, kept simple. In the market you buy a skin with USDT (250 extra points).
-5. Solana (250 extra points), only if everything above works at 16:00.
-
-**For "what comes next" in the pitch:** skin resale between players, hardcore mode, custom rooms and 1 real USDT per kill. None of it is built today.
-
-Bots are not decoration. The judges will open the link on their own, and an empty room cannot be scored.
+1. Protect guest play, real phone controls and a working link for the judges. Keep bots in empty seats.
+2. Collect actual evidence for the KUB and AI criteria. A testnet configuration does not establish a deployment. The team needs a separate human decision before any mainnet operation.
+3. Develop the mock duel alongside the free game. Keep wallet and simulation paths separate.
+4. Finish the cover, gameplay screenshots, video, [form](../submission/FORM.md) and [pitch](../submission/PITCH.md). Consider extra integrations only after the 4 core criteria are covered.
 
 ## What moves on each kill
 
-**Proposal, still to be confirmed by both: free game chips with no value.** Each player gets 20 on entry, and each kill moves 1 from the victim to the killer, on mainnet. They cannot be bought, cashed out or sent to another wallet.
+A guest starts with 20 chips. A kill moves 1 chip if the victim has a positive balance. The room counter adds the current players' chips, so a new seat can change the total. Chips have no monetary value. A normal round lasts 180 seconds. Kills rank first and fewer deaths break a tie.
 
-Real USDT is only used to buy skins, which give no advantage. That way we compete for the 250 USDT points and nobody bets money. The reason is in [IDEA.md](IDEA.md), "Real money".
+The cosmetic shop is the proposed USDT bonus path. The [Hub](https://builder-hub-three.vercel.app/#brief) gives an item purchase as an example. A duel is unnecessary for that criterion. A confirmed token transfer for a usable item would support the claim.
+
+## Duel simulation
+
+[Harry's brief](https://github.com/harrycym/kub-usdt-shooter/issues/2#issuecomment-7725855103) and [Iñaki's decision](https://github.com/harrycym/kub-usdt-shooter/issues/2#issuecomment-7726380092) define the scope. Separate 1v1 mode. First to 3 kills or 60 seconds. Each player commits 1 mock USDT and a winner receives 2 mock USDT. No real funds, wallet prompts, private keys, signing or chain calls.
+
+| Owner | Evidence to return in their own talk file |
+|---|---|
+| GAME | 2 distinct players in an isolated round. Both see the same server result. Check a score finish, time finish, tie, disconnect and timeout. |
+| CHAIN | Local mock balances only. Check 2 in, 2 out, no double credit, return of each player's mock entry on no result and recovery for a lone player. |
+| SCREENS | A separate, clearly labeled simulation. Show waiting, result, refund when applicable, and a way back to free play. |
+| Submission | At 16:00 Bangkok, check the full flow and report the decision once on #2. Without end-to-end evidence, present chips and skins. Omit unverified purchases. |
+
+The [GAME handoff](../talk/game.md) owns the integration details. A simulated outcome is ineligible as proof of a mainnet game transaction or USDT utility. Harry's original 16:30 real duel target has no spending approval.
 
 ## Parts
 
@@ -37,8 +45,8 @@ Real USDT is only used to buy skins, which give no advantage. That way we compet
 | Multiplayer | Our own room server on Cloudflare Workers and Durable Objects | Free, runs next to the page and needs no other account. The room logic does not depend on Cloudflare |
 | Contracts | Solidity, Hardhat 2, OpenZeppelin 5.0.2 | What the event guides use |
 | Wallet | wagmi and viem, with the wallets in the event guide | viem already includes the network: `bitkub` |
-| Map, weapon, light, effects and sound | GPT-6.3 Astra with Blender and Three.js, run by Kevin | The method in [HOLLOW-WAKE.md](HOLLOW-WAKE.md) |
-| Characters and cover | Hunyuan3D and Blender on Kevin's computer. Higgsfield only for the cover | The whole brief is in [ASSETS.md](ASSETS.md) |
+| Map, weapon, light, effects and sound | Codex with Blender and Three.js | The method in [HOLLOW-WAKE.md](HOLLOW-WAKE.md) |
+| Characters and cover | Hunyuan3D and Blender on Kevin's computer. Kevin owns the cover | The whole brief is in [ASSETS.md](ASSETS.md) |
 
 Versions on December 15: three 0.187.0, vite 8.4.3, wrangler 4.173.1, `@cloudflare/vite-plugin` 2.0.3, `@cloudflare/workers-types` 5.20261211.1, viem 2.58.13, wagmi 3.7.12, typescript 7.0.2, react 19.3.1, hardhat 2.30.0.
 
@@ -109,8 +117,8 @@ The game creates the renderer, the scene and the camera, and calls `update` and 
 interface ChainPort {
   newTicket(): Hex                                    // one per connection
   playerOfTicket(ticket: Hex): Promise<Address | null> // which wallet used it
-  recordKill(k: { matchId: Hex; killIndex: number; killer: Address | null; victim: Address | null }): Promise<Hash>
-  closeMatch(matchId: Hex, winner: Address | null): Promise<Hash>
+  recordKill(k: { matchId: Hex; killIndex: number; killer: Address | null; victim: Address | null }): Promise<Hash | null>
+  closeMatch(matchId: Hex, winner: Address | null): Promise<Hash | null>
   skinsOf(player: Address): Promise<number[]>
 }
 ```
@@ -148,7 +156,7 @@ In the pitch we say it as it is: the server decides the kills and the chain keep
 - **`legacy` transactions.** The network has no EIP-1559. Read `gasPrice` from the chain, do not hardcode it.
 - **Compile for `istanbul`**, with Solidity 0.8.24 and OpenZeppelin 5.0.2. Mainnet rejects `PUSH0`, `MCOPY` and `TSTORE`; testnet accepts them, so the failure would stay hidden until the end.
 - **Careful with the RPC limit.** At the venue we all share one IP, and abuse blocks everyone (error 403, "1006"). Poll every 12 seconds, group reads with Multicall3 (`0xcA11bde05977b3631167028862bE2a173976CA11`; viem does not include it for this network, so pass it in) and back off on a 403 or a 429.
-- **We spend as little as possible: about 1.5 KUB in total.** That is an estimate with about 0.002 KUB per kill. Measure the real gas on testnet first. The server wallet holds about 1 KUB and the test player about 0.5.
+- **No spending is approved.** Obtain a measured estimate and a separate human decision for any proposed mainnet operation. Earlier estimates are planning figures only.
 
 **USDT.** The event guide gives `0x21CdC3706B8C7B1836Df0E533Dd884069521350B`. On chain it is called USDT and has **6 decimals**. Do not use it until the organizers confirm the official address. Its `approve` returns nothing, so use `SafeERC20`, and set it to 0 before changing it. Order: balance, approval, payment, confirmation, and only then the skin is delivered. The first skin costs 0.10 USDT.
 
@@ -160,19 +168,16 @@ Wallet guide: https://builder-hub-three.vercel.app/llms-full.txt, part "kub-wall
 
 ## Schedule
 
-| Time | Iñaki: game, chain and screens | Kevin: everything players see |
-|---|---|---|
-| Before 12:30 | Accounts, wallet and questions | Blender, Higgsfield and his AI ready |
-| 12:45 | Base pushed: everything runs, even if it is grey. Bare link before 13:00 | First version of the map and first character image |
-| 13:15 | Contracts with tests | First version of the look inside the game |
-| 13:30 | You can play against bots | The pilot character moves inside the game |
-| 14:00 | The link has the playable game. One kill on testnet | Gold weapon |
-| 14:15 | Lobby and market | Look complete. The second pass starts |
-| 15:00 | One real kill on mainnet. Playable on a phone | Robot and fox |
-| 15:30 | A skin bought with USDT | Second pass finished. Cover and screenshots |
-| 16:00 | **First submission sent, even if things are missing** | **Cover and screenshots in the form** |
-| 16:30 | Nothing new goes in, only fixes | Video recorded |
-| 17:15 | Final submission, tested from another phone | Pitch rehearsed against a timer |
-| 17:40 | Closed | Closed |
+December 15, Bangkok time. These are targets. [Tasks](../TASKS.md) and [submission evidence](../README.md#submission-checklist) track actual completion.
 
-If there is no kill on mainnet at 15:00, cut characters and extras, never that.
+| Time | Check |
+|---|---|
+| 14:00 | Verify guest play and whether an arena receipt exists. Flag any missing app, team or chain evidence. |
+| 14:30 | Kevin's [art brief](https://github.com/harrycym/kub-usdt-shooter/issues/3). Keep concept art separate from the working models. |
+| 15:00 | Check Developer Center project, team roster, physical phone play and KUB evidence. If mainnet is still blocked, raise it with the team. |
+| 15:30 | Assemble final cover and gameplay shots. Review the form with Iñaki. |
+| 16:00 | Decide the duel fallback. Have the first entry ready for Iñaki. Never confirm unverified mainnet operation. |
+| 16:30 | Freeze features. Check Kevin's backup video and signed-out access. |
+| 17:15 | Rehearse with a timer. Check final links on a second phone and verify the saved entry. |
+| 17:40 | Submissions and edits close. |
+| 18:00 | Final 30 announced. Be ready to pitch. |

@@ -1,5 +1,23 @@
 # Start
 
+## Current handoff for Iñaki's sessions
+
+December 15, 13:55 Bangkok. Use GPT in Codex. The 12:30 prompts below document the original split. The [duel decision](../PLAN.md#duel-simulation) and [GAME messages](../../talk/game.md) take priority. Read AGENTS.md, TASKS.md and all of talk/ after syncing a clean worktree. If someone already owns the session, continue there. Submission handles coordination replies on #2.
+
+**CHAIN**
+
+```text
+Work in ~/.worktrees/killpot/chain. Check the branch and local edits. If clean, run git pull --rebase origin main. Read AGENTS.md, docs/RULES.md, TASKS.md, docs/PLAN.md and talk/. Acknowledge GAME's 13:44 request in talk/chain.md. Own only the local simulated balance logic in your chain area. Agree on the interface with GAME first. Demonstrate a winner, a tie, a lone player timeout, disconnects and duplicate result protection. No wallet, keys, transfers, deployment or mainnet. Leave the existing arena and skin contracts alone. Report evidence in talk/chain.md.
+```
+
+**SCREENS**
+
+```text
+Work in ~/.worktrees/killpot/screens. Check the branch and local edits. If clean, run git pull --rebase origin main. Read AGENTS.md, docs/RULES.md, TASKS.md, docs/PLAN.md and talk/. Acknowledge GAME's 13:44 request in talk/screens.md. Own client/src/ui/ only. Keep guest START available. Coordinate the optional duel state with GAME before enabling a separate simulation entry. Show mock amounts, waiting, result and return to the free arena. No wallet prompts, real stakes or changes in GAME files. Report desktop and touch evidence separately in talk/screens.md.
+```
+
+## Original kickoff
+
 At 12:30, each person opens their sessions and pastes the message for their row. The full prompt is in its own file: the AI reads it by itself.
 
 | | Prompt | With | When | Who |

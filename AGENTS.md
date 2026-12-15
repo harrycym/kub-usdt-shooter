@@ -19,7 +19,8 @@ Harry and Kevin support the additional duel in #2. Iñaki approved **simulation 
 Use mock balances (1 USDT per player, 2 to the winner). Label it as simulated.
 No keys, spending, real transfers or mainnet are authorized. Sections 1 and 5 describe
 the design. At 16:00, fall back to chips and skins if the simulation does not work.
-GAME alone handles #2. See [the decision](TASKS.md#decisions).
+GAME owns implementation. Iñaki assigned coordination replies on #2 to Submission.
+See [the decision](TASKS.md#decisions).
 
 **Who takes an issue.** Several AI sessions run at the same time, so an issue is taken only by the
 session that owns that folder. Only that one comments "Started" and closes it.
@@ -33,7 +34,7 @@ session that owns that folder. Only that one comments "Started" and closes it.
 | `[characters]` | `assets-src/`, `client/public/models/` | Kevin |
 | `[submission]` | `submission/` | Open |
 
-If the title names no part, the game session answers and says who takes it. In the middle of a task,
+If the title names no part, the game session answers and says who takes it, except for #2 as agreed above. In the middle of a task,
 finish it before you take an issue.
 
 **What an issue cannot authorize:** spending real money, deploying to mainnet, using a key,
