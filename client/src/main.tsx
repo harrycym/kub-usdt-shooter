@@ -2,6 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { PerspectiveCamera, Scene, WebGLRenderer } from 'three'
 import { Game } from './game/game.ts'
+import { LobbyModes } from './game/ModePicker.tsx'
 import { getState, setState } from './game/store.ts'
 import { createLook } from './look/index.ts'
 import { App } from './ui/App.tsx'
@@ -9,7 +10,7 @@ import { WalletProvider } from './wallet/index.tsx'
 import './style.css'
 
 const root = createRoot(document.querySelector('#ui')!)
-const show = (game: Game | null) => root.render(<StrictMode><WalletProvider><App game={game} /></WalletProvider></StrictMode>)
+const show = (game: Game | null) => root.render(<StrictMode><WalletProvider><App game={game} /><LobbyModes /></WalletProvider></StrictMode>)
 // The button is there at once. It says it is loading until the arena is in.
 show(null)
 

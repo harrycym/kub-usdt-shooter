@@ -82,7 +82,7 @@ export class Game {
 
   /** Call it from a click: that is when the browser gives the mouse and the sound. */
   start(profile: Profile = {}): void {
-    this.begin(profile, false)
+    this.begin(profile, getState().mode === 'duel')
   }
 
   /** A one-round simulation with another guest. No wallet is offered or resumed. */

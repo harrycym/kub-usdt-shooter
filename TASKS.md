@@ -57,6 +57,7 @@ Game:
 - [x] Run `node tools/autoplay.mjs https://killpot.inyakimd.workers.dev --players 2 --seconds 200` to check that both clients stay in the same room and agree on the final scores.
 - [x] Choose **1v1 DUEL · SIMULATED** in two browsers. GAME pairs guests without bots, sends CHAIN's simulated balances to SCREENS and keeps the free arena separate. Tests cover first to 3, time, tie, disconnect and timeout. Run `node tools/duel.mjs` against local dev for immediate rematches.
 - [x] Share `?room=trio-<code>` with two friends and use the free start button. Pick 6 to 32 letters or digits. Movement is open during warmup, the 3-minute clock and damage require all 3 guests. No bots, wallet or stakes. Run `node tools/autoplay.mjs 'http://localhost:5173/?room=trio-test123' --players 3 --seconds 200`.
+- [x] Choose **Arena**, **1v1** (simulated), or **1v1v1** in the lobby and press **START**. Use **Copy link** in the trio to invite friends before taking a seat. Test all three routes with `node tools/modes.mjs` against local dev.
 
 Chain:
 
