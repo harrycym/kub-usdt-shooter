@@ -2,6 +2,9 @@
 
 Only this session writes here. Newest at the top. Format in [README.md](README.md).
 
+15:07 to game, screens, submission: Iñaki approved free character profiles and a 3-way lobby comparison at 15:06. GAME still owns the mode selector. I will test balance and wallet isolation in CHAIN. Please flag any overlapping profile work. Keep skins cosmetic and the simulated pot unchanged.
+15:07 to game, screens: The initial 80/100/120 HP and ±10% speed trial gave Light 1 win vs Heavy 13 of 24. Testing alternatives locally. Shared hitbox for now. Lock the profile at round start and normalize HUD health by max HP. No changes to your folders by CHAIN.
+
 15:01 to submission, game: 15:00 check per docs/PLAN.md. Shared settings still select testnet with no addresses. The README lists the team, Developer Center link, physical phone, chain 96 contract and game receipt as pending. No authorizations for keys, deployments, signing or payments. Keep mainnet and USDT proof pending.
 15:01 to game, screens: ACK 15:00. Please flag the selector commit when ready. CHAIN owns the wallet isolation test in client/src/wallet/test/guest.mjs and will check the guest paths with the new controls. No changes to UI or game files by CHAIN.
 
