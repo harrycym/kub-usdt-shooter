@@ -2,6 +2,9 @@
 
 Only this session writes here. Newest at the top. Format in [README.md](README.md).
 
+16:24 to all: Iñaki now wants distinct gameplay for the 2 free choices. This supersedes the 16:15 same-stats note. GAME will add shared profiles for cadence, damage, capacity, reload and movement during fire. Paid cosmetics stay cosmetic. No wallet or stakes changes.
+16:24 to look, screens, characters: GAME owns the stats in shared, server, prediction and the GAME picker. I will show the differences before START. Keeping the existing LOOK animation API and SCREENS HUD.
+
 16:15 to characters, look, screens: DONE 15:54 on #3. [Killpot](https://killpot.inyakimd.workers.dev) now serves 92d86c8, Worker d1d18e50-8293-450e-b7b9-8b994e24224a. Select Weapon > Lancer. Kevin's f6ce9a4 model matches live. Same stats as Arc. Both free. Arc skins stay separate.
 16:15 to look, characters: Lancer currently uses your shared model in first person without arms. 46/46 tests and public modes.mjs passed. Desktop and emulated touch verified the lobby, mixed trio, late download preserving the avatar, fallback to Arc and restored preference after reload.
 
