@@ -15,10 +15,10 @@ const guests: ChainPort = {
   newTicket: () => '0x12', playerOfTicket: unexpected, recordKill: unexpected, closeMatch: unexpected, skinsOf: unexpected,
 }
 
-function connect(room: Room, name: string) {
+function connect(room: Room, name: string, session?: string) {
   const messages: RoomMessage[] = []
   const id = room.join({ send: (text) => messages.push(JSON.parse(text)), close: () => room.leave(id) })
-  room.message(id, JSON.stringify({ t: 'hello', name }))
+  room.message(id, JSON.stringify({ t: 'hello', name, session }))
   return { id, messages }
 }
 
@@ -95,6 +95,64 @@ test('server decides damage, scores, protection and timed respawn from grouped i
   room.tick()
   assert.equal(b.alive, true)
   assert.equal(b.health, PLAYER.health)
+})
+
+test('a trio warms up until three guests arrive, reserves seats and never calls the chain', () => {
+  const room = new Room({ name: 'trio-friends', chain: { ...guests, newTicket: unexpected } })
+  assert.equal(room.capacity, 3)
+  const session = '0x' + 'ab'.repeat(32)
+  const a = connect(room, 'A', session)
+  const welcome = a.messages[0]
+  assert(welcome.t === 'welcome' && welcome.session !== session && !welcome.duel)
+  room.message(a.id, JSON.stringify({ t: 'entered' }))
+  const b = connect(room, 'B')
+  assert.equal(room.players.length, 2)
+  const [one, two] = room.players
+  Object.assign(one.state, { x: -12, y: 0, z: -8 })
+  Object.assign(two.state, { x: -7, y: 0, z: -8 })
+  for (let i = 0; i < 6 * TICK_RATE; i++) {
+    const command = [KEY.fire, 0, 0, -Math.PI / 2, 0]
+    room.message(a.id, JSON.stringify({ t: 'i', s: 2 * i + 1, v: room.step, c: [command, command] }))
+    room.tick()
+  }
+  const warmup = b.messages.at(-1)
+  assert(warmup?.t === 's' && warmup.l === MATCH.seconds)
+  assert.equal(two.health, PLAYER.health)
+  assert.equal(one.kills, 0)
+  const pending = room.join({ send: unexpected, close: unexpected })
+  assert.equal(room.accepting, false)
+  room.leave(pending)
+  assert.equal(room.accepting, true)
+  const c = connect(room, 'C')
+  assert.equal(room.accepting, false)
+  assert.deepEqual(connect(room, 'D').messages, [{ t: 'full' }])
+  assert(room.players.every(p => !p.bot && p.alive && p.spawnStep === room.step))
+  for (let i = 0; i < TICK_RATE; i++) room.tick()
+  const playing = a.messages.at(-1)
+  assert(playing?.t === 's' && playing.l === MATCH.seconds - 1)
+  room.leave(c.id)
+  for (let i = 0; i < TICK_RATE; i++) room.tick()
+  const paused = a.messages.at(-1)
+  assert(paused?.t === 's' && paused.l === playing.l && paused.p.length === 2)
+  const replacement = connect(room, 'C')
+  assert.equal(room.players.length, 3)
+  assert(room.players.every(p => !p.bot && !p.address))
+  const clients = [a, b, replacement]
+  for (let i = 0; i < (MATCH.seconds - 1) * TICK_RATE; i++) {
+    if (i % TICK_RATE === 0) for (const { id } of clients) {
+      room.message(id, JSON.stringify({ t: 'i', s: 500 + i, v: room.step, c: [[0, 0, 1, 0, 0]] }))
+    }
+    room.tick()
+  }
+  assert.equal(room.phase, 'break')
+  for (const client of clients) {
+    const last = client.messages.at(-1)
+    const end = last?.t === 's' && last.ev?.find(e => e.e === 'end')
+    assert(end && end.results.length === 3 && end.results.every(p => !p.bot))
+  }
+  for (let i = 0; i < MATCH.breakSeconds * TICK_RATE; i++) room.tick()
+  assert.equal(room.phase, 'play')
+  assert(room.players.every(p => p.alive && !p.bot && p.kills === 0))
 })
 
 function duel() {

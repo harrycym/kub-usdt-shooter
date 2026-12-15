@@ -121,11 +121,9 @@ export class Game {
 
   /** The player signed `enter` with their wallet. */
   entered(): void {
-    if (getState().duel) return
-    if (this.offered) {
-      this.session = this.offered
-      sessionStorage.setItem('killpot.session', this.offered)
-    }
+    if (!this.offered) return
+    this.session = this.offered
+    sessionStorage.setItem('killpot.session', this.offered)
     this.net.send({ t: 'entered' })
   }
 
@@ -140,9 +138,10 @@ export class Game {
   private connect(status: 'connecting' | 'lost', duel = false): void {
     setState({ status, duel: duel ? { phase: 'waiting', winner: null, reason: null } : null })
     const { name, character } = this.profile
+    const room = new URLSearchParams(location.search).get('room') ?? ''
     this.net.open(
-      new URLSearchParams(location.search).get('room') ?? '',
-      { t: 'hello', name, character, session: duel ? undefined : this.session ?? undefined },
+      room,
+      { t: 'hello', name, character, session: duel || /^trio-/i.test(room) ? undefined : this.session ?? undefined },
       (m) => this.receive(m),
       (byRoom) => this.dropped(byRoom || duel),
       duel,
@@ -175,20 +174,24 @@ export class Game {
   }
 
   private receive(m: RoomMessage): void {
-    if (m.t === 'welcome') {
+    if (m.t === 'full') {
+      this.leave()
+      setState({ status: 'full' })
+    } else if (m.t === 'welcome') {
       this.tries = 0
       this.remotes.clear()
       this.self.restart()
       this.tick = m.tick
-      this.offered = m.duel ? null : m.session
+      const guestOnly = !!m.duel || m.room.startsWith('trio-')
+      this.offered = guestOnly ? null : m.session
       for (const p of m.players) if (p.id !== m.id) this.remotes.add(p)
       this.me = m.players.find((p) => p.id === m.id)!
       this.look.setPot(m.pot)
       setState({
         status: 'playing', me: m.id, room: m.room, players: m.players, pot: m.pot, phase: m.phase, left: Math.ceil(m.left),
-        ticket: m.duel ? null : m.ticket, duel: m.duel ?? null, feed: [], records: [], killedBy: null, results: null, alive: false,
+        ticket: guestOnly ? null : m.ticket, duel: m.duel ?? null, feed: [], records: [], killedBy: null, results: null, alive: false,
       })
-      if (this.profile.skin && !m.duel) this.net.send({ t: 'profile', skin: this.profile.skin })
+      if (this.profile.skin && !guestOnly) this.net.send({ t: 'profile', skin: this.profile.skin })
     } else if (m.t === 's' && this.me) {
       const off = m.k - this.tick
       this.tick = Math.abs(off) > 10 ? m.k : this.tick + off * 0.06

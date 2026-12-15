@@ -56,6 +56,7 @@ Game:
 - [x] Checked the battle HUD, including health, ammo, crosshair, hit marker, pot, "+1", damage direction and "KILLED BY". The KUB Scan link used a local test hash.
 - [x] Run `node tools/autoplay.mjs https://killpot.inyakimd.workers.dev --players 2 --seconds 200` to check that both clients stay in the same room and agree on the final scores.
 - [x] Choose **1v1 DUEL · SIMULATED** in two browsers. GAME pairs guests without bots, sends CHAIN's simulated balances to SCREENS and keeps the free arena separate. Tests cover first to 3, time, tie, disconnect and timeout. Run `node tools/duel.mjs` against local dev for immediate rematches.
+- [x] Share `?room=trio-<code>` with two friends and use the free start button. Pick 6 to 32 letters or digits. Movement is open during warmup, the 3-minute clock and damage require all 3 guests. No bots, wallet or stakes. Run `node tools/autoplay.mjs 'http://localhost:5173/?room=trio-test123' --players 3 --seconds 200`.
 
 Chain:
 

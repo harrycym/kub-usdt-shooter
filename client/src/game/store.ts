@@ -17,7 +17,7 @@ export interface FeedItem {
 
 export interface GameState {
   /** idle: start screen. lost: the connection dropped and it is coming back. away: the room freed the seat. */
-  status: 'loading' | 'idle' | 'connecting' | 'playing' | 'lost' | 'away' | 'error'
+  status: 'loading' | 'idle' | 'connecting' | 'playing' | 'lost' | 'away' | 'error' | 'full'
   phase: 'play' | 'break'
   duel: DuelState | null
   /** Whole seconds left of the match or of the break. */

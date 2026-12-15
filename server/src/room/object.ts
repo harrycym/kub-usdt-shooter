@@ -23,10 +23,16 @@ export class RoomObject extends DurableObject<Env> {
     // A rematch must never hit the previous duel's closed seats.
     if (!this.room?.humans) this.room = new Room({ name, chain: createChain(this.env) })
     const room = this.room
-    if (!room.accepting) return new Response('Full', { status: 409 })
+    // Public rooms can retry via the lobby. An invited guest needs the actual reason.
+    if (!room.accepting && !name.startsWith('trio-')) return new Response('Full', { status: 409 })
 
     const [client, server] = Object.values(new WebSocketPair())
     server.accept()
+    if (!room.accepting) {
+      server.send(JSON.stringify({ t: 'full' }))
+      server.close(1000)
+      return new Response(null, { status: 101, webSocket: client })
+    }
     let open = true
     const id = room.join({
       send: (text) => { if (open) try { server.send(text) } catch { leave() } },
@@ -72,6 +78,7 @@ export class RoomObject extends DurableObject<Env> {
 
   private report(name: string): void {
     this.reported = Date.now()
+    if (name.startsWith('trio-')) return
     const room = this.room
     // A finished duel cannot refill the seat of someone who left.
     const taken = room && room.humans && !room.accepting ? room.capacity : room?.humans ?? 0

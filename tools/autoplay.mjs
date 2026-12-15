@@ -7,7 +7,10 @@ const args = process.argv.slice(2)
 const option = (name, other) => { const i = args.indexOf(`--${name}`); return i < 0 ? other : args[i + 1] }
 const url = new URL(args.find((a) => a.startsWith('http')) ?? `http://localhost:${process.env.PORT || 5173}`)
 const seconds = Number(option('seconds', 60))
-const players = Number(option('players', 1))
+const invited = url.searchParams.get('room')?.toLowerCase()
+const trio = invited?.startsWith('trio-')
+const players = Number(option('players', trio ? 3 : 1))
+if (trio && players !== 3) throw new Error('A trio test requires exactly 3 players')
 const phone = args.includes('--phone')
 const shots = option('shots', '')
 if (!Number.isInteger(players) || players < 1 || !Number.isFinite(seconds) || seconds <= 0) {
@@ -136,7 +139,9 @@ async function play(n) {
   reports.push({ ...report, 'max gap (ms)': Math.round(maxGap) })
   if (!lastSnapshot || maxGap > 2000) bad('room snapshots stopped for over 2 seconds')
   if (entered > 10_000) bad(`took ${entered} ms to play`)
-  if (r.seats !== 8) bad(`${r.seats} players in the room, not 8`)
+  const seats = trio ? 3 : 8
+  if (r.seats !== seats) bad(`${r.seats} players in the room, not ${seats}`)
+  if (trio && r.room !== invited) bad('joined a different room than the invitation')
   if (r.meters < took) bad(`only moved ${Math.round(r.meters)} m`)
   if (r.fired < 5) bad(`only fired ${r.fired} shots`)
   if (r.slip95 > 0.15) bad(`the room corrects me too much: ${r.slip95.toFixed(2)} m`)
@@ -145,7 +150,7 @@ async function play(n) {
   if (seconds >= 200 && !ended) bad('no match ended')
 }
 
-// A player leaving is immediately replaced by a bot. Keep every seat until
+// Leaving changes the player count. Keep every seat until
 // the slowest player has taken the final sample, even if one test failed.
 try {
   const results = await Promise.allSettled(Array.from({ length: players }, (_, i) => play(i + 1)))

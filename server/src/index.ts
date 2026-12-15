@@ -15,6 +15,13 @@ async function play(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url)
   const duel = url.searchParams.get('mode') === 'duel'
   const wanted = !duel && url.searchParams.get('room')
+  // An invitation must never silently send a friend to a different match.
+  if (wanted && /^trio-/i.test(wanted)) {
+    if (!/^trio-[a-z0-9]{6,32}$/i.test(wanted)) return new Response('Invalid trio code', { status: 400 })
+    const name = wanted.toLowerCase()
+    url.searchParams.set('room', name)
+    return roomOf(env, name).fetch(new Request(url, request))
+  }
   const full: string[] = []
   for (let i = 0; i < MAX_TRIES; i++) {
     const name = i === 0 && wanted && /^room-\d{1,3}$/.test(wanted) ? wanted : await lobbyOf(env).assign(full, duel)
