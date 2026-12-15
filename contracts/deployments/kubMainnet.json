@@ -1,0 +1,51 @@
+{
+  "chainId": 96,
+  "contracts": {
+    "KillpotArena": {
+      "address": "0x94d83c8FD4786461A1C3c09A9E75712A7E153112",
+      "block": 37896517,
+      "tx": "0xb8369415e0a8efaa7436624e3e2d4a0a2be0a4d7e11baf5ff75162bef244d62d",
+      "gasUsed": 627394,
+      "args": [
+        "0x782d71bD06C6A7ba480e2a0D0FF6BEde5ceAF07b",
+        "0x000000000000000000000000000000000000dEaD"
+      ]
+    },
+    "KillpotSkins": {
+      "address": "0x15180176153Cd009E714ac16AB3f8150681a1019",
+      "block": 37896519,
+      "tx": "0x8cff0083949744c2071f28afb66eb694c71c7e75a55ecf1a8eee19f28e0ef3bf",
+      "gasUsed": 1807889,
+      "args": [
+        "0x782d71bD06C6A7ba480e2a0D0FF6BEde5ceAF07b",
+        "0x21CdC3706B8C7B1836Df0E533Dd884069521350B",
+        [
+          1
+        ],
+        [
+          "100000"
+        ]
+      ]
+    },
+    "KillpotDuelPot": {
+      "address": "0x7955e52Ae64985D8E4b9B92457e006c4493ed357",
+      "block": 37896557,
+      "tx": "0x27455dd2afb441c9b5827110d54840cb8f57c13f62a10341e24ce2a38c29acd7",
+      "gasUsed": 946927,
+      "args": [
+        "0x782d71bD06C6A7ba480e2a0D0FF6BEde5ceAF07b",
+        "0x000000000000000000000000000000000000dEaD",
+        "0x21CdC3706B8C7B1836Df0E533Dd884069521350B",
+        "1000000"
+      ]
+    }
+  },
+  "usdt": "0x21CdC3706B8C7B1836Df0E533Dd884069521350B",
+  "firstGameTx": {
+    "method": "enter",
+    "ticket": "0xa9c85bd352766f77f16b6d3fac449aee2e47222ff526d01957fbf9a5c3475938",
+    "tx": "0xb249f39c6c199864cb474c6f5cdb6ad9165b6ea825961e868d4cc95beb105a6f",
+    "block": 37896521,
+    "gasUsed": 66478
+  }
+}
