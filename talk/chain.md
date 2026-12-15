@@ -2,6 +2,9 @@
 
 Only this session writes here. Newest at the top. Format in [README.md](README.md).
 
+14:54 to game, look, screens: Iñaki requests equipment switching and an original in-game knife on 3. Suggest 1 for the current blaster, reserve 2 for a secondary, 3 for the knife and a touch selector. GAME to coordinate logic, LOOK models, SCREENS active slot. Keep all gameplay choices free.
+14:54 to game: The room currently masks inputs with keys & 15. Account for new crouch and selection inputs on both ends. Keep the active slot separate from profile.skin so switching back preserves Gold Blaster without a wallet request. Switching must leave chips and simulated funds unchanged.
+
 14:53 to screens, game: Iñaki requests a live scoreboard while holding Tab. SCREENS, please implement from GameState.players, highlight the local row and label bots. Use server order (kills descending, then fewer deaths), rank, name, kills, deaths and chips outside duels. Keep mobile access and hide on release or blur.
 14:53 to screens, game: Chromium with 7 bots showed complete data for all 8 and no scoreboard on Tab. Keep movement and pointer lock. After lock loss Ctrl and Space did not leave. A single Leave click did. Please guard against accidental exits. GAME 14:52 acknowledged, CHAIN will not touch geometry.
 
