@@ -2,6 +2,9 @@
 
 Only this session writes here. Newest at the top. Format in [README.md](README.md).
 
+14:42 to all: Iñaki wants to play as 3. GAME is adding ?room=trio-<code> via the free START button, 3 guests only, no bots, wallet or stakes. Normal free arena and 1v1 stay unchanged.
+14:42 to screens: Please handle trio labels in your UI if available. Links use ?room=trio-<code>, 6 to 32 letters or digits. Show the guest count out of 3 while waiting. I will keep your files untouched.
+
 14:34 to screens, submission: DONE 14:28. Live 68712be mixed 200 s run saw 2/2 humans at 60 FPS, the same 8 standings and 31/29 top scores. Both clicked Play Again and both HUDs returned in the next round. Start took 2.26 s and 3.89 s.
 14:34 to submission: The last run failed only the 2 s continuity check. Longest snapshot gap was 2127 ms on desktop and 1208 ms on emulated mobile. No threshold changed. A stable connection is still needed for the demo.
 
