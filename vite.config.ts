@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { resolve } from 'node:path'
 import { cloudflare } from '@cloudflare/vite-plugin'
@@ -51,6 +51,36 @@ const phoneLight = (): Plugin => ({
   },
 })
 
+// Big maps load in rings (docs/LOADING.md): every map in manifest.json with `rings` is cut into one file per
+// ring (tools/split-map.mjs), the single file is left out of the upload, and the built manifest lists the parts.
+// The game starts on ring 1 (look/rings.ts). Maps without `rings` stay one file, as before.
+const mapRings = (): Plugin => ({
+  name: 'map-rings',
+  apply: 'build',
+  buildApp: {
+    order: 'post',
+    async handler() {
+      const models = resolve(repo, 'dist/client/models')
+      const manifestFile = resolve(models, 'manifest.json')
+      if (!existsSync(manifestFile)) return
+      const manifest = JSON.parse(readFileSync(manifestFile, 'utf8'))
+      const maps = Object.entries(manifest.map ?? {}).filter(([, m]: [string, any]) => m?.rings && m.file) as [string, any][]
+      if (!maps.length) return
+      const { mapIO, splitMap } = await import('./tools/split-map.mjs')
+      const io = await mapIO()
+      for (const [id, entry] of maps) {
+        const parts = await splitMap(io, resolve(models, entry.file), entry.file.replace(/\.glb$/, ''), entry.rings)
+        for (const part of parts) writeFileSync(resolve(models, part.file), part.data)
+        rmSync(resolve(models, entry.file))
+        entry.parts = parts.map(({ data, ...part }) => part)
+        delete entry.file
+        console.log(`map-rings: ${id}: ` + parts.map((p) => `ring ${p.ring} ${(p.bytes / 1048576).toFixed(1)} MB`).join(', '))
+      }
+      writeFileSync(manifestFile, JSON.stringify(manifest, null, 2) + '\n')
+    },
+  },
+})
+
 export default defineConfig(({ mode }) => {
   // Each copy of the repository has its own PORT in .env, because several run at once on one computer.
   const port = Number(process.env.PORT || loadEnv(mode, repo, 'PORT').PORT || 5173)
@@ -58,7 +88,7 @@ export default defineConfig(({ mode }) => {
   return {
     root: resolve(repo, 'client'),
     envDir: repo,
-    plugins: [react(), cloudflare({ configPath: resolve(repo, 'wrangler.jsonc'), persistState: { path: resolve(repo, '.wrangler/state') } }), tellWrangler(), phoneLight()],
+    plugins: [react(), cloudflare({ configPath: resolve(repo, 'wrangler.jsonc'), persistState: { path: resolve(repo, '.wrangler/state') } }), tellWrangler(), phoneLight(), mapRings()],
     server: { port, strictPort: true, host: true },
     preview: { port, strictPort: true },
     build: { outDir: resolve(repo, 'dist'), emptyOutDir: true, chunkSizeWarningLimit: 2000 },

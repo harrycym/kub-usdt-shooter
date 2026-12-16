@@ -137,8 +137,10 @@ export function surface(root: T.Object3D, detail: T.Texture, light?: T.Texture) 
   root.traverse((child) => {
     if (!(child instanceof T.Mesh)) return
     const m = child.material as T.MeshStandardMaterial
-    if (!m.isMeshStandardMaterial || mats.has(m)) return
+    // Once per material: a map in rings (rings.ts) hands later rings the materials ring 1 already has.
+    if (!m.isMeshStandardMaterial || mats.has(m) || m.userData.finished) return
     mats.add(m)
+    m.userData.finished = true
     if (m.emissive.getHex()) {
       m.emissiveIntensity = m.name === 'pot' ? 1.7 : 2.9
       return
@@ -256,7 +258,11 @@ export function environment(scene: T.Scene, renderer: T.WebGLRenderer) {
   probe.sh.coefficients[1].set(0.29, 0.37, 0.39)
   scene.add(probe)
   let target: T.WebGLCubeRenderTarget | undefined
-  return (high: boolean) => {
+  let capture: T.CubeCamera | undefined
+  let first: { shown: Map<T.Object3D, boolean>; fog: T.Scene['fog']; background: T.Scene['background'] } | undefined
+  // again: the map, once its last ring is in (rings.ts). Take the reflection again exactly as the first time
+  // (same objects, fog and sky: no players, gun, tracers or other map), plus the rings that have arrived.
+  return (high: boolean, again?: T.Object3D) => {
     if (!high) {
       scene.remove(key)
       return
@@ -267,9 +273,25 @@ export function environment(scene: T.Scene, renderer: T.WebGLRenderer) {
         generateMipmaps: true,
         minFilter: T.LinearMipmapLinearFilter,
       })
-      const capture = new T.CubeCamera(0.08, 70, target)
+      capture = new T.CubeCamera(0.08, 70, target)
       capture.position.set(-8, 1.65, 0)
+      const shown = new Map<T.Object3D, boolean>()
+      scene.traverse((o) => shown.set(o, o.visible))
+      first = { shown, fog: scene.fog, background: scene.background }
       capture.update(renderer, scene)
+    } else if (again && capture && first) {
+      const arrived = new Set<T.Object3D>()
+      again.traverse((o) => { if (!first!.shown.has(o)) arrived.add(o) })
+      const now: [T.Object3D, boolean][] = []
+      scene.traverse((o) => now.push([o, o.visible]))
+      for (const [o] of now) if (!arrived.has(o)) o.visible = !(o as T.Camera).isCamera && (first.shown.get(o) ?? false)
+      const { fog, background } = scene
+      scene.fog = first.fog
+      scene.background = first.background
+      capture.update(renderer, scene)
+      scene.fog = fog
+      scene.background = background
+      for (const [o, visible] of now) o.visible = visible
     }
     return target.texture
   }

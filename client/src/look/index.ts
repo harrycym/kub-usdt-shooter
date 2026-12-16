@@ -3,6 +3,7 @@ import type { Object3D, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { createRift } from './rift.ts'
+import { loadRings, type MapPart } from './rings.ts'
 import { separateCargo } from './freight.ts'
 import { createPanelView } from './panels.ts'
 import { SOLIDS, INTACT, cargo, GUN, type MapId, type TiltFrame } from '@killpot/shared'
@@ -72,7 +73,8 @@ function emergencyHull() {
 
 type Manifest = {
   // lightmapPhone: a 2048 px copy made at build time (vite.config.ts), for phones.
-  map?: { arena?: { file: string; lightmap: string; lightmapPhone?: string } }
+  // parts: the map cut into rings at build time (tools/split-map.mjs); then there is no single `file`.
+  map?: { arena?: { file?: string; lightmap: string; lightmapPhone?: string; parts?: MapPart[] } }
   weapons?: Partial<Record<'gun' | 'gold', { firstPerson: string }>>
 }
 
@@ -91,10 +93,21 @@ export async function createLook({ renderer, scene, camera, quality }: LookOptio
       console.warn('Unable to load ' + file, error)
     }
   }
+  // A map in rings: Start waits for ring 1 only, the rest streams in at the end of this function.
+  let more: Awaited<ReturnType<typeof loadRings>>['more'] | undefined
+  async function rings(parts: MapPart[]) {
+    try {
+      const loaded = await loadRings(loader, base, parts)
+      more = loaded.more
+      return loaded.root
+    } catch (error) {
+      console.warn('Unable to load ' + parts[0]?.file, error)
+    }
+  }
   const arena = files.map?.arena
   const lightmap = (quality === 'mobile' && arena?.lightmapPhone) || arena?.lightmap
   const [map, fullLight, plain, gold] = await Promise.all([
-    model(arena?.file),
+    arena?.parts?.length ? rings(arena.parts) : model(arena?.file),
     lightmap
       ? new T.TextureLoader().loadAsync(base + lightmap).catch(() => undefined)
       : undefined,
@@ -294,16 +307,27 @@ export async function createLook({ renderer, scene, camera, quality }: LookOptio
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, quality === 'mobile' ? 1 : 1.5))
     renderer.setSize(w, h, false)
   }
+  let reflection: T.Texture | undefined
   function setQuality(q: Quality) {
     quality = q
     const high = q === 'high'
-    const reflection = lighting(high)
+    reflection = lighting(high)
     for (const layer of layers) layer(high, reflection)
     if (width && height) resize(width, height)
   }
   setQuality(quality)
   air(0, quality === 'high')
   updateWeapon(0)
+  // Later rings get the same finish, and their shaders are built before they show, so nothing stutters.
+  void more?.(async (part) => {
+    const layer = surface(part, detail, light)
+    layers.push(layer)
+    layer(quality === 'high', reflection)
+    await renderer.compileAsync(part, camera, scene).catch(() => undefined)
+  }).then(() => {
+    // The floor's reflection was taken while only ring 1 was in.
+    if (quality === 'high' && map) lighting(true, map)
+  })
   return {
     resize,
     setQuality,
